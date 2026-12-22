@@ -210,6 +210,9 @@ class Player extends EventEmitter {
     this.playedSince = null
   }
 
+  /** Message court par-dessus la vidéo, si le lecteur est ouvert. */
+  message(text) { this.mpv?.send('show-text', text, 8000) }
+
   close() { this.mpv?.send('quit') }
 }
 

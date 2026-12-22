@@ -1,13 +1,15 @@
 'use strict'
-const { app, BrowserWindow, ipcMain, net, safeStorage, shell, Menu } = require('electron')
+const { app, BrowserWindow, ipcMain, net, Notification, safeStorage, shell, Menu } = require('electron')
 const path = require('node:path')
 const { XtreamApi, XtreamError, parseServer } = require('./xtream')
 const { Store } = require('./store')
 const { Player } = require('./player')
+const { arrange, latest, sortReminders } = require('./library')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
 app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
 if (!app.requestSingleInstanceLock()) app.exit()
+app.setAppUserModelId('com.iptvplayer.pc') // sans lui, Windows n'affiche pas les notifications
 
 let window, store, player, session
 const KINDS = ['live', 'movie', 'series']
@@ -73,11 +75,37 @@ async function connect(account) {
 function overview() {
   if (!session) return null
   const { name, server, username } = session.api.account
-  const { favorites, recents, positions } = store.user(session.accountId)
-  return { name, server, username, info: session.info, favorites, recents, positions, format: store.data.format }
+  const { favorites, recents, positions, categories = {} } = store.user(session.accountId)
+  const reminders = store.reminders(session.accountId)
+  return { name, server, username, info: session.info, favorites, recents, positions, categories, reminders, format: store.data.format }
 }
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
+const arranged = async (kind, refresh) => arrange(await need().catalog(kind, refresh), store.user(need().accountId).categories?.[kind])
+const watch = item => player.open(need(), [{ type: 'live', id: item.id, ext: item.ext, key: item.key, title: item.name, item }], 0)
+
+/** Annonce les émissions qui commencent : notification du système, bandeau dans l'app, message sur la vidéo. */
+const shown = new Set() // une notification libérée de la mémoire ne réagit plus au clic
+function checkReminders() {
+  if (!session) return
+  const { accountId } = session
+  const all = store.reminders(accountId)
+  const { due, left } = sortReminders(all, Date.now())
+  if (left.length === all.length) return
+  store.setReminders(accountId, left)
+  for (const r of due) {
+    notify('reminder', r)
+    player.message(`${r.item.name} : ${r.title} commence`)
+    if (!Notification.isSupported()) continue
+    const n = new Notification({ title: r.title, body: `Ça commence sur ${r.item.name}. Cliquez pour regarder.` })
+    shown.add(n)
+    n.on('close', () => shown.delete(n))
+    n.on('click', () => { shown.delete(n); if (session?.accountId === accountId) watch(r.item) })
+    n.on('failed', (_e, message) => console.error('notification refusée', message))
+    n.show()
+  }
+}
+
 const kindOf = k => { if (!KINDS.includes(k)) throw new Error('type inconnu'); return k }
 
 const handlers = {
@@ -99,7 +127,16 @@ const handlers = {
   disconnect() { player.close(); session = null; store.set('last', null) },
   deleteAccount: id => { store.deleteAccount(id); return store.accounts() },
   overview,
-  catalog: (kind, refresh) => need().catalog(kindOf(kind), refresh),
+  catalog: (kind, refresh) => arranged(kindOf(kind), refresh),
+  latest: async () => latest((await arranged('movie')).items, 20),
+  setCategories: (kind, prefs) => store.setCategories(need().accountId, kindOf(kind), prefs),
+  toggleReminder(reminder) {
+    const { accountId } = need()
+    const others = store.reminders(accountId).filter(r => r.key !== reminder.key)
+    const known = others.length < store.reminders(accountId).length
+    store.setReminders(accountId, known ? others : [...others, reminder])
+    return store.reminders(accountId)
+  },
   details: (kind, id) => need().api.details(kindOf(kind), id),
   epg: id => need().epg(id),
   guide: id => need().epg(id, 60),
@@ -147,4 +184,5 @@ app.whenReady().then(() => {
   player.on('state', s => notify('player-state', s))
   player.on('problem', m => notify('player-problem', m))
   createWindow()
+  setInterval(checkReminders, 5000)
 })

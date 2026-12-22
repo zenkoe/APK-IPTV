@@ -25,6 +25,7 @@ const ICONS = {
   series: ['M5.500 9h13A2.500 2.500 0 0 1 21 11.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18v-6.500A2.500 2.500 0 0 1 5.500 9z', 'M5.500 9h13A2.500 2.500 0 0 1 21 11.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18v-6.500A2.500 2.500 0 0 1 5.500 9zM5.500 6h13M8 3h8', 'M10.300 12v5.500l4.700-2.750z'],
   account: ['M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500z', 'M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500zM4 20.500c.6-3.600 3.800-5.500 8-5.500s7.400 1.900 8 5.500', ''],
   guide: ['M5.500 5h13A2.500 2.500 0 0 1 21 7.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18V7.500A2.500 2.500 0 0 1 5.500 5z', 'M5.500 5h13A2.500 2.500 0 0 1 21 7.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18V7.500A2.500 2.500 0 0 1 5.500 5zM3 10h18M8 3v4M16 3v4M7 13.500h5M10 17h7', ''],
+  bell: ['M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z', 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4', ''],
   star: ['M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', ''],
   history: ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17z', 'M3.700 13.500A8.500 8.500 0 1 0 5.800 6.200M5 2.800v4.200h4.200M12 7.800V12l3 2', ''],
   search: ['M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.600 15.600L20.500 20.500', ''],
@@ -187,8 +188,33 @@ function homePage() {
     h('.tiles', {},
       tile('live', 'Direct'), tile('movie', 'Films'), tile('series', 'Séries'),
       h('.small', {}, tile('guide', 'EPG'), tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
+    homeRows(),
     h('footer', {}, h('span', {}, 'Expiration : ', h('b', {}, expiration(info))), h('span.clip', {}, 'Compte : ', h('b', {}, name))))
 }
+
+/** Rangées sous les tuiles : titres commencés, chaînes favorites, derniers films. */
+function homeRows() {
+  const box = h('.rows')
+  const strip = (title, cells) => cells.length > 0 && h('section', {}, h('h2', {}, title), h('.strip', {}, cells))
+  const draw = films => {
+    const { recents, favorites } = state.user
+    const channels = favorites.filter(i => i.kind === 'live').slice(0, 20)
+    const cells = channels.map((_, i) => channelCell(channels, i))
+    const scroll = [...box.querySelectorAll('.strip')].map(s => s.scrollLeft)
+    box.replaceChildren(...[
+      strip('Reprendre', recents.filter(i => i.kind !== 'live').slice(0, 20).map(posterCell)),
+      strip('Vos chaînes', cells),
+      strip('Derniers films ajoutés', films.map(posterCell)),
+    ].filter(Boolean))
+    box.querySelectorAll('.strip').forEach((s, i) => { s.scrollLeft = scroll[i] ?? 0 })
+    cells.forEach(c => c.loadEpg())
+  }
+  draw([])
+  // Sans dates d'ajout, ou si le serveur ne répond pas, la rangée n'apparaît pas.
+  api.latest().then(films => { if (box.isConnected && films.length) draw(films) }, () => {})
+  return box
+}
+
 const TILE_ICONS = { favorites: 'star', recents: 'history' }
 
 async function showTab(tab) {
@@ -197,7 +223,7 @@ async function showTab(tab) {
   detailsItem = null
   if (tab === 'home') {
     root.replaceChildren(homePage())
-    return root.querySelector('.tile').focus({ focusVisible: false })
+    return root.querySelector('.tile').focus({ focusVisible: false, preventScroll: true })
   }
   if (PAGES[tab]) return layout(PAGES[tab]())
   layout(spinner())
@@ -212,6 +238,74 @@ async function showTab(tab) {
 function matching(items, query) {
   const words = plain(query).split(/\s+/).filter(Boolean)
   return items.filter(i => { const n = (i.plain ??= plain(i.name)); return words.every(w => n.includes(w)) })
+}
+
+/** Réglage des catégories : en premier, masquées. S'applique à la fermeture. */
+function organize(kind, all) {
+  const saved = state.user.categories[kind] ?? {}
+  const known = new Set(all.map(c => c.id))
+  let pinned = (saved.pinned ?? []).filter(id => known.has(id))
+  const hidden = new Set((saved.hidden ?? []).filter(id => known.has(id)))
+  const before = JSON.stringify([pinned, [...hidden]])
+  const filter = h('input', { type: 'search', placeholder: 'Filtrer, par exemple FR', 'aria-label': 'Filtrer les catégories' })
+  const list = h('.o-list')
+  const count = h('small.muted')
+  const matches = () => matching(all, filter.value)
+
+  function draw(focus) {
+    const rank = new Map(pinned.map((id, i) => [id, i]))
+    const shown = matches().sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) || 0)
+    const top = list.scrollTop
+    count.textContent = `${all.length - hidden.size} affichées sur ${all.length}`
+    list.replaceChildren(...shown.map(c => {
+      const first = rank.has(c.id)
+      const off = hidden.has(c.id)
+      const action = (name, text, label, onclick, pressed) => h('button.pill', {
+        'data-id': `${name}:${c.id}`, 'aria-label': `${label} : ${c.name}`, 'aria-pressed': pressed, onclick: () => { onclick(); draw(`${name}:${c.id}`) },
+      }, text)
+      return h(off ? '.o-row.off' : '.o-row', {}, h('span', {}, c.name),
+        first && rank.get(c.id) > 0 && action('up', '↑', 'Monter', () => {
+          const i = pinned.indexOf(c.id)
+          pinned.splice(i - 1, 0, pinned.splice(i, 1)[0])
+        }),
+        !off && action('pin', 'En premier', 'En premier', () => { pinned = first ? pinned.filter(id => id !== c.id) : [...pinned, c.id] }, String(first)),
+        action('hide', off ? 'Afficher' : 'Masquer', off ? 'Afficher' : 'Masquer', () => {
+          if (off) return hidden.delete(c.id)
+          hidden.add(c.id)
+          pinned = pinned.filter(id => id !== c.id)
+        }))
+    }))
+    list.scrollTop = top
+    if (focus) [...list.querySelectorAll('button')].find(b => b.dataset.id === focus)?.focus()
+  }
+  const everything = hide => () => {
+    for (const c of matches()) hide ? hidden.add(c.id) : hidden.delete(c.id)
+    pinned = pinned.filter(id => !hidden.has(id))
+    draw()
+  }
+  filter.addEventListener('input', () => draw())
+  const box = h('dialog.programme.organizer', {
+    onclick: e => { if (e.target === box) box.close() },
+    onclose: async () => {
+      box.remove()
+      if (JSON.stringify([pinned, [...hidden]]) === before) return
+      const prefs = { pinned, hidden: [...hidden] }
+      try { await api.setCategories(kind, prefs) } catch (e) { return toast(e.message) }
+      state.user.categories[kind] = prefs
+      if (hidden.has(state.views[kind]?.category)) delete state.views[kind]
+      if (kind === 'live' && hidden.has(state.guide?.category)) delete state.guide
+      showTab(state.tab)
+    },
+  }, h('div', {},
+    h('h1', {}, `Catégories : ${NAV[kind]}`),
+    h('p.muted', {}, 'Une catégorie masquée disparaît aussi du guide et de la recherche.'),
+    filter,
+    h('.row', {}, h('button.pill', { onclick: everything(true) }, 'Tout masquer'), h('button.pill', { onclick: everything(false) }, 'Tout afficher'), count),
+    list,
+    h('.row', {}, h('button.pill.primary', { onclick: () => box.close() }, 'Terminé'))))
+  draw()
+  document.body.append(box)
+  box.showModal()
 }
 
 function catalogPage(kind, catalog) {
@@ -230,7 +324,7 @@ function catalogPage(kind, catalog) {
   const buttons = categories.map(c => h('button.category', {
     onclick: () => { view.category = c.id; search.value = view.query = ''; view.scroll = 0; refresh() },
   }, h('span', {}, c.name), byCategory.has(c.id) && h('small', {}, byCategory.get(c.id).length)))
-  side.append(...buttons)
+  side.append(h('button.category.organize', { onclick: () => organize(kind, catalog.all) }, '⚙ Organiser'), ...buttons)
 
   function items() {
     if (view.query.trim()) {
@@ -390,9 +484,11 @@ function guidePage(catalog) {
     const shown = list.filter(p => p.end > start && p.start < end)
     if (!shown.length) return [h('.g-none', {}, h('span', {}, 'Pas de programme fourni pour cette chaîne'))]
     const now = Date.now()
+    requestAnimationFrame(markReminders)
     return shown.map(p => {
       const left = Math.max(0, x(p.start))
       return h(p.start <= now && p.end > now ? 'button.g-show.on' : 'button.g-show', {
+        'data-reminder': reminderKey(item, p),
         style: `left:${left}px;width:${Math.max(6, Math.min(width, x(p.end)) - left - 3)}px`,
         title: `${p.title} (${hour(p.start)} – ${hour(p.end)})`, onclick: () => showProgramme(p, items, index),
       }, h('span', {}, h('b', {}, p.title), h('small', {}, `${hour(p.start)} – ${hour(p.end)}`)))
@@ -441,15 +537,64 @@ function guidePage(catalog) {
   grid.addEventListener('scroll', draw)
   new ResizeObserver(draw).observe(grid)
   requestAnimationFrame(fill)
+  requestAnimationFrame(markReminders)
   return h('.epg', {},
-    h('.g-bar', {}, h('h1', {}, 'Guide TV'), select,
+    h('.g-bar', {}, h('h1', {}, 'Guide TV'), select, h('button.pill.g-bell', { onclick: showReminders }, icon('bell'), h('span', {}, 'Rappels')),
       h('.row', {}, h('button.pill', { 'aria-label': 'Reculer de deux heures', onclick: () => jump(-120) }, '‹'),
         h('button.pill', { onclick: toNow }, 'Maintenant'),
         h('button.pill', { 'aria-label': 'Avancer de deux heures', onclick: () => jump(120) }, '›'))),
     empty, grid)
 }
 
+const reminderKey = (item, programme) => `${item.key}@${programme.start}`
+
+/** Cloches de la grille et compteur du bouton. */
+function markReminders() {
+  const keys = new Set(state?.user.reminders.map(r => r.key))
+  document.querySelectorAll('.g-show').forEach(el => el.classList.toggle('bell', keys.has(el.dataset.reminder)))
+  const label = document.querySelector('.g-bell span')
+  if (label) label.textContent = keys.size ? `Rappels (${keys.size})` : 'Rappels'
+}
+
+async function toggleReminder(reminder) {
+  try {
+    state.user.reminders = await api.toggleReminder(reminder)
+    markReminders()
+  } catch (e) { toast(e.message) }
+  return state.user.reminders.some(r => r.key === reminder.key)
+}
+
+function showReminders() {
+  const list = h('.o-list')
+  const draw = () => list.replaceChildren(...(state.user.reminders.length ? state.user.reminders.map(r => h('.o-row', {},
+    h('span', {}, h('b', {}, r.title), h('small.muted', {}, `${r.item.name} · ${new Date(r.start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })} à ${hour(r.start)}`)),
+    h('button.pill', { 'aria-label': `Supprimer : ${r.title}`, onclick: async () => { await toggleReminder(r); draw() } }, 'Supprimer')))
+    : [h('p.muted', {}, 'Aucun rappel. Cliquez sur une émission à venir, puis sur « Me prévenir ».')]))
+  draw()
+  const box = h('dialog.programme', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
+    h('div', {}, h('h1', {}, 'Rappels'), list, h('.row', {}, h('button.pill', { onclick: () => box.close() }, 'Fermer'))))
+  document.body.append(box)
+  box.showModal()
+}
+
+/** Bandeau affiché quand une émission commence. */
+function announce({ item, title }) {
+  const close = () => { banner.remove(); clearTimeout(timer) }
+  const banner = h('.announce', { role: 'alert' }, icon('bell'),
+    h('div', {}, h('b', {}, title), h('small.muted', {}, `Ça commence sur ${item.name}`)),
+    h('button.pill.primary', { onclick: () => { close(); play([entry(item, 'live')], 0) } }, '▶ Regarder'),
+    h('button.pill', { onclick: close }, 'Ignorer'))
+  const timer = setTimeout(close, 120_000)
+  document.body.append(banner)
+}
+
 function showProgramme(programme, items, index) {
+  const item = items[index]
+  const reminder = { key: reminderKey(item, programme), item: bare(item), title: programme.title, start: programme.start, end: programme.end }
+  const hint = h('small.muted', {}, "Le rappel s'affiche si l'app est ouverte à ce moment-là.")
+  const remind = h('button.pill', { onclick: async () => label(await toggleReminder(reminder)) })
+  const label = on => { remind.textContent = on ? 'Annuler le rappel' : 'Me prévenir'; hint.hidden = !on }
+  label(state.user.reminders.some(r => r.key === reminder.key))
   const box = h('dialog.programme', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
     h('div', {},
       h('h1', {}, programme.title),
@@ -457,7 +602,8 @@ function showProgramme(programme, items, index) {
       h('p', {}, programme.description || 'Pas de résumé fourni.'),
       h('.row', {},
         h('button.pill.primary', { onclick: () => { box.close(); play(items.map(i => entry(i, 'live')), index) } }, '▶ Regarder la chaîne'),
-        h('button.pill', { onclick: () => box.close() }, 'Fermer'))))
+        programme.start > Date.now() && remind,
+        h('button.pill', { onclick: () => box.close() }, 'Fermer')), hint))
   document.body.append(box)
   box.showModal()
 }
@@ -596,6 +742,12 @@ async function play(queue, index) {
 }
 
 api.onProblem(toast)
+api.onReminder(async reminder => {
+  if (!state) return
+  announce(reminder)
+  const user = await api.overview()
+  if (user && state) { state.user.reminders = user.reminders; markReminders() }
+})
 api.onState(async playing => {
   if (playing || !state) return
   // Lecteur fermé : positions et historique ont changé.
@@ -604,6 +756,7 @@ api.onState(async playing => {
   Object.assign(state.user, user)
   if (detailsItem) showDetails(detailsItem.item, detailsItem.season)
   else if (state.tab === 'recents') showTab('recents')
+  else if (state.tab === 'home') document.querySelector('.rows')?.replaceWith(homeRows())
 })
 
 // Échap revient d'un niveau : fiche, liste, accueil.

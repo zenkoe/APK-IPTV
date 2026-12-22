@@ -70,6 +70,19 @@ class Store {
     this.save()
   }
 
+  setCategories(id, kind, { pinned, hidden }) {
+    (this.user(id).categories ??= {})[kind] = { pinned, hidden }
+    this.save()
+  }
+
+  /** Rappels d'émissions, du plus proche au plus lointain. */
+  reminders(id) { return this.user(id).reminders ?? [] }
+
+  setReminders(id, reminders) {
+    this.user(id).reminders = reminders.sort((a, b) => a.start - b.start)
+    this.save()
+  }
+
   setPosition(id, key, seconds) {
     const u = this.user(id)
     if ((u.positions[key] ?? 0) === seconds) return

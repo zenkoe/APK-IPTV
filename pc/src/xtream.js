@@ -62,6 +62,7 @@ function parseItems(root, kind) {
       category: text(r.category_id) ?? '',
       ext: text(r.container_extension),
       rating: rating(r.rating),
+      added: Number(text(kind === 'series' ? r.last_modified : r.added)) || 0,
     })
   }
   return out
