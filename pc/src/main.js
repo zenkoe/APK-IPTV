@@ -3,7 +3,7 @@ const { app, BrowserWindow, ipcMain, net, Notification, safeStorage, shell, Menu
 const path = require('node:path')
 const { XtreamApi, XtreamError, parseServer } = require('./xtream')
 const { Store } = require('./store')
-const { Player } = require('./player')
+const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
@@ -82,7 +82,7 @@ function overview() {
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
 const arranged = async (kind, refresh) => arrange(await need().catalog(kind, refresh), store.user(need().accountId).categories?.[kind])
-const watch = item => player.open(need(), [{ type: 'live', id: item.id, ext: item.ext, key: item.key, title: item.name, item }], 0)
+const watch = item => player.open(need(), [liveEntry(item)], 0)
 
 /** Annonce les émissions qui commencent : notification du système, bandeau dans l'app, message sur la vidéo. */
 const shown = new Set() // une notification libérée de la mémoire ne réagit plus au clic
@@ -183,6 +183,7 @@ app.whenReady().then(() => {
   store = new Store(path.join(app.getPath('userData'), 'donnees.json'), crypt)
   player = new Player({
     store,
+    channels: async () => ({ favorites: store.user(need().accountId).favorites, catalog: await arranged('live') }),
     binary: app.isPackaged ? path.join(process.resourcesPath, 'mpv', 'mpv.exe') : process.env.IPTV_MPV ?? 'mpv',
     extraArgs: process.env.IPTV_MPV_ARGS?.split(' '),
   })

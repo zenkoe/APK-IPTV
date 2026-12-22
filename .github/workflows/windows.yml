@@ -42,5 +42,8 @@ jobs:
         if: always()
         with:
           name: capture-fenetre
-          path: pc/fenetre.png
+          path: |
+            pc/fenetre.png
+            pc/lecteur.png
+            pc/liste.png
           if-no-files-found: warn

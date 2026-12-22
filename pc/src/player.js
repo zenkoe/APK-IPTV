@@ -3,19 +3,30 @@ const path = require('node:path')
 const { EventEmitter } = require('node:events')
 const { Mpv } = require('./mpv')
 const { USER_AGENT } = require('./xtream')
+const { ChannelPanel } = require('./panel')
+const { channelLists } = require('./library')
 
 const RETRY_LIVE = 5
 const RETRY_VOD = 2
+
+/** Entrée de la file de lecture pour une chaîne. */
+const liveEntry = item => ({ type: 'live', id: item.id, ext: item.ext, key: item.key, title: item.name, item })
 
 /**
  * File de lecture : zapping, reprise, reconnexion.
  * Évènements : "state" ({title}|null) et "problem" (message).
  */
 class Player extends EventEmitter {
-  constructor({ binary, store, extraArgs = [], retryDelay = 700 }) {
+  /** @param channels donne { favorites, catalog } pour la liste des chaînes du lecteur */
+  constructor({ binary, store, channels, extraArgs = [], retryDelay = 700 }) {
     super()
-    Object.assign(this, { binary, store, extraArgs, retryDelay })
+    Object.assign(this, { binary, store, channels, extraArgs, retryDelay })
     this.mpv = null
+    this.panel = new ChannelPanel({
+      send: (...command) => this.mpv?.send(...command),
+      epg: id => this.session.epg(id),
+      choose: (items, index) => this.open(this.session, items.map(liveEntry), index),
+    })
   }
 
   /** @param queue entrées {type:'live'|'movie'|'series', id, ext, title, key, item} */
@@ -24,6 +35,7 @@ class Player extends EventEmitter {
     Object.assign(this, { session, queue, index, attempts: 0 })
     if (restart) this.store.setPosition(session.accountId, this.current.key, 0)
     if (!this.mpv?.alive) this.start()
+    if (!this.live) this.panel.close()
     this.load()
   }
 
@@ -39,7 +51,8 @@ class Player extends EventEmitter {
       '--alang=fr,fre,fra', `--volume=${this.store.data.volume}`, '--osd-font-size=26',
       '--script-opts=osc-idlescreen=no,osc-visibility=auto,osc-hidetimeout=2500,osc-title=${media-title},'
         + 'osc-playlist_prev_mbtn_left_command=script-message iptv -1,'
-        + 'osc-playlist_next_mbtn_left_command=script-message iptv 1',
+        + 'osc-playlist_next_mbtn_left_command=script-message iptv 1,'
+        + 'osc-custom_button_1_content=☰,osc-custom_button_1_mbtn_left_command=script-message iptv liste',
       ...this.extraArgs,
     ])
     this.mpv = mpv
@@ -48,6 +61,7 @@ class Player extends EventEmitter {
       if (this.mpv !== mpv) return
       this.savePosition()
       this.stopTimers()
+      this.panel.close()
       this.mpv = null
       this.emit('state', null)
       if (error) this.emit('problem', 'Le lecteur vidéo ne démarre pas. Réinstallez l\'application ou vérifiez votre antivirus.')
@@ -57,6 +71,8 @@ class Player extends EventEmitter {
     mpv.send('observe_property', 1, 'time-pos')
     mpv.send('observe_property', 2, 'duration')
     mpv.send('observe_property', 3, 'volume')
+    mpv.send('observe_property', 4, 'osd-dimensions')
+    mpv.send('observe_property', 5, 'mouse-pos')
   }
 
   urls() {
@@ -80,6 +96,7 @@ class Player extends EventEmitter {
     const url = urls[this.attempts % urls.length]
     this.store.addRecent(this.session.accountId, media.item)
     this.emit('state', { title: media.title })
+    this.panel.playing(media.key)
     mpv.send('set_property', 'force-media-title', media.title)
     mpv.send('set_property', 'start', String(start))
     mpv.send('set_property', 'pause', false)
@@ -134,6 +151,8 @@ class Player extends EventEmitter {
       case 'property-change':
         if (m.name === 'volume' && typeof m.data === 'number') this.volume = Math.round(m.data)
         if (m.name === 'duration') this.duration = m.data ?? 0
+        if (m.name === 'osd-dimensions' && m.data) this.panel.resize(m.data)
+        if (m.name === 'mouse-pos' && m.data) this.panel.move(m.data)
         if (m.name === 'time-pos' && typeof m.data === 'number') this.progress(m.data)
         break
       case 'log-message': {
@@ -148,6 +167,7 @@ class Player extends EventEmitter {
         break
       case 'client-message':
         if (m.args?.[0] === 'iptv') this.key(m.args[1])
+        else if (m.args?.[0] === 'iptv-liste') this.panel.key(m.args[1])
     }
   }
 
@@ -163,7 +183,25 @@ class Player extends EventEmitter {
     if (action === '1' || action === '-1') this.move(Number(action))
     else if (action === 'up') this.live ? this.move(1) : this.mpv.send('add', 'volume', 5)
     else if (action === 'down') this.live ? this.move(-1) : this.mpv.send('add', 'volume', -5)
+    else if (action === 'liste') this.openPanel()
     else if (action === 'retry') { this.savePosition(); this.attempts = 0; this.load() }
+  }
+
+  /** Ouvre la liste des chaînes tout de suite, puis la complète avec les autres listes du compte. */
+  async openPanel() {
+    if (!this.live) return this.message('La liste des chaînes s\'ouvre pendant une chaîne en direct.')
+    if (this.panel.opened) return this.panel.close()
+    const { session, queue } = this
+    const playing = queue.map(e => e.item)
+    const first = [{ title: 'Liste en cours', items: playing }]
+    this.panel.open(first, 0, this.current.key)
+    try {
+      const { favorites, catalog } = await this.channels()
+      // L'utilisateur a pu changer de compte, refermer la liste ou choisir une chaîne entre-temps.
+      if (this.session !== session || this.queue !== queue || !this.panel.opened || this.panel.lists !== first) return
+      const { lists, index } = channelLists(playing, this.current, favorites, catalog)
+      this.panel.setLists(lists, index)
+    } catch { /* catalogue injoignable : la liste en cours suffit */ }
   }
 
   ended() {
@@ -192,7 +230,7 @@ class Player extends EventEmitter {
         : code ? `Le serveur a répondu avec l'erreur ${code}.`
           : 'Lecture impossible : flux interrompu ou connexion perdue.'
     this.failed = true
-    const help = this.queue.length > 1 ? 'R : réessayer    Page suivante : passer au suivant' : 'R : réessayer'
+    const help = this.queue.length > 1 ? 'R : réessayer    Page suivante : passer au suivant' + (this.live ? '    Tab : liste des chaînes' : '') : 'R : réessayer'
     this.mpv?.send('show-text', `${this.current.title}\n${message}\n\n${help}`, 3_600_000)
     this.emit('problem', `${this.current.title} : ${message}`)
   }
@@ -218,4 +256,4 @@ class Player extends EventEmitter {
   close() { this.mpv?.send('quit') }
 }
 
-module.exports = { Player }
+module.exports = { Player, liveEntry }

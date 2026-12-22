@@ -1,6 +1,8 @@
-// Ouvre l'application installée, vérifie qu'elle retrouve un compte enregistré sous son ancien nom et qu'un rappel s'affiche.
+// Ouvre l'application installée, vérifie qu'elle retrouve un compte enregistré sous son ancien nom qu'un rappel s'affiche
+// et que la liste des chaînes du lecteur vidéo répond.
 const { spawn, execFileSync } = require('node:child_process')
 const http = require('node:http')
+const net = require('node:net')
 const fs = require('node:fs')
 const path = require('node:path')
 const ID = 'http://127.0.0.1:9100|test'
@@ -14,8 +16,15 @@ fs.writeFileSync(path.join(data, 'donnees.json'), JSON.stringify({
     { key: 'live:1@x', item: { kind: 'live', id: '1', key: 'live:1', name: 'Chaîne test' }, title: 'Grand match', start: Date.now() + 15000, end: Date.now() + 3600000 },
   ] } },
 }))
-// Faux serveur : le compte est accepté, les catalogues sont vides.
-http.createServer((q, r) => r.end(q.url.includes('action=') ? '[]' : '{"user_info":{"auth":1,"status":"Active"}}')).listen(9100, '127.0.0.1')
+// Faux serveur : trois chaînes, sans vidéo derrière.
+const asked = []
+http.createServer((q, r) => {
+  const action = new URL(q.url, 'http://x').searchParams.get('action')
+  if (q.url.startsWith('/live/')) { asked.push(q.url); r.statusCode = 404; return r.end() }
+  if (action === 'get_live_categories') return r.end('[{"category_id":"1","category_name":"Essai"}]')
+  if (action === 'get_live_streams') return r.end(JSON.stringify([1, 2, 3].map(i => ({ stream_id: i, name: `Chaîne ${i}`, category_id: '1' }))))
+  r.end(action ? '[]' : '{"user_info":{"auth":1,"status":"Active"}}')
+}).listen(9100, '127.0.0.1')
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 async function main() {
@@ -47,13 +56,49 @@ async function main() {
   fs.writeFileSync('fenetre.png', Buffer.from(shot.data, 'base64'))
   if (!result.value.includes('Compte de test')) throw new Error('le compte enregistré est introuvable')
   if (!result.value.includes('Ça commence sur Chaîne test')) throw new Error("le rappel ne s'est pas affiché")
+  await channelPanel(expression => call('Runtime.evaluate', { expression }))
   if (errors.includes('notification refusée')) throw new Error('Windows a refusé la notification')
+}
+
+/** Ouvre la chaîne du rappel, puis passe à une autre depuis la liste du lecteur, au clavier et à la souris. */
+async function channelPanel(evaluate) {
+  await evaluate("[...document.querySelectorAll('.announce button')].find(b => b.textContent.includes('Regarder')).click()")
+  let name
+  for (let i = 0; i < 30 && !name; i++) {
+    await sleep(1000)
+    name = fs.readdirSync('//./pipe/').find(n => n.startsWith('iptv-player-'))
+  }
+  if (!name) throw new Error('le lecteur vidéo ne démarre pas')
+  const mpv = net.connect('//./pipe/' + name)
+  let replies = ''
+  mpv.on('data', d => { replies += d })
+  const send = async (...command) => { mpv.write(JSON.stringify({ command }) + '\n'); await sleep(700) }
+  await sleep(4000)
+  await send('script-message', 'osc-visibility', 'always')
+  await send('screenshot-to-file', path.resolve('lecteur.png'), 'window')
+  await send('keypress', 'TAB')
+  await sleep(2000)
+  await send('screenshot-to-file', path.resolve('liste.png'), 'window')
+  await send('keypress', 'DOWN')
+  await send('keypress', 'ENTER')
+  await sleep(1500)
+  const keyboard = asked.at(-1)
+  mpv.write('{"command":["get_property","osd-dimensions"],"request_id":77}\n')
+  await sleep(700)
+  const { w, h } = JSON.parse(replies.split('\n').find(l => l.includes('"request_id":77'))).data
+  await send('mouse', Math.round(w - h * 0.3), Math.round(h * (62 + 56 * 2.5) / 720))
+  await send('keypress', 'MBTN_LEFT')
+  await sleep(1500)
+  console.log('chaînes demandées', asked.join(' '))
+  if (!keyboard?.includes('/2.')) throw new Error('le choix au clavier dans la liste ne marche pas')
+  if (!asked.at(-1).includes('/3.')) throw new Error('le choix à la souris dans la liste ne marche pas')
+  mpv.destroy()
 }
 
 let errors = ''
 const app = spawn(exe, ['--remote-debugging-port=9333'], { stdio: ['ignore', 'inherit', 'pipe'] })
 app.stderr.on('data', d => { errors += d; process.stderr.write(d) })
-const limit = setTimeout(() => { console.error('délai dépassé'); stop(1) }, 90000)
+const limit = setTimeout(() => { console.error('délai dépassé'); stop(1) }, 150000)
 function stop(code) {
   clearTimeout(limit)
   try { execFileSync('taskkill', ['/PID', String(app.pid), '/T', '/F']) } catch {}

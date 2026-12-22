@@ -23,4 +23,23 @@ function sortReminders(reminders, now) {
   }
 }
 
-module.exports = { arrange, latest, sortReminders }
+/**
+ * Listes proposées dans le lecteur : celle qu'on regarde, les chaînes préférées, tout, puis chaque catégorie.
+ * La liste qu'on regarde n'est ajoutée que si aucune autre ne lui correspond. `index` : liste à montrer d'abord.
+ */
+function channelLists(playing, current, favorites, { categories, items }) {
+  const lists = [{ title: 'Mes chaînes', items: favorites.filter(i => i.kind === 'live') }, { title: 'Toutes les chaînes', items }]
+  const groups = new Map(categories.map(c => [c.id, []]))
+  for (const item of items) groups.get(item.category)?.push(item)
+  for (const c of categories) lists.push({ title: c.name, items: groups.get(c.id) })
+  const filled = lists.filter(l => l.items.length)
+  const same = filled.findIndex(l => l.items.length === playing.length && l.items.every((item, i) => item.key === playing[i].key))
+  if (same >= 0) return { lists: filled, index: same }
+  if (playing.length > 1) return { lists: [{ title: 'Liste en cours', items: playing }, ...filled], index: 0 }
+  // Chaîne ouverte seule, par un rappel par exemple : on montre sa catégorie.
+  const category = items.find(i => i.key === current.key)?.category
+  const index = filled.findIndex(l => l.items === groups.get(category))
+  return index >= 0 ? { lists: filled, index } : { lists: [{ title: 'Liste en cours', items: playing }, ...filled], index: 0 }
+}
+
+module.exports = { arrange, latest, sortReminders, channelLists }
