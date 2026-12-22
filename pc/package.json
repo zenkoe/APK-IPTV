@@ -1,0 +1,55 @@
+{
+  "name": "iptv-player",
+  "productName": "IPTV Player",
+  "version": "1.0.0",
+  "description": "Lecteur IPTV pour comptes Xtream Codes",
+  "author": "IPTV Player",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.iptvplayer.pc",
+    "files": [
+      "src/**/*"
+    ],
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "extraResources": [
+      {
+        "from": "build/mpv.exe",
+        "to": "mpv/mpv.exe"
+      },
+      {
+        "from": "build/LICENCE-mpv.txt",
+        "to": "mpv/LICENCE-mpv.txt"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": [
+        "fr_FR"
+      ],
+      "language": "1036",
+      "artifactName": "IPTV-Player-Setup-${version}.exe"
+    },
+    "asarUnpack": [
+      "src/input.conf"
+    ],
+    "publish": null
+  }
+}

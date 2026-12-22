@@ -1,0 +1,170 @@
+'use strict'
+// API Xtream Codes. Les serveurs sont peu rigoureux (nombres en chaînes, null, tableau vide au lieu
+// d'objet, entrées incomplètes) : rien ici ne suppose un type précis.
+
+class XtreamError extends Error {}
+
+const USER_AGENT = 'IPTVPlayer/1.0 (Windows)'
+const text = v => (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '' ? String(v).trim() : null
+const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null)
+const list = v => (Array.isArray(v) ? v : obj(v) ? Object.values(v) : []).filter(obj)
+const image = v => (/^https?:/.test(text(v) ?? '') ? text(v) : null)
+const rating = v => (parseFloat(text(v)) > 0 ? parseFloat(text(v)).toFixed(1) : null)
+const decode = v => (text(v) ? Buffer.from(text(v), 'base64').toString('utf8').trim() : '')
+
+/** Accepte une adresse, avec ou sans http://, ou un lien M3U complet (get.php?username=…&password=…). */
+function parseServer(raw) {
+  let input = String(raw ?? '').trim()
+  if (!input) return null
+  if (!input.includes('://')) input = 'http://' + input
+  let url
+  try { url = new URL(input) } catch { return null }
+  if (!/^https?:$/.test(url.protocol) || !url.hostname) return null
+  const parts = url.pathname.split('/').filter(Boolean)
+  if (/\.php$/.test(parts.at(-1) ?? '') || parts.at(-1) === 'c') parts.pop()
+  return {
+    server: [url.origin, ...parts].join('/'),
+    username: url.searchParams.get('username'),
+    password: url.searchParams.get('password'),
+  }
+}
+
+function parseAccount(root) {
+  const user = obj(obj(root)?.user_info)
+  if (!user) throw new XtreamError('Ce serveur ne répond pas comme un serveur Xtream Codes.')
+  if (text(user.auth) === '0') throw new XtreamError('Identifiant ou mot de passe refusé.')
+  const status = text(user.status)
+  if (/^expired$/i.test(status)) throw new XtreamError('Cet abonnement a expiré.')
+  if (/^(banned|disabled)$/i.test(status)) throw new XtreamError('Ce compte est désactivé par le fournisseur.')
+  return {
+    status,
+    expiresAt: Number(text(user.exp_date)) * 1000 || null,
+    maxConnections: text(user.max_connections),
+    activeConnections: text(user.active_cons),
+    formats: Array.isArray(user.allowed_output_formats) ? user.allowed_output_formats.map(text).filter(Boolean) : [],
+  }
+}
+
+const parseCategories = root => list(root).filter(c => text(c.category_id))
+  .map(c => ({ id: text(c.category_id), name: text(c.category_name) ?? `Catégorie ${text(c.category_id)}` }))
+
+function parseItems(root, kind) {
+  const seen = new Set()
+  const out = []
+  for (const r of list(root)) {
+    const id = text(kind === 'series' ? r.series_id : r.stream_id)
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push({
+      kind, id, key: `${kind}:${id}`,
+      name: text(r.name) ?? 'Sans titre',
+      image: image(kind === 'series' ? r.cover : r.stream_icon),
+      category: text(r.category_id) ?? '',
+      ext: text(r.container_extension),
+      rating: rating(r.rating),
+    })
+  }
+  return out
+}
+
+function parseDetails(root) {
+  const info = obj(obj(root)?.info) ?? {}
+  // "episodes" est soit {"1":[…]}, soit [[…],[…]].
+  const groups = obj(root)?.episodes
+  const seasons = new Map()
+  if (groups && typeof groups === 'object') {
+    Object.entries(groups).forEach(([key, episodes], index) => {
+      list(episodes).forEach((e, i) => {
+        const id = text(e.id)
+        if (!id) return
+        const season = Array.isArray(groups) ? Number(text(e.season)) || index + 1 : Number(key)
+        const number = Number(text(e.episode_num)) || i + 1
+        if (!seasons.has(season)) seasons.set(season, [])
+        seasons.get(season).push({
+          id, number, title: text(e.title) ?? `Épisode ${number}`,
+          ext: text(e.container_extension), duration: text(obj(e.info)?.duration),
+        })
+      })
+    })
+  }
+  return {
+    plot: text(info.plot) ?? text(info.description),
+    genre: text(info.genre),
+    cast: text(info.cast) ?? text(info.actors),
+    director: text(info.director),
+    date: text(info.releasedate) ?? text(info.releaseDate) ?? text(info.release_date),
+    duration: text(info.duration) === '00:00:00' ? null : text(info.duration),
+    rating: rating(info.rating),
+    image: image(info.movie_image) ?? image(info.cover_big) ?? image(info.cover),
+    ext: text(obj(obj(root)?.movie_data)?.container_extension),
+    seasons: [...seasons].sort((a, b) => a[0] - b[0])
+      .map(([number, episodes]) => ({ number, episodes: episodes.sort((a, b) => a.number - b.number) })),
+  }
+}
+
+const parseEpg = root => list(obj(root)?.epg_listings)
+  .map(e => ({ title: decode(e.title), start: Number(text(e.start_timestamp)) * 1000, end: Number(text(e.stop_timestamp)) * 1000 }))
+  .filter(e => e.title && e.start && e.end).sort((a, b) => a.start - b.start)
+
+const LISTS = {
+  live: ['get_live_categories', 'get_live_streams'],
+  movie: ['get_vod_categories', 'get_vod_streams'],
+  series: ['get_series_categories', 'get_series'],
+}
+
+class XtreamApi {
+  constructor(account, fetch) {
+    this.account = account
+    this.fetch = fetch
+  }
+
+  async get(action, params = {}) {
+    const { server, username, password } = this.account
+    const query = new URLSearchParams({ username, password, ...(action && { action }), ...params })
+    let response, body
+    try {
+      response = await this.fetch(`${server}/player_api.php?${query}`, {
+        headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60_000), cache: 'no-store',
+      })
+      body = await response.text()
+    } catch (e) {
+      const reason = `${e.name} ${e.message} ${e.cause?.code ?? ''}`
+      if (/Timeout|TIMED_OUT/i.test(reason)) throw new XtreamError('Le serveur met trop de temps à répondre.')
+      if (/NOT_RESOLVED|ENOTFOUND/.test(reason)) throw new XtreamError("Serveur introuvable. Vérifiez l'adresse et votre connexion.")
+      if (/CERT|SSL/.test(reason)) throw new XtreamError("Connexion HTTPS impossible. Essayez l'adresse en http://.")
+      throw new XtreamError("Connexion au serveur impossible. Vérifiez l'adresse, le port et votre réseau.")
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new XtreamError(`Accès refusé par le serveur (${response.status}). Vérifiez vos identifiants.`)
+    }
+    if (!response.ok) throw new XtreamError(`Le serveur a répondu avec l'erreur ${response.status}.`)
+    if (!body.trim()) return null
+    try { return JSON.parse(body) } catch {
+      throw new XtreamError("Réponse illisible : ce n'est peut-être pas un serveur Xtream Codes.")
+    }
+  }
+
+  async login() { return parseAccount(await this.get()) }
+
+  async catalog(kind) {
+    const [categories, streams] = LISTS[kind]
+    const [c, s] = await Promise.all([this.get(categories), this.get(streams)])
+    const items = parseItems(s, kind)
+    const used = new Set(items.map(i => i.category))
+    return { categories: parseCategories(c).filter(x => used.has(x.id)), items }
+  }
+
+  async details(kind, id) {
+    return parseDetails(await (kind === 'series'
+      ? this.get('get_series_info', { series_id: id }) : this.get('get_vod_info', { vod_id: id })))
+  }
+
+  async epg(id) { return parseEpg(await this.get('get_short_epg', { stream_id: id, limit: '4' })) }
+
+  streamUrl(type, id, ext) {
+    const { server, username, password } = this.account
+    return [server, type, ...[username, password, `${id}.${ext}`].map(encodeURIComponent)].join('/')
+  }
+}
+
+module.exports = { XtreamApi, XtreamError, USER_AGENT, parseServer, parseAccount, parseCategories, parseItems, parseDetails, parseEpg }

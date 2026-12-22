@@ -1,0 +1,82 @@
+'use strict'
+const fs = require('node:fs')
+
+/** Comptes, favoris, historique et positions, dans un fichier du profil utilisateur. */
+class Store {
+  /** @param crypt {encrypt, decrypt} : chiffrement des mots de passe par le système. */
+  constructor(file, crypt) {
+    this.file = file
+    this.crypt = crypt
+    this.data = { accounts: [], last: null, format: 'ts', volume: 100, users: {} }
+    try {
+      Object.assign(this.data, JSON.parse(fs.readFileSync(file, 'utf8')))
+    } catch (e) {
+      // Fichier abîmé : on le met de côté au lieu de l'écraser.
+      if (e.code !== 'ENOENT') try { fs.renameSync(file, file + '.abime') } catch {}
+    }
+  }
+
+  save() {
+    fs.writeFileSync(this.file + '.tmp', JSON.stringify(this.data))
+    fs.renameSync(this.file + '.tmp', this.file)
+  }
+
+  static id(a) { return `${a.server}|${a.username}` }
+
+  accounts() { return this.data.accounts.map(({ secret, ...a }) => a) }
+
+  account(id) {
+    const a = this.data.accounts.find(x => x.id === id)
+    return a && { ...a, password: this.crypt.decrypt(a.secret) }
+  }
+
+  saveAccount({ name, server, username, password }) {
+    const id = Store.id({ server, username })
+    const entry = { id, name, server, username, secret: this.crypt.encrypt(password) }
+    const index = this.data.accounts.findIndex(a => a.id === id)
+    if (index < 0) this.data.accounts.push(entry)
+    else this.data.accounts[index] = entry
+    this.data.last = id
+    this.save()
+    return id
+  }
+
+  deleteAccount(id) {
+    this.data.accounts = this.data.accounts.filter(a => a.id !== id)
+    delete this.data.users[id]
+    if (this.data.last === id) this.data.last = null
+    this.save()
+  }
+
+  set(key, value) {
+    if (this.data[key] === value) return
+    this.data[key] = value
+    this.save()
+  }
+
+  user(id) { return (this.data.users[id] ??= { favorites: [], recents: [], positions: {} }) }
+
+  toggleFavorite(id, item) {
+    const u = this.user(id)
+    const without = u.favorites.filter(f => f.key !== item.key)
+    u.favorites = without.length === u.favorites.length ? [...without, item] : without
+    this.save()
+    return u.favorites
+  }
+
+  addRecent(id, item) {
+    const u = this.user(id)
+    u.recents = [item, ...u.recents.filter(r => r.key !== item.key)].slice(0, 60)
+    this.save()
+  }
+
+  setPosition(id, key, seconds) {
+    const u = this.user(id)
+    if ((u.positions[key] ?? 0) === seconds) return
+    if (seconds > 0) u.positions[key] = seconds
+    else delete u.positions[key]
+    this.save()
+  }
+}
+
+module.exports = { Store }

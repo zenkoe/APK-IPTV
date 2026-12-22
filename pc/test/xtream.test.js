@@ -1,0 +1,74 @@
+'use strict'
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path')
+const x = require('../src/xtream')
+const { Store } = require('../src/store')
+
+test('adresse du serveur', () => {
+  assert.equal(x.parseServer(' tv.example.com:8080/ ').server, 'http://tv.example.com:8080')
+  assert.deepEqual(x.parseServer('http://tv.example.com:8080/get.php?username=bob&password=p%40ss&type=m3u_plus'),
+    { server: 'http://tv.example.com:8080', username: 'bob', password: 'p@ss' })
+  assert.equal(x.parseServer('https://a.com/panel/player_api.php').server, 'https://a.com/panel')
+  for (const bad of ['', '  ', 'http://', 'file:///etc/passwd', null]) assert.equal(x.parseServer(bad), null)
+})
+
+test('compte', () => {
+  const ok = x.parseAccount({ user_info: { auth: 1, status: 'Active', exp_date: '1800000000', allowed_output_formats: ['ts'] } })
+  assert.equal(ok.expiresAt, 1800000000000)
+  assert.equal(x.parseAccount({ user_info: { auth: 1, exp_date: null } }).expiresAt, null)
+  for (const bad of [{ user_info: { auth: 0 } }, [], null, { user_info: { auth: 1, status: 'Expired' } }]) {
+    assert.throws(() => x.parseAccount(bad), x.XtreamError)
+  }
+})
+
+test('listes mal formées', () => {
+  const items = x.parseItems([{ name: 'A', stream_id: 10, stream_icon: '', category_id: '5' },
+    { name: null, stream_id: '11', stream_icon: 'http://x/y.png', category_id: 5 }, { name: 'sans id' }, null, { stream_id: 10 }], 'live')
+  assert.deepEqual(items.map(i => i.id), ['10', '11'])
+  assert.equal(items[1].name, 'Sans titre')
+  assert.equal(items[1].category, '5')
+  assert.equal(items[0].image, null)
+  assert.equal(x.parseItems({ 1: { stream_id: 1 } }, 'live').length, 1)
+  assert.equal(x.parseItems(null, 'live').length, 0)
+})
+
+test('séries, deux formes', () => {
+  const a = x.parseDetails({ info: { rating: '7.53' }, episodes: { 2: [{ id: '3', episode_num: 1 }], 1: [{ id: '2', episode_num: '2', info: [] }, { id: '1', episode_num: 1 }] } })
+  assert.deepEqual(a.seasons.map(s => s.number), [1, 2])
+  assert.deepEqual(a.seasons[0].episodes.map(e => e.id), ['1', '2'])
+  assert.equal(a.rating, '7.5')
+  assert.equal(x.parseDetails({ info: [], episodes: [[{ id: 1, season: 3 }]] }).seasons[0].number, 3)
+  assert.deepEqual(x.parseDetails([]).seasons, [])
+})
+
+test('programme et adresses', () => {
+  assert.deepEqual(x.parseEpg({ epg_listings: [{ title: 'Sm91cm5hbA==', start_timestamp: '100', stop_timestamp: '200' }] }),
+    [{ title: 'Journal', start: 100000, end: 200000 }])
+  const api = new x.XtreamApi({ server: 'http://s', username: 'bob', password: 'a/b&c' })
+  assert.equal(api.streamUrl('live', '7', 'ts'), 'http://s/live/bob/a%2Fb%26c/7.ts')
+})
+
+test('erreurs HTTP', async () => {
+  const api = r => new x.XtreamApi({ server: 'http://s', username: 'u', password: 'p' }, async () => r)
+  await assert.rejects(api(new Response('', { status: 403 })).login(), x.XtreamError)
+  await assert.rejects(api(new Response('<html>')).login(), x.XtreamError)
+})
+
+test('stockage', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-')), 'd.json')
+  const crypt = { encrypt: s => [...s].reverse().join(''), decrypt: s => [...s].reverse().join('') }
+  const s = new Store(file, crypt)
+  const id = s.saveAccount({ name: 'n', server: 'http://s', username: 'u', password: 'motdepasse' })
+  s.toggleFavorite(id, { key: 'live:1' })
+  s.setPosition(id, 'movie:1', 42)
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('motdepasse'))
+  const again = new Store(file, crypt)
+  assert.equal(again.account(id).password, 'motdepasse')
+  assert.equal(again.accounts()[0].secret, undefined)
+  assert.equal(again.user(id).positions['movie:1'], 42)
+  assert.equal(again.toggleFavorite(id, { key: 'live:1' }).length, 0)
+  fs.writeFileSync(file, '{abîmé')
+  assert.equal(new Store(file, crypt).accounts().length, 0)
+  assert.ok(fs.existsSync(file + '.abime'))
+})

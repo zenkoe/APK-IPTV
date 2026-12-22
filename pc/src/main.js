@@ -1,0 +1,147 @@
+'use strict'
+const { app, BrowserWindow, ipcMain, net, safeStorage, shell, Menu } = require('electron')
+const path = require('node:path')
+const { XtreamApi, XtreamError, parseServer } = require('./xtream')
+const { Store } = require('./store')
+const { Player } = require('./player')
+
+if (process.env.IPTV_DATA) app.setPath('userData', process.env.IPTV_DATA) // tests
+if (!app.requestSingleInstanceLock()) app.exit()
+
+let window, store, player, session
+const KINDS = ['live', 'movie', 'series']
+
+const crypt = {
+  encrypt: s => (safeStorage.isEncryptionAvailable() ? 'c:' + safeStorage.encryptString(s).toString('base64') : 'p:' + s),
+  decrypt: s => {
+    if (s.startsWith('p:')) return s.slice(2)
+    try { return safeStorage.decryptString(Buffer.from(s.slice(2), 'base64')) } catch {
+      throw new XtreamError('Mot de passe enregistré illisible sur ce PC. Supprimez le compte puis ajoutez-le à nouveau.')
+    }
+  },
+}
+
+/** Compte connecté, avec catalogues et programme TV gardés en mémoire. */
+class Session {
+  constructor(api, info, accountId) {
+    Object.assign(this, { api, info, accountId })
+    this.catalogs = {}
+    this.epgCache = new Map()
+    this.epgRunning = 0
+    this.epgWaiting = []
+  }
+
+  catalog(kind, refresh) {
+    if (refresh || !this.catalogs[kind]) {
+      const loading = this.api.catalog(kind)
+      this.catalogs[kind] = loading
+      loading.catch(() => { if (this.catalogs[kind] === loading) delete this.catalogs[kind] })
+    }
+    return this.catalogs[kind]
+  }
+
+  /** Deux requêtes à la fois au plus ; liste vide si le serveur n'a pas de programme. */
+  async epg(id) {
+    let entry = this.epgCache.get(id)
+    if (!entry || Date.now() - entry.at > 600_000) {
+      entry = { at: Date.now(), list: this.fetchEpg(id) }
+      this.epgCache.set(id, entry)
+    }
+    return (await entry.list).filter(p => p.end > Date.now())
+  }
+
+  async fetchEpg(id) {
+    if (this.epgRunning >= 2) await new Promise(r => this.epgWaiting.push(r))
+    this.epgRunning++
+    try { return await this.api.epg(id) } catch { return [] } finally {
+      this.epgRunning--
+      this.epgWaiting.shift()?.()
+    }
+  }
+}
+
+async function connect(account) {
+  const api = new XtreamApi(account, (url, options) => net.fetch(url, options))
+  const info = await api.login()
+  const accountId = store.saveAccount(account)
+  session = new Session(api, info, accountId)
+  return overview()
+}
+
+function overview() {
+  if (!session) return null
+  const { name, server, username } = session.api.account
+  const { favorites, recents, positions } = store.user(session.accountId)
+  return { name, server, username, info: session.info, favorites, recents, positions, format: store.data.format }
+}
+
+const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
+const kindOf = k => { if (!KINDS.includes(k)) throw new Error('type inconnu'); return k }
+
+const handlers = {
+  start: () => ({ accounts: store.accounts(), last: store.data.last }),
+  parseServer: raw => parseServer(raw),
+  login({ name, server, username, password }) {
+    const parsed = parseServer(server)
+    if (!parsed) throw new XtreamError("Saisissez l'adresse du serveur, par exemple http://serveur.com:8080.")
+    username = username?.trim() || parsed.username
+    password = password?.trim() || parsed.password
+    if (!username || !password) throw new XtreamError("Saisissez l'identifiant et le mot de passe.")
+    return connect({ name: name?.trim() || new URL(parsed.server).hostname, server: parsed.server, username, password })
+  },
+  connect(id) {
+    const account = store.account(id)
+    if (!account) throw new XtreamError('Ce compte n\'existe plus.')
+    return connect(account)
+  },
+  disconnect() { player.close(); session = null; store.set('last', null) },
+  deleteAccount: id => { store.deleteAccount(id); return store.accounts() },
+  overview,
+  catalog: (kind, refresh) => need().catalog(kindOf(kind), refresh),
+  details: (kind, id) => need().api.details(kindOf(kind), id),
+  epg: id => need().epg(id),
+  toggleFavorite: item => store.toggleFavorite(need().accountId, item),
+  clearPosition: key => store.setPosition(need().accountId, key, 0),
+  setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
+  play: (queue, index) => player.open(need(), queue, index),
+}
+
+for (const [name, handler] of Object.entries(handlers)) {
+  // Les erreurs traversent l'IPC sous forme de données, pour garder des messages propres.
+  ipcMain.handle(name, async (_event, ...args) => {
+    try { return { ok: await handler(...args) } } catch (e) {
+      if (!(e instanceof XtreamError)) console.error(name, e)
+      return { error: e instanceof XtreamError ? e.message : 'Erreur inattendue. Réessayez.' }
+    }
+  })
+}
+
+function createWindow() {
+  window = new BrowserWindow({
+    width: 1280, height: 800, minWidth: 820, minHeight: 520, backgroundColor: '#0E1016', title: 'IPTV Player',
+    icon: process.platform === 'win32' ? undefined : path.join(__dirname, '../build/icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false },
+  })
+  window.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' } })
+  window.webContents.on('will-navigate', e => e.preventDefault())
+  window.loadFile(path.join(__dirname, 'ui/index.html'))
+}
+
+const notify = (channel, data) => { if (window && !window.isDestroyed()) window.webContents.send(channel, data) }
+
+app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.focus() })
+app.on('window-all-closed', () => app.quit())
+app.on('before-quit', () => { player?.savePosition(); player?.close() })
+
+app.whenReady().then(() => {
+  if (app.isPackaged) Menu.setApplicationMenu(null)
+  store = new Store(path.join(app.getPath('userData'), 'donnees.json'), crypt)
+  player = new Player({
+    store,
+    binary: app.isPackaged ? path.join(process.resourcesPath, 'mpv', 'mpv.exe') : process.env.IPTV_MPV ?? 'mpv',
+    extraArgs: process.env.IPTV_MPV_ARGS?.split(' '),
+  })
+  player.on('state', s => notify('player-state', s))
+  player.on('problem', m => notify('player-problem', m))
+  createWindow()
+})

@@ -1,0 +1,213 @@
+'use strict'
+const path = require('node:path')
+const { EventEmitter } = require('node:events')
+const { Mpv } = require('./mpv')
+const { USER_AGENT } = require('./xtream')
+
+const RETRY_LIVE = 5
+const RETRY_VOD = 2
+
+/**
+ * File de lecture : zapping, reprise, reconnexion.
+ * Évènements : "state" ({title}|null) et "problem" (message).
+ */
+class Player extends EventEmitter {
+  constructor({ binary, store, extraArgs = [], retryDelay = 700 }) {
+    super()
+    Object.assign(this, { binary, store, extraArgs, retryDelay })
+    this.mpv = null
+  }
+
+  /** @param queue entrées {type:'live'|'movie'|'series', id, ext, title, key, item} */
+  open(session, queue, index) {
+    this.savePosition()
+    Object.assign(this, { session, queue, index, attempts: 0 })
+    if (!this.mpv?.alive) this.start()
+    this.load()
+  }
+
+  get current() { return this.queue[this.index] }
+  get live() { return this.current.type === 'live' }
+
+  start() {
+    const mpv = new Mpv(this.binary, [
+      '--config=no', '--load-scripts=no', '--ytdl=no', '--idle=yes', '--force-window=yes',
+      '--geometry=70%', '--title=${?media-title:${media-title}}${!media-title:IPTV Player}',
+      `--input-conf=${path.join(__dirname, 'input.conf').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep)}`,
+      `--user-agent=${USER_AGENT}`, '--network-timeout=12', '--hwdec=auto-safe', '--cache=yes',
+      '--alang=fr,fre,fra', `--volume=${this.store.data.volume}`, '--osd-font-size=26',
+      '--script-opts=osc-idlescreen=no,osc-visibility=auto,osc-hidetimeout=2500,osc-title=${media-title},'
+        + 'osc-playlist_prev_mbtn_left_command=script-message iptv -1,'
+        + 'osc-playlist_next_mbtn_left_command=script-message iptv 1',
+      ...this.extraArgs,
+    ])
+    this.mpv = mpv
+    mpv.on('message', m => { if (this.mpv === mpv) this.handle(m) })
+    mpv.on('exit', error => {
+      if (this.mpv !== mpv) return
+      this.savePosition()
+      this.stopTimers()
+      this.mpv = null
+      this.emit('state', null)
+      if (error) this.emit('problem', 'Le lecteur vidéo ne démarre pas. Réinstallez l\'application ou vérifiez votre antivirus.')
+    })
+    mpv.ready.catch(e => this.emit('problem', e.message))
+    mpv.send('request_log_messages', 'warn')
+    mpv.send('observe_property', 1, 'time-pos')
+    mpv.send('observe_property', 2, 'duration')
+    mpv.send('observe_property', 3, 'volume')
+  }
+
+  urls() {
+    const { api, info } = this.session
+    const { type, id, ext } = this.current
+    if (type !== 'live') return [api.streamUrl(type, id, ext ?? 'mp4')]
+    const formats = this.store.data.format === 'm3u8' ? ['m3u8', 'ts'] : ['ts', 'm3u8']
+    const allowed = formats.filter(f => info.formats.includes(f))
+    return (allowed.length ? allowed : formats).map(f => api.streamUrl('live', id, f))
+  }
+
+  async load() {
+    this.stopTimers()
+    const mpv = this.mpv
+    const media = this.current
+    const start = this.live ? 0 : this.store.user(this.session.accountId).positions[media.key] ?? 0
+    Object.assign(this, { entry: null, time: 0, duration: 0, httpError: null, failed: false })
+    const urls = this.urls()
+    const url = urls[this.attempts % urls.length]
+    this.store.addRecent(this.session.accountId, media.item)
+    this.emit('state', { title: media.title })
+    mpv.send('set_property', 'force-media-title', media.title)
+    mpv.send('set_property', 'start', String(start))
+    mpv.send('set_property', 'pause', false)
+    mpv.send('show-text', media.title, 3000)
+    try {
+      this.entry = (await mpv.command('loadfile', url, 'replace'))?.playlist_entry_id ?? null
+    } catch { return }
+    // mpv n'active ses flèches précédent/suivant que s'il a des voisins : on lui en donne de factices.
+    // Leurs évènements sont ignorés par handle(), qui ne suit que this.entry.
+    if (this.canMove(1)) mpv.send('loadfile', 'memory://', 'append')
+    if (this.canMove(-1)) {
+      mpv.send('loadfile', 'memory://', 'append')
+      mpv.send('playlist-move', this.canMove(1) ? 2 : 1, 0)
+    }
+    if (this.live && this.current === media) this.showProgramme(media)
+  }
+
+  async showProgramme(media) {
+    const list = await this.session.epg(media.id)
+    if (!this.mpv || this.current !== media) return
+    const now = Date.now()
+    const current = list.find(p => p.start <= now)
+    const next = list.find(p => p.start > now)
+    const hour = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    const line = [
+      current && `${current.title} (jusqu'à ${hour(current.end)})`, next && `Ensuite : ${next.title}`,
+    ].filter(Boolean).join('  ·  ')
+    if (line) {
+      this.mpv.send('set_property', 'force-media-title', `${media.title} — ${line}`)
+      if (!this.failed && !this.programmeTimer) this.mpv.send('show-text', `${media.title}\n${line}`, 4000)
+    }
+    clearTimeout(this.programmeTimer)
+    this.programmeTimer = setTimeout(() => this.showProgramme(media), 60_000)
+  }
+
+  /** En direct on boucle ; pour les épisodes on s'arrête au dernier. */
+  canMove(step) {
+    return this.queue.length > 1 && (this.live || this.queue[this.index + step] !== undefined)
+  }
+
+  move(step) {
+    if (!this.canMove(step)) return false
+    this.savePosition()
+    this.index = (this.index + step + this.queue.length) % this.queue.length
+    this.attempts = 0
+    this.load()
+    return true
+  }
+
+  handle(m) {
+    switch (m.event) {
+      case 'property-change':
+        if (m.name === 'volume' && typeof m.data === 'number') this.volume = Math.round(m.data)
+        if (m.name === 'duration') this.duration = m.data ?? 0
+        if (m.name === 'time-pos' && typeof m.data === 'number') this.progress(m.data)
+        break
+      case 'log-message': {
+        const code = /HTTP error (\d{3})/.exec(m.text)?.[1]
+        if (code) this.httpError = Number(code)
+        break
+      }
+      case 'end-file':
+        if (this.entry !== null && m.playlist_entry_id !== this.entry) break
+        if (m.reason === 'eof') this.ended()
+        else if (m.reason === 'error') this.recover()
+        break
+      case 'client-message':
+        if (m.args?.[0] === 'iptv') this.key(m.args[1])
+    }
+  }
+
+  progress(time) {
+    this.time = time
+    this.playedSince ??= Date.now()
+    if (Date.now() - this.playedSince > 10_000) this.attempts = 0
+    if (Date.now() - (this.savedAt ?? 0) > 10_000) { this.savedAt = Date.now(); this.savePosition() }
+  }
+
+  key(action) {
+    if (action === '1' || action === '-1') this.move(Number(action))
+    else if (action === 'up') this.live ? this.move(1) : this.mpv.send('add', 'volume', 5)
+    else if (action === 'down') this.live ? this.move(-1) : this.mpv.send('add', 'volume', -5)
+    else if (action === 'retry') { this.savePosition(); this.attempts = 0; this.load() }
+  }
+
+  ended() {
+    // Un direct ne se termine pas : le serveur a coupé la connexion.
+    if (this.live) return this.recover()
+    // Une coupure réseau en plein film ressemble à une fin normale.
+    if (this.duration > 0 && this.time < this.duration * 0.9 && this.duration - this.time > 30) return this.recover()
+    this.store.setPosition(this.session.accountId, this.current.key, 0)
+    this.time = 0
+    if (!this.move(1)) this.close()
+  }
+
+  /** Relance avec un délai croissant, en alternant TS et HLS en direct, avant d'afficher l'erreur. */
+  recover() {
+    this.savePosition()
+    this.playedSince = null
+    if (this.attempts < (this.live ? RETRY_LIVE : RETRY_VOD)) {
+      this.attempts++
+      this.retryTimer = setTimeout(() => this.load(), this.retryDelay * this.attempts)
+      return
+    }
+    const code = this.httpError
+    const message = [401, 403, 458].includes(code)
+      ? `Lecture refusée par le serveur (${code}). Le nombre de connexions simultanées est peut-être atteint.`
+      : code === 404 ? "Ce contenu n'est plus disponible sur le serveur."
+        : code ? `Le serveur a répondu avec l'erreur ${code}.`
+          : 'Lecture impossible : flux interrompu ou connexion perdue.'
+    this.failed = true
+    const help = this.queue.length > 1 ? 'R : réessayer    Page suivante : passer au suivant' : 'R : réessayer'
+    this.mpv?.send('show-text', `${this.current.title}\n${message}\n\n${help}`, 3_600_000)
+    this.emit('problem', `${this.current.title} : ${message}`)
+  }
+
+  savePosition() {
+    if (this.volume !== undefined) this.store.set('volume', this.volume)
+    if (!this.queue || this.live || !this.duration || !this.time) return
+    const keep = this.time > 20 && this.time < this.duration * 0.95
+    this.store.setPosition(this.session.accountId, this.current.key, keep ? Math.floor(this.time) : 0)
+  }
+
+  stopTimers() {
+    clearTimeout(this.retryTimer)
+    clearTimeout(this.programmeTimer)
+    this.programmeTimer = null
+    this.playedSince = null
+  }
+
+  close() { this.mpv?.send('quit') }
+}
+
+module.exports = { Player }
