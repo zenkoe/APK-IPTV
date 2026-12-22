@@ -30,7 +30,7 @@ jobs:
       - run: npm run dist
       - name: Installer puis ouvrir l'application
         run: |
-          powershell -Command "exit (Start-Process -Wait -PassThru dist/IPTV-Player-Setup-1.0.0.exe -ArgumentList '/S').ExitCode"
+          powershell -Command "exit (Start-Process -Wait -PassThru (Get-Item dist/IPTV-Player-Setup-*.exe).FullName -ArgumentList '/S').ExitCode"
           node ci/fenetre.js
       - uses: actions/upload-artifact@v4
         with:
