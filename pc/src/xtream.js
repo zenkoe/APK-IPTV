@@ -103,7 +103,7 @@ function parseDetails(root) {
 }
 
 const parseEpg = root => list(obj(root)?.epg_listings)
-  .map(e => ({ title: decode(e.title), start: Number(text(e.start_timestamp)) * 1000, end: Number(text(e.stop_timestamp)) * 1000 }))
+  .map(e => ({ title: decode(e.title), description: decode(e.description), start: Number(text(e.start_timestamp)) * 1000, end: Number(text(e.stop_timestamp)) * 1000 }))
   .filter(e => e.title && e.start && e.end).sort((a, b) => a.start - b.start)
 
 const LISTS = {
@@ -159,7 +159,8 @@ class XtreamApi {
       ? this.get('get_series_info', { series_id: id }) : this.get('get_vod_info', { vod_id: id })))
   }
 
-  async epg(id) { return parseEpg(await this.get('get_short_epg', { stream_id: id, limit: '4' })) }
+  /** Programme en cours et suivants, `limit` émissions au plus. */
+  async epg(id, limit) { return parseEpg(await this.get('get_short_epg', { stream_id: id, limit: String(limit) })) }
 
   streamUrl(type, id, ext) {
     const { server, username, password } = this.account

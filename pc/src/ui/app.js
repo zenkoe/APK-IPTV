@@ -24,6 +24,7 @@ const ICONS = {
   movie: ['M3 10.500h18V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18z', 'M3 10.500h18V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18zM3 10.500L2.300 7.200 19.500 3.300l.8 3.500L3 10.500M7.600 6l2.500 2.900M13 4.800l2.500 2.900', ''],
   series: ['M5.500 9h13A2.500 2.500 0 0 1 21 11.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18v-6.500A2.500 2.500 0 0 1 5.500 9z', 'M5.500 9h13A2.500 2.500 0 0 1 21 11.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18v-6.500A2.500 2.500 0 0 1 5.500 9zM5.500 6h13M8 3h8', 'M10.300 12v5.500l4.700-2.750z'],
   account: ['M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500z', 'M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500zM4 20.500c.6-3.600 3.800-5.500 8-5.500s7.400 1.900 8 5.500', ''],
+  guide: ['M5.500 5h13A2.500 2.500 0 0 1 21 7.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18V7.500A2.500 2.500 0 0 1 5.500 5z', 'M5.500 5h13A2.500 2.500 0 0 1 21 7.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18V7.500A2.500 2.500 0 0 1 5.500 5zM3 10h18M8 3v4M16 3v4M7 13.500h5M10 17h7', ''],
   star: ['M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', ''],
   history: ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17z', 'M3.700 13.500A8.500 8.500 0 1 0 5.800 6.200M5 2.800v4.200h4.200M12 7.800V12l3 2', ''],
   search: ['M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.600 15.600L20.500 20.500', ''],
@@ -146,7 +147,7 @@ function home(user) {
   showTab('home')
 }
 
-const NAV = { home: 'Accueil', live: 'Direct', movie: 'Films', series: 'Séries', account: 'Compte' }
+const NAV = { home: 'Accueil', live: 'Direct', guide: 'EPG', movie: 'Films', series: 'Séries', account: 'Compte' }
 const PAGES = { home: homePage, account: accountPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage }
 
 /** Chaque affichage reçoit un jeton : une réponse arrivée trop tard ne remplace pas l'écran courant. */
@@ -185,7 +186,7 @@ function homePage() {
         tool('switch', 'Changer de compte', switchAccount))),
     h('.tiles', {},
       tile('live', 'Direct'), tile('movie', 'Films'), tile('series', 'Séries'),
-      h('.small', {}, tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
+      h('.small', {}, tile('guide', 'EPG'), tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
     h('footer', {}, h('span', {}, 'Expiration : ', h('b', {}, expiration(info))), h('span.clip', {}, 'Compte : ', h('b', {}, name))))
 }
 const TILE_ICONS = { favorites: 'star', recents: 'history' }
@@ -201,8 +202,8 @@ async function showTab(tab) {
   if (PAGES[tab]) return layout(PAGES[tab]())
   layout(spinner())
   try {
-    const catalog = await api.catalog(tab)
-    if (token === screen) layout(catalogPage(tab, catalog))
+    const catalog = await api.catalog(tab === 'guide' ? 'live' : tab)
+    if (token === screen) layout(tab === 'guide' ? guidePage(catalog) : catalogPage(tab, catalog))
   } catch (e) {
     if (token === screen) layout(failure(e.message, () => showTab(tab)))
   }
@@ -355,6 +356,112 @@ function posterCell(item) {
     h('button.open', { onclick: () => showDetails(item) }, art(item.image, item.name), h('.name', {}, item.name)), star(item))
 }
 
+// --- Guide des programmes (EPG) ---
+
+const MINUTE = 60_000
+const GUIDE = { hours: 12, perMinute: 5, row: 66 }
+const hour = ms => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
+function guidePage(catalog) {
+  const view = (state.guide ??= { category: catalog.categories[0]?.id ?? '#all' })
+  const start = Math.floor(Date.now() / (30 * MINUTE)) * 30 * MINUTE
+  const end = start + GUIDE.hours * 60 * MINUTE
+  const x = ms => (ms - start) / MINUTE * GUIDE.perMinute
+  const width = x(end)
+  const select = h('select', { 'aria-label': 'Catégorie' },
+    [{ id: '#all', name: 'Toutes les chaînes' }, { id: '#fav', name: 'Favoris' }, ...catalog.categories]
+      .map(c => h('option', { value: c.id, selected: c.id === view.category }, c.name)))
+  const times = h('.g-times', { style: `width:${width}px` },
+    Array.from({ length: GUIDE.hours * 2 }, (_, i) => h('span', { style: `left:${i * 30 * GUIDE.perMinute}px` }, hour(start + i * 30 * MINUTE))))
+  const line = h('.g-now')
+  const rows = h('.g-rows', { style: `width:calc(var(--chan) + ${width}px)` }, line)
+  const grid = h('.g-grid', {}, h('.g-head', {}, h('.g-corner', {}, new Date(start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' })), times), rows)
+  const cells = new Map()
+  let items, timer
+
+  const jump = minutes => grid.scrollBy({ left: minutes * GUIDE.perMinute, behavior: 'smooth' })
+  const toNow = () => grid.scrollTo({ left: Math.max(0, x(Date.now()) - 60), behavior: 'smooth' })
+  const tick = () => { line.style.left = `calc(var(--chan) + ${x(Date.now())}px)` }
+  tick()
+  const clockTimer = setInterval(() => (line.isConnected ? tick() : clearInterval(clockTimer)), 30_000)
+
+  function programmes(index, list) {
+    const item = items[index]
+    const shown = list.filter(p => p.end > start && p.start < end)
+    if (!shown.length) return [h('.g-none', {}, h('span', {}, 'Pas de programme fourni pour cette chaîne'))]
+    const now = Date.now()
+    return shown.map(p => {
+      const left = Math.max(0, x(p.start))
+      return h(p.start <= now && p.end > now ? 'button.g-show.on' : 'button.g-show', {
+        style: `left:${left}px;width:${Math.max(6, Math.min(width, x(p.end)) - left - 3)}px`,
+        title: `${p.title} (${hour(p.start)} – ${hour(p.end)})`, onclick: () => showProgramme(p, items, index),
+      }, h('span', {}, h('b', {}, p.title), h('small', {}, `${hour(p.start)} – ${hour(p.end)}`)))
+    })
+  }
+
+  function row(index) {
+    const item = items[index]
+    const track = h('.g-track', { style: `width:${width}px` })
+    const el = h('.g-row', { style: `top:${index * GUIDE.row}px` },
+      h('button.g-chan', { title: `Regarder ${item.name}`, onclick: () => play(items.map(i => entry(i, 'live')), index) },
+        art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), h('span', {}, item.name)), track)
+    let asked = false
+    el.load = async () => {
+      if (asked) return
+      asked = true
+      track.replaceChildren(...programmes(index, await api.guide(item.id).catch(() => [])))
+    }
+    return el
+  }
+
+  function draw() {
+    if (!grid.isConnected) return
+    const first = Math.max(0, Math.floor(grid.scrollTop / GUIDE.row) - 2)
+    const last = Math.min(items.length, Math.ceil((grid.scrollTop + grid.clientHeight) / GUIDE.row) + 2)
+    for (const [i, el] of cells) if (i < first || i >= last) { el.remove(); cells.delete(i) }
+    for (let i = first; i < last; i++) if (!cells.has(i)) { const el = row(i); cells.set(i, el); rows.append(el) }
+    clearTimeout(timer) // pas de requête pour les chaînes qui ne font que défiler
+    timer = setTimeout(() => cells.forEach(el => el.load()), 350)
+  }
+
+  const empty = h('p.muted.g-empty', {}, "Aucune chaîne ici. Ajoutez des favoris avec l'étoile, dans Direct.")
+  function fill() {
+    view.category = select.value
+    items = view.category === '#all' ? catalog.items : view.category === '#fav'
+      ? state.user.favorites.filter(i => i.kind === 'live') : catalog.items.filter(i => i.category === view.category)
+    cells.forEach(el => el.remove())
+    cells.clear()
+    rows.style.height = `${items.length * GUIDE.row}px`
+    empty.hidden = items.length > 0
+    grid.hidden = !items.length
+    grid.scrollTop = 0
+    draw()
+  }
+  select.addEventListener('change', fill)
+  grid.addEventListener('scroll', draw)
+  new ResizeObserver(draw).observe(grid)
+  requestAnimationFrame(fill)
+  return h('.epg', {},
+    h('.g-bar', {}, h('h1', {}, 'Guide TV'), select,
+      h('.row', {}, h('button.pill', { 'aria-label': 'Reculer de deux heures', onclick: () => jump(-120) }, '‹'),
+        h('button.pill', { onclick: toNow }, 'Maintenant'),
+        h('button.pill', { 'aria-label': 'Avancer de deux heures', onclick: () => jump(120) }, '›'))),
+    empty, grid)
+}
+
+function showProgramme(programme, items, index) {
+  const box = h('dialog.programme', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
+    h('div', {},
+      h('h1', {}, programme.title),
+      h('p.muted', {}, `${items[index].name} · ${hour(programme.start)} – ${hour(programme.end)} · ${Math.round((programme.end - programme.start) / MINUTE)} min`),
+      h('p', {}, programme.description || 'Pas de résumé fourni.'),
+      h('.row', {},
+        h('button.pill.primary', { onclick: () => { box.close(); play(items.map(i => entry(i, 'live')), index) } }, '▶ Regarder la chaîne'),
+        h('button.pill', { onclick: () => box.close() }, 'Fermer'))))
+  document.body.append(box)
+  box.showModal()
+}
+
 // --- Favoris, reprise et recherche, tous types confondus ---
 
 const KINDS = { live: 'Chaînes', movie: 'Films', series: 'Séries' }
@@ -501,7 +608,7 @@ api.onState(async playing => {
 
 // Échap revient d'un niveau : fiche, liste, accueil.
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !state || e.target.value) return
+  if (e.key !== 'Escape' || !state || document.querySelector('dialog[open]') || (e.target.matches?.('input') && e.target.value)) return
   if (detailsItem) showTab(state.tab)
   else if (state.tab !== 'home') showTab('home')
 })

@@ -42,19 +42,20 @@ class Session {
   }
 
   /** Deux requêtes à la fois au plus ; liste vide si le serveur n'a pas de programme. */
-  async epg(id) {
-    let entry = this.epgCache.get(id)
+  async epg(id, limit = 4) {
+    const key = `${id}/${limit}`
+    let entry = this.epgCache.get(key)
     if (!entry || Date.now() - entry.at > 600_000) {
-      entry = { at: Date.now(), list: this.fetchEpg(id) }
-      this.epgCache.set(id, entry)
+      entry = { at: Date.now(), list: this.fetchEpg(id, limit) }
+      this.epgCache.set(key, entry)
     }
     return (await entry.list).filter(p => p.end > Date.now())
   }
 
-  async fetchEpg(id) {
+  async fetchEpg(id, limit) {
     if (this.epgRunning >= 2) await new Promise(r => this.epgWaiting.push(r))
     this.epgRunning++
-    try { return await this.api.epg(id) } catch { return [] } finally {
+    try { return await this.api.epg(id, limit) } catch { return [] } finally {
       this.epgRunning--
       this.epgWaiting.shift()?.()
     }
@@ -101,6 +102,7 @@ const handlers = {
   catalog: (kind, refresh) => need().catalog(kindOf(kind), refresh),
   details: (kind, id) => need().api.details(kindOf(kind), id),
   epg: id => need().epg(id),
+  guide: id => need().epg(id, 60),
   toggleFavorite: item => store.toggleFavorite(need().accountId, item),
   clearPosition: key => store.setPosition(need().accountId, key, 0),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),

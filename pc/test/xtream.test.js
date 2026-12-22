@@ -43,8 +43,8 @@ test('séries, deux formes', () => {
 })
 
 test('programme et adresses', () => {
-  assert.deepEqual(x.parseEpg({ epg_listings: [{ title: 'Sm91cm5hbA==', start_timestamp: '100', stop_timestamp: '200' }] }),
-    [{ title: 'Journal', start: 100000, end: 200000 }])
+  assert.deepEqual(x.parseEpg({ epg_listings: [{ title: 'Sm91cm5hbA==', description: 'UsOpc3Vtw6k=', start_timestamp: '100', stop_timestamp: '200' }] }),
+    [{ title: 'Journal', description: 'Résumé', start: 100000, end: 200000 }])
   const api = new x.XtreamApi({ server: 'http://s', username: 'bob', password: 'a/b&c' })
   assert.equal(api.streamUrl('live', '7', 'ts'), 'http://s/live/bob/a%2Fb%26c/7.ts')
 })

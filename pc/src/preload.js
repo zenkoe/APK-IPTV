@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'deleteAccount', 'overview', 'catalog',
-  'details', 'epg', 'toggleFavorite', 'clearPosition', 'setFormat', 'play']
+  'details', 'epg', 'guide', 'toggleFavorite', 'clearPosition', 'setFormat', 'play']
 
 contextBridge.exposeInMainWorld('iptv', {
   ...Object.fromEntries(names.map(name => [name, async (...args) => {
