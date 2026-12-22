@@ -27,3 +27,18 @@ test('refus 403 signalé, que le code arrive avant ou après la fin du fichier',
   assert.match(await failing(['log', 'end']), /refusée par le serveur \(403\)/)
   assert.match(await failing(['end', 'log']), /refusée par le serveur \(403\)/)
 })
+
+function watching(time, duration = 1000) {
+  const calls = []
+  const store = { data: {}, set() {}, setPosition: (...a) => calls.push(['position', ...a.slice(1)]), setWatched: (...a) => calls.push(['vu', ...a.slice(1)]) }
+  const player = new Player({ binary: 'mpv', store })
+  Object.assign(player, { session: { accountId: 'a' }, queue: [{ type: 'movie', key: 'k' }], index: 0, time, duration })
+  player.savePosition()
+  return calls
+}
+
+test('position gardée avec la durée, film vu quand il ne reste que le générique', () => {
+  assert.deepEqual(watching(300), [['position', 'k', 300, 1000]])
+  assert.deepEqual(watching(10), [['position', 'k', 0, 1000]])
+  assert.deepEqual(watching(960), [['vu', 'k', true]])
+})

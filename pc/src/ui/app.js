@@ -423,9 +423,23 @@ function channelCell(items, index) {
   return cell
 }
 
+/** Avancement d'un film ou d'un épisode : { position, ratio, watched }. */
+function progressOf(key) {
+  const { positions, durations, watched } = state.user
+  const position = positions[key] ?? 0
+  return { position, ratio: position && durations[key] ? Math.min(1, position / durations[key]) : 0, watched: !position && Boolean(watched[key]) }
+}
+const progressBar = ratio => ratio > 0 && h('.progress', { role: 'img', 'aria-label': `Vu à ${Math.round(ratio * 100)} %` }, h('i', { style: `width:${ratio * 100}%` }))
+
 function posterCell(item) {
+  const image = art(item.image, item.name)
+  if (item.kind === 'movie') {
+    const { ratio, watched } = progressOf(item.key)
+    if (watched) image.append(h('.seen', {}, '✓ Vu'))
+    else if (ratio) image.append(progressBar(ratio))
+  }
   return h('.cell.poster', {},
-    h('button.open', { onclick: () => showDetails(item) }, art(item.image, item.name), h('.name', {}, item.name)), star(item))
+    h('button.open', { onclick: () => showDetails(item) }, image, h('.name', {}, item.name)), star(item))
 }
 
 // --- Guide des programmes (EPG) ---
@@ -678,10 +692,10 @@ async function showDetails(item, season) {
     const facts = [details?.date?.slice(0, 4), details?.duration, details?.genre, (details?.rating ?? item.rating) && `${details?.rating ?? item.rating}/10`]
     const actions = h('.row')
     if (item.kind === 'movie') {
-      const position = state.user.positions[item.key] ?? 0
       const media = [entry({ ...item, ext: item.ext ?? details?.ext }, 'movie')]
-      actions.append(h('button.pill.primary', { onclick: () => play(media, 0) }, position ? `▶ Reprendre à ${clock(position)}` : '▶ Lire'))
-      if (position) actions.append(h('button.pill', { onclick: async () => { await api.clearPosition(item.key); play(media, 0) } }, 'Depuis le début'))
+      const { watched } = progressOf(item.key)
+      actions.append(h('button.pill.primary', { onclick: () => launch(media, 0) }, '▶ Lire'),
+        h('button.pill', { onclick: async () => { await setWatched(item.key, !watched); render(details, error) } }, watched ? 'Marquer comme non vu' : '✓ Marquer comme vu'))
     }
     const favorite = h('button.pill', { onclick: async () => label(await toggleFavorite(item)) })
     const label = on => { favorite.textContent = on ? '★ Retirer des favoris' : '☆ Ajouter aux favoris' }
@@ -690,7 +704,7 @@ async function showDetails(item, season) {
     page.replaceChildren(
       h('.row', {}, back),
       h('.hero', {}, art(item.image ?? details?.image, item.name), h('div', {},
-        h('h1', {}, item.name), h('p.muted', {}, facts.filter(Boolean).join(' · ')), actions,
+        h('h1', {}, item.name), h('p.muted', {}, facts.filter(Boolean).join(' · ')), item.kind === 'movie' && viewing(item.key), actions,
         details?.plot && h('p', {}, details.plot),
         details?.director && h('p.muted', {}, `Réalisation : ${details.director}`),
         details?.cast && h('p.muted', {}, `Avec : ${details.cast}`))))
@@ -711,9 +725,21 @@ async function showDetails(item, season) {
         onclick: () => showDetails(item, s.number),
       }, `Saison ${s.number}`))),
       h('.episodes', {}, current.episodes.map((e, i) => {
-        const position = state.user.positions[queue[i].key]
-        return h('button.episode', { onclick: () => play(queue, i) }, h('b', {}, e.number), h('div', {},
-          h('div', {}, e.title), h('.muted', {}, [e.duration, position && `Reprendre à ${clock(position)}`].filter(Boolean).join(' · '))))
+        const { key } = queue[i]
+        const { position, ratio, watched } = progressOf(key)
+        return h('.episode-line', {},
+          h(watched ? 'button.episode.watched' : 'button.episode', { onclick: () => launch(queue, i) }, h('b', {}, e.number), h('.grow', {},
+            h('div', {}, e.title), h('.muted', {}, [e.duration, watched ? 'Vu' : position && `Arrêté à ${clock(position)}`].filter(Boolean).join(' · ')), progressBar(ratio))),
+          h('button.check', {
+            'aria-pressed': String(watched), title: watched ? 'Marquer comme non vu' : 'Marquer comme vu', 'aria-label': `Vu : ${e.title}`,
+            onclick: async event => {
+              const line = event.currentTarget.closest('.episode-line')
+              await setWatched(key, !watched)
+              const lines = episodes({ seasons })[1]
+              line.parentElement.replaceWith(lines)
+              lines.children[i].querySelector('.check').focus()
+            },
+          }, '✓'))
       })),
     ]
   }
@@ -736,8 +762,36 @@ const detailsCache = new Map()
 const bare = ({ plain: _, ...item }) => item
 const entry = (item, type) => ({ type, id: item.id, ext: item.ext, key: item.key, title: item.name, item: bare(item) })
 
-async function play(queue, index) {
-  try { await api.play(queue, index) } catch (e) { toast(e.message) }
+async function play(queue, index, restart = false) {
+  try { await api.play(queue, index, restart) } catch (e) { toast(e.message) }
+}
+
+/** Lance un film ou un épisode ; s'il a été commencé, demande d'abord où reprendre. */
+function launch(queue, index) {
+  const { key, title } = queue[index]
+  const { position, ratio } = progressOf(key)
+  if (!position) return play(queue, index)
+  const choose = restart => () => { box.close(); play(queue, index, restart) }
+  const box = h('dialog.programme.resume', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
+    h('div', {},
+      h('h1', {}, title),
+      h('p.muted', {}, `Vous vous étiez arrêté à ${clock(position)}.`), progressBar(ratio),
+      h('button.pill.primary', { onclick: choose(false), autofocus: true }, `▶ Reprendre à ${clock(position)}`),
+      h('button.pill', { onclick: choose(true) }, '↺ Depuis le début')))
+  document.body.append(box)
+  box.showModal()
+}
+
+async function setWatched(key, on) {
+  try { await api.setWatched(key, on) } catch (e) { return toast(e.message) }
+  if (on) { state.user.watched[key] = true; delete state.user.positions[key] } else delete state.user.watched[key]
+}
+
+/** Ligne d'état d'un film sur sa fiche. */
+function viewing(key) {
+  const { position, ratio, watched } = progressOf(key)
+  if (watched) return h('p.watched-line', {}, '✓ Déjà vu')
+  return position > 0 && h('.viewing', {}, h('p.muted', {}, ratio ? `Arrêté à ${clock(position)} sur ${clock(state.user.durations[key])}` : `Arrêté à ${clock(position)}`), progressBar(ratio))
 }
 
 api.onProblem(toast)

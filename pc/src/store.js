@@ -83,11 +83,29 @@ class Store {
     this.save()
   }
 
-  setPosition(id, key, seconds) {
+  /** Position de reprise en secondes, 0 pour l'oublier ; la durée sert à la barre de progression. */
+  setPosition(id, key, seconds, duration = 0) {
     const u = this.user(id)
+    const durations = (u.durations ??= {})
     if ((u.positions[key] ?? 0) === seconds) return
-    if (seconds > 0) u.positions[key] = seconds
-    else delete u.positions[key]
+    if (seconds > 0) {
+      u.positions[key] = seconds
+      if (duration > 0) durations[key] = Math.round(duration)
+    } else {
+      delete u.positions[key]
+      delete durations[key]
+    }
+    this.save()
+  }
+
+  /** Film ou épisode vu ; le marquer efface sa position de reprise. */
+  setWatched(id, key, on) {
+    const watched = (this.user(id).watched ??= {})
+    if (on) {
+      this.setPosition(id, key, 0)
+      if (watched[key]) return
+      watched[key] = true
+    } else delete watched[key]
     this.save()
   }
 }

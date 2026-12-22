@@ -75,9 +75,9 @@ async function connect(account) {
 function overview() {
   if (!session) return null
   const { name, server, username } = session.api.account
-  const { favorites, recents, positions, categories = {} } = store.user(session.accountId)
+  const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, recents, positions, categories, reminders, format: store.data.format }
+  return { name, server, username, info: session.info, favorites, recents, positions, durations, watched, categories, reminders, format: store.data.format }
 }
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
@@ -146,9 +146,9 @@ const handlers = {
   epg: id => need().epg(id),
   guide: id => need().epg(id, 60),
   toggleFavorite: item => store.toggleFavorite(need().accountId, item),
-  clearPosition: key => store.setPosition(need().accountId, key, 0),
+  setWatched: (key, on) => store.setWatched(need().accountId, key, on),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
-  play: (queue, index) => player.open(need(), queue, index),
+  play: (queue, index, restart) => player.open(need(), queue, index, restart),
 }
 
 for (const [name, handler] of Object.entries(handlers)) {

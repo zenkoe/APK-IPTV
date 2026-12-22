@@ -19,9 +19,10 @@ class Player extends EventEmitter {
   }
 
   /** @param queue entrées {type:'live'|'movie'|'series', id, ext, title, key, item} */
-  open(session, queue, index) {
+  open(session, queue, index, restart = false) {
     this.savePosition()
     Object.assign(this, { session, queue, index, attempts: 0 })
+    if (restart) this.store.setPosition(session.accountId, this.current.key, 0)
     if (!this.mpv?.alive) this.start()
     this.load()
   }
@@ -170,7 +171,7 @@ class Player extends EventEmitter {
     if (this.live) return this.recover()
     // Une coupure réseau en plein film ressemble à une fin normale.
     if (this.duration > 0 && this.time < this.duration * 0.9 && this.duration - this.time > 30) return this.recover()
-    this.store.setPosition(this.session.accountId, this.current.key, 0)
+    this.store.setWatched(this.session.accountId, this.current.key, true)
     this.time = 0
     if (!this.move(1)) this.close()
   }
@@ -199,8 +200,9 @@ class Player extends EventEmitter {
   savePosition() {
     if (this.volume !== undefined) this.store.set('volume', this.volume)
     if (!this.queue || this.live || !this.duration || !this.time) return
-    const keep = this.time > 20 && this.time < this.duration * 0.95
-    this.store.setPosition(this.session.accountId, this.current.key, keep ? Math.floor(this.time) : 0)
+    const { accountId } = this.session
+    if (this.time >= this.duration * 0.95) this.store.setWatched(accountId, this.current.key, true) // reste le générique
+    else this.store.setPosition(accountId, this.current.key, this.time > 20 ? Math.floor(this.time) : 0, this.duration)
   }
 
   stopTimers() {
