@@ -118,7 +118,7 @@ for (const [name, handler] of Object.entries(handlers)) {
 
 function createWindow() {
   window = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 820, minHeight: 520, backgroundColor: '#0E1016', title: 'IPTV Player',
+    width: 1280, height: 800, minWidth: 820, minHeight: 520, backgroundColor: '#060B1F', title: 'IPTV Player',
     icon: process.platform === 'win32' ? undefined : path.join(__dirname, '../build/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false },
   })

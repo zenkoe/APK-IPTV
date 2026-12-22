@@ -18,6 +18,12 @@ function h(tag, props = {}, ...children) {
 }
 
 const ICONS = {
+  home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+  star: 'M12 17.270 18.180 21l-1.640-7.030L22 9.240l-7.190-.610L12 2 9.190 8.630 2 9.240l5.460 4.730L5.820 21z',
+  history: 'M13 3a9 9 0 0 0-9 9H1l3.890 3.890.070.140L9 12H6a7 7 0 1 1 2.060 4.940l-1.420 1.420A9 9 0 1 0 13 3zm-1 5v5l4.250 2.520.770-1.280-3.520-2.090V8z',
+  search: 'M15.500 14h-.790l-.280-.270a6.500 6.500 0 1 0-.7.700l.270.280v.790l5 4.990L20.490 19zm-6 0a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9z',
+  refresh: 'M17.650 6.350A8 8 0 1 0 19.730 14h-2.080A6 6 0 1 1 12 6c1.660 0 3.140.690 4.220 1.780L13 11h7V4z',
+  switch: 'M6.990 11 3 15l3.990 4v-3H14v-2H6.990zM21 9l-3.990-4v3H10v2h7.010v3z',
   live: 'M21 6h-7.6l3.3-3.3-.7-.7-4 4-4-4-.7.7L10.6 6H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 14H3V8h18v12zM9 10v8l7-4z',
   movie: 'M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z',
   series: 'M4 6H2v14a2 2 0 0 0 2 2h14v-2H4zm16-4H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-8 12.500v-9l6 4.500z',
@@ -127,31 +133,66 @@ function showForm(accounts) {
 
 // --- Accueil ---
 
-let state // {user, tab, views:{kind:{category, query, scroll}}, favorites:Set}
+let state // {user, tab, query, views:{kind:{category, query, scroll}}, favorites:Set}
 
 function home(user) {
-  state = { user, tab: 'live', views: {}, favorites: new Set(user.favorites.map(f => f.key)) }
-  showTab('live')
+  state = { user, query: '', views: {}, favorites: new Set(user.favorites.map(f => f.key)) }
+  showTab('home')
 }
 
-const TABS = { live: 'Direct', movie: 'Films', series: 'Séries', account: 'Compte' }
+const NAV = { home: 'Accueil', live: 'Direct', movie: 'Films', series: 'Séries', account: 'Compte' }
+const PAGES = { home: homePage, account: accountPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage }
 
 /** Chaque affichage reçoit un jeton : une réponse arrivée trop tard ne remplace pas l'écran courant. */
 let screen = 0
 
 function layout(content) {
   root.replaceChildren(h('.home', {},
-    h('nav', {}, Object.entries(TABS).map(([id, label]) => h('button', {
+    h('nav', {}, Object.entries(NAV).map(([id, label]) => h('button', {
       'aria-current': state.tab === id ? 'page' : null, onclick: () => showTab(id),
     }, icon(id), label))),
     content))
 }
 
+const expiration = info => (info.expiresAt ? new Date(info.expiresAt).toLocaleDateString('fr-FR', { dateStyle: 'long' }) : 'Illimitée')
+
+function homePage() {
+  const { name, info } = state.user
+  const time = h('b')
+  const date = h('span')
+  const tick = () => {
+    const now = new Date()
+    time.textContent = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    date.textContent = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  }
+  tick()
+  const timer = setInterval(() => (time.isConnected ? tick() : clearInterval(timer)), 5000)
+  const tile = (id, label) => h(`button.tile.${id}`, { onclick: () => showTab(id) }, icon(TILE_ICONS[id] ?? id), h('span', {}, label))
+  const tool = (id, label, onclick) => h('button.tool', { title: label, 'aria-label': label, onclick }, icon(id))
+  return h('.menu', {},
+    h('header', {},
+      h('.brand', {}, icon('live'), h('span', {}, 'IPTV Player')),
+      h('.now-time', {}, time, date),
+      h('.tools', {},
+        tool('refresh', 'Actualiser les catalogues', e => refreshCatalogs(e.currentTarget)),
+        tool('account', 'Compte et réglages', () => showTab('account')),
+        tool('switch', 'Changer de compte', switchAccount))),
+    h('.tiles', {},
+      tile('live', 'Direct'), tile('movie', 'Films'), tile('series', 'Séries'),
+      h('.small', {}, tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
+    h('footer', {}, h('span', {}, 'Expiration : ', h('b', {}, expiration(info))), h('span.clip', {}, 'Compte : ', h('b', {}, name))))
+}
+const TILE_ICONS = { favorites: 'star', recents: 'history' }
+
 async function showTab(tab) {
   const token = ++screen
   state.tab = tab
   detailsItem = null
-  if (tab === 'account') return layout(accountPage())
+  if (tab === 'home') {
+    root.replaceChildren(homePage())
+    return root.querySelector('.tile').focus({ focusVisible: false })
+  }
+  if (PAGES[tab]) return layout(PAGES[tab]())
   layout(spinner())
   try {
     const catalog = await api.catalog(tab)
@@ -159,6 +200,11 @@ async function showTab(tab) {
   } catch (e) {
     if (token === screen) layout(failure(e.message, () => showTab(tab)))
   }
+}
+
+function matching(items, query) {
+  const words = plain(query).split(/\s+/).filter(Boolean)
+  return items.filter(i => { const n = (i.plain ??= plain(i.name)); return words.every(w => n.includes(w)) })
 }
 
 function catalogPage(kind, catalog) {
@@ -181,8 +227,7 @@ function catalogPage(kind, catalog) {
 
   function items() {
     if (view.query.trim()) {
-      const words = plain(view.query).split(/\s+/).filter(Boolean)
-      return catalog.items.filter(i => { const n = (i.plain ??= plain(i.name)); return words.every(w => n.includes(w)) })
+      return matching(catalog.items, view.query)
     }
     if (view.category === '#all') return catalog.items
     if (view.category === '#fav') return state.user.favorites.filter(i => i.kind === kind)
@@ -304,6 +349,62 @@ function posterCell(item) {
     h('button.open', { onclick: () => showDetails(item) }, art(item.image, item.name), h('.name', {}, item.name)), star(item))
 }
 
+// --- Favoris, reprise et recherche, tous types confondus ---
+
+const KINDS = { live: 'Chaînes', movie: 'Films', series: 'Séries' }
+const SHOWN = 60
+
+function shelves(items) {
+  return Object.entries(KINDS).flatMap(([kind, label]) => {
+    const all = items.filter(i => i.kind === kind)
+    if (!all.length) return []
+    const shown = all.slice(0, SHOWN)
+    const cells = shown.map((item, i) => (kind === 'live' ? channelCell(shown, i) : posterCell(item)))
+    if (kind === 'live') cells.slice(0, 20).forEach(c => c.loadEpg())
+    return [
+      h('h2', {}, label, h('small', {}, all.length > SHOWN ? `${SHOWN} affichés sur ${all.length}` : all.length)),
+      h(kind === 'live' ? '.shelf.channels' : '.shelf', {}, cells),
+    ]
+  })
+}
+
+function libraryPage(name) {
+  const items = state.user[name]
+  return h('.page', {},
+    h('h1', {}, name === 'favorites' ? 'Favoris' : 'Reprendre'),
+    items.length ? shelves(items) : h('p.muted', {}, name === 'favorites'
+      ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter." : "Rien pour l'instant. Ce que vous regardez apparaîtra ici."))
+}
+
+function searchPage() {
+  const token = screen
+  const input = h('input', { type: 'search', value: state.query, placeholder: 'Rechercher une chaîne, un film ou une série', 'aria-label': 'Rechercher partout' })
+  const results = h('.results')
+  let catalogs
+
+  async function run() {
+    const query = state.query.trim()
+    if (!query) return results.replaceChildren(h('p.muted', {}, 'Tapez un nom pour chercher dans tout le catalogue.'))
+    if (!catalogs) {
+      results.replaceChildren(h('.spinner'))
+      catalogs = Promise.allSettled(Object.keys(KINDS).map(kind => api.catalog(kind)))
+    }
+    const loaded = await catalogs
+    if (token !== screen || query !== state.query.trim()) return
+    const found = shelves(loaded.flatMap(c => (c.value ? matching(c.value.items, query) : [])))
+    const failed = loaded.find(c => c.reason)
+    results.replaceChildren(
+      ...(failed ? [h('p.error', {}, `Recherche incomplète. ${failed.reason.message}`)] : []),
+      ...(found.length ? found : [h('p.muted', {}, `Aucun résultat pour « ${query} ».`)]))
+  }
+
+  let timer
+  input.addEventListener('input', () => { state.query = input.value; clearTimeout(timer); timer = setTimeout(run, 250) })
+  run()
+  requestAnimationFrame(() => input.focus())
+  return h('.page', {}, input, results)
+}
+
 // --- Fiche film / série ---
 
 let detailsItem = null
@@ -312,7 +413,7 @@ async function showDetails(item, season) {
   const token = ++screen
   detailsItem = { item, season }
   const page = h('.page')
-  const back = h('button.pill', { onclick: () => showTab(item.kind) }, '← Retour')
+  const back = h('button.pill', { onclick: () => showTab(state.tab) }, '← Retour')
   layout(page)
 
   function render(details, error) {
@@ -389,6 +490,14 @@ api.onState(async playing => {
   if (!user) return
   Object.assign(state.user, user)
   if (detailsItem) showDetails(detailsItem.item, detailsItem.season)
+  else if (state.tab === 'recents') showTab('recents')
+})
+
+// Échap revient d'un niveau : fiche, liste, accueil.
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !state || e.target.value) return
+  if (detailsItem) showTab(state.tab)
+  else if (state.tab !== 'home') showTab('home')
 })
 
 // --- Compte ---
@@ -398,7 +507,7 @@ function accountPage() {
   const rows = {
     Serveur: server, Identifiant: username,
     Statut: /^trial$/i.test(info.status) ? 'Essai' : !info.status || /^active$/i.test(info.status) ? 'Actif' : info.status,
-    Expiration: info.expiresAt ? new Date(info.expiresAt).toLocaleDateString('fr-FR', { dateStyle: 'long' }) : 'Illimitée',
+    Expiration: expiration(info),
   }
   if (info.maxConnections) rows.Connexions = `${info.activeConnections ?? 0} sur ${info.maxConnections}`
   const formats = h('.row')
@@ -421,19 +530,28 @@ function accountPage() {
     h('b', {}, 'Touches du lecteur'),
     h('dl', {}, keys.flatMap(([k, v]) => [h('dt', {}, h('kbd', {}, k)), h('dd', {}, v)])),
     h('.row', {},
-      h('button.pill', {
-        onclick: async e => {
-          const button = e.currentTarget
-          button.disabled = true
-          detailsCache.clear()
-          try {
-            for (const kind of ['live', 'movie', 'series']) await api.catalog(kind, true)
-            toast('Catalogues à jour.')
-          } catch (x) { toast(x.message) }
-          button.disabled = false
-        },
-      }, 'Actualiser les catalogues'),
-      h('button.pill', { onclick: async () => { await api.disconnect(); state = null; screen++; start() } }, 'Changer de compte')))
+      h('button.pill', { onclick: e => refreshCatalogs(e.currentTarget) }, 'Actualiser les catalogues'),
+      h('button.pill', { onclick: switchAccount }, 'Changer de compte')))
+}
+
+async function refreshCatalogs(button) {
+  button.disabled = true
+  detailsCache.clear()
+  toast('Actualisation des catalogues…')
+  try {
+    for (const kind of Object.keys(KINDS)) await api.catalog(kind, true)
+    toast('Catalogues à jour.')
+  } catch (e) { toast(e.message) }
+  button.disabled = false
+}
+
+async function switchAccount() {
+  await api.disconnect()
+  state = null
+  detailsItem = null
+  screen++
+  const { accounts } = await api.start()
+  accounts.length ? showAccounts(accounts) : showForm(accounts)
 }
 
 start()
