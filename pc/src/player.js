@@ -72,7 +72,9 @@ class Player extends EventEmitter {
     const mpv = this.mpv
     const media = this.current
     const start = this.live ? 0 : this.store.user(this.session.accountId).positions[media.key] ?? 0
-    Object.assign(this, { entry: null, time: 0, duration: 0, httpError: null, failed: false })
+    Object.assign(this, { entry: null, time: 0, duration: 0, failed: false })
+    // mpv annonce parfois l'échec avant le code HTTP : on garde celui des essais précédents.
+    if (!this.attempts) this.httpError = null
     const urls = this.urls()
     const url = urls[this.attempts % urls.length]
     this.store.addRecent(this.session.accountId, media.item)
@@ -150,6 +152,7 @@ class Player extends EventEmitter {
 
   progress(time) {
     this.time = time
+    this.httpError = null
     this.playedSince ??= Date.now()
     if (Date.now() - this.playedSince > 10_000) this.attempts = 0
     if (Date.now() - (this.savedAt ?? 0) > 10_000) { this.savedAt = Date.now(); this.savePosition() }
