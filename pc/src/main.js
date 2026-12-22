@@ -5,7 +5,8 @@ const { XtreamApi, XtreamError, parseServer } = require('./xtream')
 const { Store } = require('./store')
 const { Player } = require('./player')
 
-if (process.env.IPTV_DATA) app.setPath('userData', process.env.IPTV_DATA) // tests
+// Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
+app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
 if (!app.requestSingleInstanceLock()) app.exit()
 
 let window, store, player, session
@@ -118,7 +119,7 @@ for (const [name, handler] of Object.entries(handlers)) {
 
 function createWindow() {
   window = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 820, minHeight: 520, backgroundColor: '#0B0A0F', title: 'IPTV Player',
+    width: 1280, height: 800, minWidth: 820, minHeight: 520, backgroundColor: '#0B0A0F', title: 'Iptv-Zko',
     icon: process.platform === 'win32' ? undefined : path.join(__dirname, '../build/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false },
   })

@@ -1,8 +1,13 @@
-// Ouvre l'application installée et vérifie que l'écran de connexion s'affiche.
+// Ouvre l'application installée et vérifie qu'elle retrouve un compte enregistré sous son ancien nom.
 const { spawn, execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
-const exe = path.join(process.env.LOCALAPPDATA, 'Programs', 'IPTV Player', 'IPTV Player.exe')
+const exe = path.join(process.env.LOCALAPPDATA, 'Programs', 'Iptv-Zko', 'Iptv-Zko.exe')
+const data = path.join(process.env.APPDATA, 'IPTV Player')
+fs.mkdirSync(data, { recursive: true })
+fs.writeFileSync(path.join(data, 'donnees.json'), JSON.stringify({
+  accounts: [{ id: 'http://127.0.0.1:9|test', name: 'Compte de test', server: 'http://127.0.0.1:9', username: 'test', secret: 'p:test' }],
+}))
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 async function main() {
@@ -26,7 +31,7 @@ async function main() {
   console.log(result.value)
   const shot = await call('Page.captureScreenshot')
   fs.writeFileSync('fenetre.png', Buffer.from(shot.data, 'base64'))
-  if (!result.value.includes('Se connecter')) throw new Error("l'écran de connexion est absent")
+  if (!result.value.includes('Compte de test')) throw new Error('le compte enregistré est introuvable')
 }
 
 const app = spawn(exe, ['--remote-debugging-port=9333'], { stdio: 'inherit' })

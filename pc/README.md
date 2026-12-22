@@ -1,4 +1,4 @@
-# IPTV Player pour PC
+# Iptv-Zko pour PC
 
 Lecteur Windows pour comptes Xtream Codes. L'application ne fournit aucun contenu.
 

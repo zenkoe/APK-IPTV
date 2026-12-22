@@ -30,12 +30,12 @@ jobs:
       - run: npm run dist
       - name: Installer puis ouvrir l'application
         run: |
-          powershell -Command "exit (Start-Process -Wait -PassThru (Get-Item dist/IPTV-Player-Setup-*.exe).FullName -ArgumentList '/S').ExitCode"
+          powershell -Command "exit (Start-Process -Wait -PassThru (Get-Item dist/Iptv-Zko-Setup-*.exe).FullName -ArgumentList '/S').ExitCode"
           node ci/fenetre.js
       - uses: actions/upload-artifact@v4
         with:
-          name: IPTV-Player-Windows
-          path: pc/dist/IPTV-Player-Setup-*.exe
+          name: Iptv-Zko-Windows
+          path: pc/dist/Iptv-Zko-Setup-*.exe
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v4

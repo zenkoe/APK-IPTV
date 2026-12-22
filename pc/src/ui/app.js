@@ -17,27 +17,33 @@ function h(tag, props = {}, ...children) {
   return el
 }
 
+/** Tracés sur une grille de 24 : aplat translucide, trait, partie pleine. */
 const ICONS = {
-  home: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
-  star: 'M12 17.270 18.180 21l-1.640-7.030L22 9.240l-7.190-.610L12 2 9.190 8.630 2 9.240l5.460 4.730L5.820 21z',
-  history: 'M13 3a9 9 0 0 0-9 9H1l3.890 3.890.070.140L9 12H6a7 7 0 1 1 2.060 4.940l-1.420 1.420A9 9 0 1 0 13 3zm-1 5v5l4.250 2.520.770-1.280-3.520-2.090V8z',
-  search: 'M15.500 14h-.790l-.280-.270a6.500 6.500 0 1 0-.7.700l.270.280v.790l5 4.990L20.490 19zm-6 0a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9z',
-  refresh: 'M17.650 6.350A8 8 0 1 0 19.730 14h-2.080A6 6 0 1 1 12 6c1.660 0 3.140.690 4.220 1.780L13 11h7V4z',
-  switch: 'M6.990 11 3 15l3.990 4v-3H14v-2H6.990zM21 9l-3.990-4v3H10v2h7.010v3z',
-  live: 'M21 6h-7.6l3.3-3.3-.7-.7-4 4-4-4-.7.7L10.6 6H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 14H3V8h18v12zM9 10v8l7-4z',
-  movie: 'M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z',
-  series: 'M4 6H2v14a2 2 0 0 0 2 2h14v-2H4zm16-4H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-8 12.500v-9l6 4.500z',
-  account: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zm0 14a7.500 7.500 0 0 1-6-3c0-2 4-3.100 6-3.100s6 1.100 6 3.100a7.500 7.500 0 0 1-6 3z',
+  home: ['M4 11.200L12 4l8 7.200V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19z', 'M4 11.200L12 4l8 7.200V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19zM9.500 20.500V15h5v5.500', ''],
+  live: ['M4.500 8h15A2.500 2.500 0 0 1 22 10.500v7a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-7A2.500 2.500 0 0 1 4.500 8z', 'M4.500 8h15A2.500 2.500 0 0 1 22 10.500v7a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-7A2.500 2.500 0 0 1 4.500 8zM8 3.500L12 8l4-4.500', 'M10.300 11.200v5.600l4.800-2.800z'],
+  movie: ['M3 10.500h18V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18z', 'M3 10.500h18V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18zM3 10.500L2.300 7.200 19.500 3.300l.8 3.500L3 10.500M7.600 6l2.500 2.900M13 4.800l2.500 2.900', ''],
+  series: ['M5.500 9h13A2.500 2.500 0 0 1 21 11.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18v-6.500A2.500 2.500 0 0 1 5.500 9z', 'M5.500 9h13A2.500 2.500 0 0 1 21 11.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18v-6.500A2.500 2.500 0 0 1 5.500 9zM5.500 6h13M8 3h8', 'M10.300 12v5.500l4.700-2.750z'],
+  account: ['M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500z', 'M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500zM4 20.500c.6-3.600 3.800-5.500 8-5.500s7.400 1.900 8 5.500', ''],
+  star: ['M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', ''],
+  history: ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17z', 'M3.700 13.500A8.500 8.500 0 1 0 5.800 6.200M5 2.800v4.200h4.200M12 7.800V12l3 2', ''],
+  search: ['M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.600 15.600L20.500 20.500', ''],
+  refresh: ['', 'M20 12a8 8 0 1 1-2.400-5.700M20 3.500V8h-4.500', ''],
+  switch: ['', 'M4 7.500h15M16 4.500l3 3-3 3M20 16.500H5M8 13.500l-3 3 3 3', ''],
 }
-function icon(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.setAttribute('viewBox', '0 0 24 24')
-  svg.setAttribute('aria-hidden', 'true')
-  const p = document.createElementNS(svg.namespaceURI, 'path')
-  p.setAttribute('d', ICONS[name])
-  svg.append(p)
-  return svg
+const SVG = 'http://www.w3.org/2000/svg'
+function svg(tag, attributes, ...children) {
+  const el = document.createElementNS(SVG, tag)
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v)
+  el.append(...children)
+  return el
 }
+const icon = name => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'icon' },
+  ...ICONS[name].flatMap((d, i) => (d ? [svg('path', { d, class: ['soft', 'line', 'solid'][i] })] : [])))
+const logo = () => svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true', class: 'logo' },
+  svg('defs', {}, svg('linearGradient', { id: 'zko', x1: 0, y1: 0, x2: 1, y2: 1 },
+    svg('stop', { offset: 0, 'stop-color': '#a98bff' }), svg('stop', { offset: 1, 'stop-color': '#4a1fa8' }))),
+  svg('rect', { width: 48, height: 48, rx: 12, fill: 'url(#zko)' }),
+  svg('path', { d: 'M18 8l6 6 6-6M14 14h20a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H14a5 5 0 0 1-5-5V19a5 5 0 0 1 5-5z', class: 'screen' }), svg('path', { d: 'M18.500 20.500h11l-11 10.500h11', class: 'letter' }))
 
 const clock = s => (s >= 3600 ? [s / 3600, s / 60 % 60, s % 60] : [s / 60, s % 60])
   .map((n, i) => String(Math.floor(n)).padStart(i ? 2 : 1, '0')).join(':')
@@ -171,7 +177,7 @@ function homePage() {
   const tool = (id, label, onclick) => h('button.tool', { title: label, 'aria-label': label, onclick }, icon(id))
   return h('.menu', {},
     h('header', {},
-      h('.brand', {}, icon('live'), h('span', {}, 'IPTV Player')),
+      h('.brand', {}, logo(), h('span', {}, 'Iptv-Zko')),
       h('.now-time', {}, time, date),
       h('.tools', {},
         tool('refresh', 'Actualiser les catalogues', e => refreshCatalogs(e.currentTarget)),

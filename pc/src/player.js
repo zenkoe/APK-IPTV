@@ -32,7 +32,7 @@ class Player extends EventEmitter {
   start() {
     const mpv = new Mpv(this.binary, [
       '--config=no', '--load-scripts=no', '--ytdl=no', '--idle=yes', '--force-window=yes',
-      '--geometry=70%', '--title=${?media-title:${media-title}}${!media-title:IPTV Player}',
+      '--geometry=70%', '--title=${?media-title:${media-title}}${!media-title:Iptv-Zko}',
       `--input-conf=${path.join(__dirname, 'input.conf').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep)}`,
       `--user-agent=${USER_AGENT}`, '--network-timeout=12', '--hwdec=auto-safe', '--cache=yes',
       '--alang=fr,fre,fra', `--volume=${this.store.data.volume}`, '--osd-font-size=26',
