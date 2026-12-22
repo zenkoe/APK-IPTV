@@ -128,7 +128,12 @@ const handlers = {
   deleteAccount: id => { store.deleteAccount(id); return store.accounts() },
   overview,
   catalog: (kind, refresh) => arranged(kindOf(kind), refresh),
-  latest: async () => latest((await arranged('movie')).items, 20),
+  async latest() {
+    // Une seule des deux listes suffit si l'autre ne répond pas.
+    const lists = await Promise.allSettled([arranged('movie'), arranged('series')])
+    if (lists.every(l => l.reason)) throw lists[0].reason
+    return lists.flatMap(l => (l.value ? latest(l.value.items, 60) : []))
+  },
   setCategories: (kind, prefs) => store.setCategories(need().accountId, kindOf(kind), prefs),
   toggleReminder(reminder) {
     const { accountId } = need()

@@ -26,6 +26,8 @@ const ICONS = {
   account: ['M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500z', 'M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500zM4 20.500c.6-3.600 3.800-5.500 8-5.500s7.400 1.900 8 5.500', ''],
   guide: ['M5.500 5h13A2.500 2.500 0 0 1 21 7.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18V7.500A2.500 2.500 0 0 1 5.500 5z', 'M5.500 5h13A2.500 2.500 0 0 1 21 7.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18V7.500A2.500 2.500 0 0 1 5.500 5zM3 10h18M8 3v4M16 3v4M7 13.500h5M10 17h7', ''],
   bell: ['M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z', 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4', ''],
+  channels: ['M4.500 8h15A2.500 2.500 0 0 1 22 10.500v7a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-7A2.500 2.500 0 0 1 4.500 8z', 'M4.500 8h15A2.500 2.500 0 0 1 22 10.500v7a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-7A2.500 2.500 0 0 1 4.500 8zM8 3.500L12 8l4-4.500', 'M12 17.800l-3.400-3.200a2.100 2.100 0 0 1 3.400-2.400 2.100 2.100 0 0 1 3.400 2.400z'],
+  news: ['M10.500 3.500l2 5.500 5.500 2-5.500 2-2 5.500-2-5.500-5.500-2 5.500-2z', 'M10.500 3.500l2 5.500 5.500 2-5.500 2-2 5.500-2-5.500-5.500-2 5.500-2zM18.500 15.500v5M16 18h5', ''],
   star: ['M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', ''],
   history: ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17z', 'M3.700 13.500A8.500 8.500 0 1 0 5.800 6.200M5 2.800v4.200h4.200M12 7.800V12l3 2', ''],
   search: ['M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.600 15.600L20.500 20.500', ''],
@@ -149,7 +151,7 @@ function home(user) {
 }
 
 const NAV = { home: 'Accueil', live: 'Direct', guide: 'EPG', movie: 'Films', series: 'Séries', account: 'Compte' }
-const PAGES = { home: homePage, account: accountPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage }
+const PAGES = { home: homePage, account: accountPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage, channels: channelsPage, news: newsPage }
 
 /** Chaque affichage reçoit un jeton : une réponse arrivée trop tard ne remplace pas l'écran courant. */
 let screen = 0
@@ -187,32 +189,8 @@ function homePage() {
         tool('switch', 'Changer de compte', switchAccount))),
     h('.tiles', {},
       tile('live', 'Direct'), tile('movie', 'Films'), tile('series', 'Séries'),
-      h('.small', {}, tile('guide', 'EPG'), tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
-    homeRows(),
+      h('.small', {}, tile('guide', 'EPG'), tile('channels', 'Mes chaînes'), tile('news', 'Nouveautés'), tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
     h('footer', {}, h('span', {}, 'Expiration : ', h('b', {}, expiration(info))), h('span.clip', {}, 'Compte : ', h('b', {}, name))))
-}
-
-/** Rangées sous les tuiles : titres commencés, chaînes favorites, derniers films. */
-function homeRows() {
-  const box = h('.rows')
-  const strip = (title, cells) => cells.length > 0 && h('section', {}, h('h2', {}, title), h('.strip', {}, cells))
-  const draw = films => {
-    const { recents, favorites } = state.user
-    const channels = favorites.filter(i => i.kind === 'live').slice(0, 20)
-    const cells = channels.map((_, i) => channelCell(channels, i))
-    const scroll = [...box.querySelectorAll('.strip')].map(s => s.scrollLeft)
-    box.replaceChildren(...[
-      strip('Reprendre', recents.filter(i => i.kind !== 'live').slice(0, 20).map(posterCell)),
-      strip('Vos chaînes', cells),
-      strip('Derniers films ajoutés', films.map(posterCell)),
-    ].filter(Boolean))
-    box.querySelectorAll('.strip').forEach((s, i) => { s.scrollLeft = scroll[i] ?? 0 })
-    cells.forEach(c => c.loadEpg())
-  }
-  draw([])
-  // Sans dates d'ajout, ou si le serveur ne répond pas, la rangée n'apparaît pas.
-  api.latest().then(films => { if (box.isConnected && films.length) draw(films) }, () => {})
-  return box
 }
 
 const TILE_ICONS = { favorites: 'star', recents: 'history' }
@@ -635,6 +613,27 @@ function libraryPage(name) {
       ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter." : "Rien pour l'instant. Ce que vous regardez apparaîtra ici."))
 }
 
+/** Chaînes favorites, seules. */
+function channelsPage() {
+  const channels = state.user.favorites.filter(i => i.kind === 'live')
+  const cells = channels.map((_, i) => channelCell(channels, i))
+  cells.slice(0, 40).forEach(c => c.loadEpg())
+  return h('.page', {}, h('h1', {}, 'Mes chaînes'), cells.length ? h('.shelf.channels', {}, cells)
+    : h('p.muted', {}, "Aucune chaîne préférée. Dans Direct, cliquez sur l'étoile d'une chaîne pour l'ajouter ici."))
+}
+
+/** Derniers films et séries ajoutés par le fournisseur. */
+function newsPage() {
+  const token = screen
+  const results = h('.results', {}, h('.spinner'))
+  api.latest().then(items => {
+    if (token !== screen) return
+    results.replaceChildren(...(items.length ? shelves(items)
+      : [h('p.muted', {}, "Votre fournisseur n'indique pas les dates d'ajout : impossible de trouver les nouveautés.")]))
+  }, e => { if (token === screen) results.replaceChildren(failure(e.message, () => showTab('news'))) })
+  return h('.page', {}, h('h1', {}, 'Nouveautés'), results)
+}
+
 function searchPage() {
   const token = screen
   const input = h('input', { type: 'search', value: state.query, placeholder: 'Rechercher une chaîne, un film ou une série', 'aria-label': 'Rechercher partout' })
@@ -756,7 +755,6 @@ api.onState(async playing => {
   Object.assign(state.user, user)
   if (detailsItem) showDetails(detailsItem.item, detailsItem.season)
   else if (state.tab === 'recents') showTab('recents')
-  else if (state.tab === 'home') document.querySelector('.rows')?.replaceWith(homeRows())
 })
 
 // Échap revient d'un niveau : fiche, liste, accueil.
