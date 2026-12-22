@@ -1,7 +1,7 @@
 {
   "name": "iptv-player",
   "productName": "IPTV Player",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Lecteur IPTV pour comptes Xtream Codes",
   "author": "IPTV Player",
   "private": true,
