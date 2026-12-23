@@ -51,7 +51,6 @@ const logo = () => svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true', cla
 
 const clock = s => (s >= 3600 ? [s / 3600, s / 60 % 60, s % 60] : [s / 60, s % 60])
   .map((n, i) => String(Math.floor(n)).padStart(i ? 2 : 1, '0')).join(':')
-const plain = s => s.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase()
 const spinner = label => h('.center', {}, h('.spinner'), label && h('p', {}, label))
 const failure = (message, retry) => h('.center', {}, h('p', {}, message), h('button.pill.primary', { onclick: retry }, 'Réessayer'))
 
@@ -209,14 +208,10 @@ async function showTab(tab) {
     const catalog = await api.catalog(tab === 'guide' ? 'live' : tab)
     refreshSaved()
     if (token === screen) layout(tab === 'guide' ? guidePage(catalog) : catalogPage(tab, catalog))
+    if (tab === 'series') announceEpisodes(token)
   } catch (e) {
     if (token === screen) layout(failure(e.message, () => showTab(tab)))
   }
-}
-
-function matching(items, query) {
-  const words = plain(query).split(/\s+/).filter(Boolean)
-  return items.filter(i => { const n = (i.plain ??= plain(i.name)); return words.every(w => n.includes(w)) })
 }
 
 /** Réglage des catégories : en premier, masquées. S'applique à la fermeture. */
@@ -289,7 +284,7 @@ function organize(kind, all) {
 
 function catalogPage(kind, catalog) {
   const view = (state.views[kind] ??= {
-    category: kind === 'live' ? catalog.categories[0]?.id ?? '#all' : '#all', query: '', scroll: 0,
+    category: kind === 'live' ? catalog.categories[0]?.id ?? '#all' : '#all', query: '', scroll: 0, filters: {},
   })
   const byCategory = Map.groupBy(catalog.items, i => i.category)
   const categories = [
@@ -305,10 +300,11 @@ function catalogPage(kind, catalog) {
   }, h('span', {}, c.name), byCategory.has(c.id) && h('small', {}, byCategory.get(c.id).length)))
   side.append(h('button.category.organize', { onclick: () => organize(kind, catalog.all) }, '⚙ Organiser'), ...buttons)
 
-  function items() {
-    if (view.query.trim()) {
-      return matching(catalog.items, view.query)
-    }
+  const filters = kind === 'live' ? null : filterBar(kind, catalog.items, view, () => { view.scroll = 0; refresh() })
+  const items = () => (filters ? applyFilters(chosen(), view.filters) : chosen())
+
+  function chosen() {
+    if (view.query.trim()) return kind === 'live' ? matching(catalog.items, view.query) : find(catalog.items, view.query)
     if (view.category === '#all') return catalog.items
     if (view.category === '#fav') return state.user.favorites.filter(i => i.kind === kind)
     if (view.category === '#recent') return state.user.recents.filter(i => i.kind === kind)
@@ -318,9 +314,11 @@ function catalogPage(kind, catalog) {
   function refresh() {
     buttons.forEach((b, i) => b.setAttribute('aria-current', String(!view.query.trim() && categories[i].id === view.category)))
     const shown = items()
+    filters?.count(shown.length)
     if (shown.length) return virtualList(list, shown, kind, view)
     list.onscroll = null
-    list.replaceChildren(h('.center.muted', {}, view.query.trim() ? `Aucun résultat pour « ${view.query} ».`
+    list.replaceChildren(h('.center.muted', {}, view.query.trim() ? `Aucun résultat pour « ${view.query} ».${filters?.active() ? ' Essayez sans les filtres.' : ''}`
+      : filters?.active() ? 'Aucun titre avec ces filtres.'
       : view.category === '#fav' ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter."
         : view.category === '#recent' ? 'Rien de vu récemment.' : 'Cette catégorie est vide.'))
   }
@@ -331,7 +329,61 @@ function catalogPage(kind, catalog) {
     timer = setTimeout(() => { view.query = search.value; view.scroll = 0; refresh() }, 200)
   })
   requestAnimationFrame(refresh) // la liste mesure sa place, elle doit d'abord être à l'écran
-  return h('.catalog', {}, side, h('.content', {}, h('.search', {}, search), list))
+  return h('.catalog', {}, side, h('.content', {}, h('.search', {}, search, filters && filters.bar), list))
+}
+
+/** Tri, genre, année et note ; un choix que le serveur ne permet pas n'apparaît pas. */
+function filterBar(kind, items, view, onchange) {
+  const choices = filterChoices(items)
+  const active = () => Object.values(view.filters).some(Boolean)
+  const count = h('span.muted')
+  const reset = h('button.pill', { onclick: () => { view.filters = {}; selects.forEach(s => { s.value = '' }); changed() } }, '✕ Effacer')
+  const changed = () => { reset.hidden = !active(); onchange() }
+  const selects = [['sort', 'Trier', 'Ordre habituel'], ['genre', 'Genre', 'Tous les genres'], ['year', 'Année', 'Toutes les années'], ['rating', 'Note', 'Toutes les notes']]
+    .filter(([name]) => choices[name].length)
+    .map(([name, label, none]) => {
+      const select = h('select', { 'aria-label': label, onchange: () => { view.filters[name] = select.value; select.dataset.on = String(Boolean(select.value)); changed() } },
+        [['', none], ...choices[name]].map(([value, text]) => h('option', { value }, text)))
+      select.value = view.filters[name] ?? ''
+      return select
+    })
+  reset.hidden = !active()
+  const [one, many] = kind === 'movie' ? ['film', 'films'] : ['série', 'séries']
+  return { active, bar: h('.filters', {}, selects, reset, count), count: n => { count.textContent = `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}` } }
+}
+
+/** À l'ouverture des séries : annonce les nouveaux épisodes de celles qu'on a commencées. */
+async function announceEpisodes(token) {
+  const found = await api.newEpisodes().catch(() => [])
+  if (!found.length || token !== screen || document.querySelector('dialog')) return
+  let handled = false // « Voir » ne fait pas oublier les autres séries
+  const row = ({ item, episodes }) => {
+    const names = episodes.slice(0, 3).map(e => `S${e.season} É${e.number}`).join(', ')
+    const more = episodes.length - 3
+    const line = h('.new-row', {}, art(item.image, item.name), h('.grow', {},
+      h('b', {}, item.name),
+      h('p.muted', {}, `${episodes.length > 1 ? `${episodes.length} nouveaux épisodes` : 'Nouvel épisode'} : ${names}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`),
+      h('.row', {},
+        h('button.pill.primary', { onclick: () => { handled = true; box.close(); detailsCache.delete(item.key); showDetails(item, episodes[0].season) } }, '▶ Voir'),
+        h('button.pill', { 'aria-label': `Ne plus suivre ${item.name}`, onclick: async () => {
+          await api.unfollow(item.id)
+          line.remove()
+          if (!box.querySelector('.new-row')) box.close()
+        } }, 'Ne plus suivre'))))
+    return line
+  }
+  const box = h('dialog.programme.news-box', {
+    onclick: e => { if (e.target === box) box.close() },
+    onclose: () => {
+      box.remove()
+      if (handled) return
+      found.forEach(f => detailsCache.delete(f.item.key))
+      api.announced(found.map(f => f.item.id)).catch(() => {})
+    },
+  }, h('div', {}, h('h1', {}, 'Nouveaux épisodes'), h('p.muted', {}, 'Dans les séries que vous avez commencées.'),
+    h('.new-list', {}, found.map(row)), h('.row', {}, h('button.pill', { onclick: () => box.close() }, 'Fermer'))))
+  document.body.append(box)
+  box.showModal()
 }
 
 /** Seules les lignes visibles existent : fluide même avec 100 000 titres. */
@@ -674,7 +726,7 @@ function searchPage() {
     }
     const loaded = await catalogs
     if (token !== screen || query !== state.query.trim()) return
-    const found = shelves(loaded.flatMap(c => (c.value ? matching(c.value.items, query) : [])))
+    const found = shelves(loaded.flatMap(c => (!c.value ? [] : c.value.items[0]?.kind === 'live' ? matching(c.value.items, query) : find(c.value.items, query))))
     const failed = loaded.find(c => c.reason)
     results.replaceChildren(
       ...(failed ? [h('p.error', {}, `Recherche incomplète. ${failed.reason.message}`)] : []),
@@ -725,7 +777,7 @@ async function showDetails(item, season) {
     else if (item.kind === 'series') page.append(...episodes(details))
   }
 
-  function episodes({ seasons }) {
+  function episodes({ seasons, fresh = [] }) {
     if (!seasons.length) return [h('p.muted', {}, 'Aucun épisode disponible.')]
     const current = seasons.find(s => s.number === season) ?? seasons[0]
     // Toute la série : le dernier épisode d'une saison enchaîne sur la suivante.
@@ -743,13 +795,13 @@ async function showDetails(item, season) {
         const { position, ratio, watched } = progressOf(key)
         return h('.episode-line', {},
           h(watched ? 'button.episode.watched' : 'button.episode', { onclick: () => launch(queue, first + i) }, h('b', {}, e.number), h('.grow', {},
-            h('div', {}, e.title), h('.muted', {}, [e.duration, watched ? 'Vu' : position && `Arrêté à ${clock(position)}`].filter(Boolean).join(' · ')), progressBar(ratio))),
+            h('div', {}, e.title, !watched && !position && fresh.includes(`${current.number}-${e.number}`) && h('span.badge', {}, 'Nouveau')), h('.muted', {}, [e.duration, watched ? 'Vu' : position && `Arrêté à ${clock(position)}`].filter(Boolean).join(' · ')), progressBar(ratio))),
           h('button.check', {
             'aria-pressed': String(watched), title: watched ? 'Marquer comme non vu' : 'Marquer comme vu', 'aria-label': `Vu : ${e.title}`,
             onclick: async event => {
               const line = event.currentTarget.closest('.episode-line')
-              await setWatched(key, !watched)
-              const lines = episodes({ seasons })[1]
+              await setWatched(key, !watched, item)
+              const lines = episodes({ seasons, fresh })[1]
               line.parentElement.replaceWith(lines)
               lines.children[i].querySelector('.check').focus()
             },
@@ -796,8 +848,8 @@ function launch(queue, index) {
   box.showModal()
 }
 
-async function setWatched(key, on) {
-  try { await api.setWatched(key, on) } catch (e) { return toast(e.message) }
+async function setWatched(key, on, item) {
+  try { await api.setWatched(key, on, item && bare(item)) } catch (e) { return toast(e.message) }
   if (on) { state.user.watched[key] = true; delete state.user.positions[key] } else delete state.user.watched[key]
 }
 

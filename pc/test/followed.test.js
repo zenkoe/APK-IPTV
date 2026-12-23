@@ -1,0 +1,21 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { episodesOf, start, update, needsCheck } = require('../src/followed')
+const seasons = (...counts) => counts.map((n, i) => ({ number: i + 1, episodes: Array.from({ length: n }, (_, j) => ({ id: `${Math.random()}`, number: j + 1, title: 't' })) }))
+const item = added => ({ id: '9', added })
+
+test('seuls les épisodes ajoutés depuis sont nouveaux', () => {
+  let e = start(item(1), episodesOf(seasons(3)), 0)
+  assert.equal(needsCheck(e, item(1), 1000), false)
+  assert.equal(needsCheck(e, item(2), 1000), true)
+  assert.equal(needsCheck(e, item(1), 7 * 3600_000), true)
+  assert.equal(needsCheck({ ...e, off: true }, item(2), 1000), false)
+  e = update(e, episodesOf(seasons(3)), item(2), 1000) // fichiers remplacés, mêmes épisodes
+  assert.deepEqual(e.pending, [])
+  e = update(e, episodesOf(seasons(4, 1)), item(3), 2000)
+  assert.deepEqual(e.pending.map(p => p.code), ['1-4', '2-1'])
+  assert.deepEqual(e.fresh, ['1-4', '2-1'])
+  e = update({ ...e, pending: [] }, episodesOf(seasons(4, 1)), item(3), 3000)
+  assert.deepEqual(e.pending, []) // annoncés une seule fois
+})

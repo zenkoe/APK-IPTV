@@ -10,6 +10,12 @@ const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null)
 const list = v => (Array.isArray(v) ? v : obj(v) ? Object.values(v) : []).filter(obj)
 const image = v => (/^https?:/.test(text(v) ?? '') ? text(v) : null)
 const rating = v => (parseFloat(text(v)) > 0 ? parseFloat(text(v)).toFixed(1) : null)
+/** Année donnée par le serveur, sinon celle du titre : « Film (2024) » ou « Film - 2024 ». */
+function yearOf(r, name) {
+  const given = [r.year, r.releaseDate, r.release_date, r.releasedate].map(v => text(v)?.match(/(?:19|20)\d\d/)?.[0]).find(Boolean)
+  const found = name.match(/[([]((?:19|20)\d\d)[)\]]|\s-\s((?:19|20)\d\d)\s*$/)
+  return Number(given ?? found?.[1] ?? found?.[2]) || null
+}
 const decode = v => (text(v) ? Buffer.from(text(v), 'base64').toString('utf8').trim() : '')
 
 /** Accepte une adresse, avec ou sans http://, ou un lien M3U complet (get.php?username=…&password=…). */
@@ -62,6 +68,10 @@ function parseItems(root, kind) {
       category: text(r.category_id) ?? '',
       ext: text(r.container_extension),
       rating: rating(r.rating),
+      ...(kind !== 'live' && {
+        year: yearOf(r, text(r.name) ?? ''), genre: text(r.genre),
+        people: [r.cast, r.actors, r.director].map(text).filter(Boolean).join(', ') || null,
+      }),
       // Jours d'enregistrements gardés par le serveur, 0 sans replay.
       ...(kind === 'live' && { replay: text(r.tv_archive) === '1' ? Number(text(r.tv_archive_duration)) || 1 : 0 }),
       added: Number(text(kind === 'series' ? r.last_modified : r.added)) || 0,

@@ -75,6 +75,14 @@ class Store {
     this.save()
   }
 
+  /** Séries commencées, par identifiant (voir followed.js). */
+  followed(id) { return (this.user(id).followed ??= {}) }
+
+  setFollowed(id, entries) {
+    Object.assign(this.followed(id), entries)
+    this.save()
+  }
+
   addRecent(id, item) {
     const u = this.user(id)
     u.recents = [item, ...u.recents.filter(r => r.key !== item.key)].slice(0, 60)

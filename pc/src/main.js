@@ -5,6 +5,7 @@ const { XtreamApi, XtreamError, parseServer } = require('./xtream')
 const { Store } = require('./store')
 const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
+const followed = require('./followed')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
 app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
@@ -29,6 +30,7 @@ class Session {
   constructor(api, info, accountId) {
     Object.assign(this, { api, info, accountId })
     this.catalogs = {}
+    this.episodes = new Map() // épisodes des séries dont la fiche a été ouverte
     this.epgCache = new Map()
     this.epgRunning = 0
     this.epgWaiting = []
@@ -115,6 +117,38 @@ function checkReminders() {
   }
 }
 
+/** Retient une série commencée, pour annoncer ses prochains épisodes. */
+function follow(item) {
+  const { accountId, episodes } = need()
+  const entry = store.followed(accountId)[item.id]
+  if (entry && !entry.off || !episodes.has(item.id)) return
+  store.setFollowed(accountId, { [item.id]: followed.start(item, episodes.get(item.id), Date.now()) })
+}
+
+/** Regarde si les séries commencées ont de nouveaux épisodes ; trois demandes à la fois, les échecs attendront. */
+async function checkSeries(current) {
+  const { accountId, api } = current
+  const byId = new Map((await current.catalog('series')).items.map(i => [i.id, i]))
+  const known = store.followed(accountId)
+  const now = Date.now()
+  // Séries regardées avant que l'app ne les suive : on note seulement ce qui existe.
+  const waiting = [...new Set([...store.user(accountId).recents.filter(i => i.kind === 'series').map(i => i.id), ...Object.keys(known)])]
+    .filter(id => byId.has(id) && (!known[id] || followed.needsCheck(known[id], byId.get(id), now))).slice(0, 60)
+  const found = {}
+  await Promise.all([1, 2, 3].map(async () => {
+    for (let id; (id = waiting.shift());) {
+      try {
+        const item = byId.get(id)
+        const list = followed.episodesOf((await api.details('series', id)).seasons)
+        if (!list.length) continue
+        const entry = store.followed(accountId)[id] // relu : la fiche a pu être ouverte entre-temps
+        found[id] = entry ? followed.update(entry, list, item, now) : followed.start(item, list, now)
+      } catch {}
+    }
+  }))
+  if (session === current && Object.keys(found).length) store.setFollowed(accountId, found)
+}
+
 const kindOf = k => { if (!KINDS.includes(k)) throw new Error('type inconnu'); return k }
 
 const handlers = {
@@ -151,13 +185,45 @@ const handlers = {
     store.setReminders(accountId, known ? others : [...others, reminder])
     return store.reminders(accountId)
   },
-  details: (kind, id) => need().api.details(kindOf(kind), id),
+  async details(kind, id) {
+    const { api, accountId, episodes } = need()
+    const details = await api.details(kindOf(kind), id)
+    if (kind !== 'series') return details
+    const list = followed.episodesOf(details.seasons)
+    episodes.set(id, list)
+    const entry = store.followed(accountId)[id]
+    if (!entry || entry.off) return details
+    const next = { ...followed.update(entry, list, entry.item, Date.now()), pending: [] }
+    store.setFollowed(accountId, { [id]: next })
+    return { ...details, fresh: next.fresh }
+  },
+  /** Séries commencées qui ont de nouveaux épisodes pas encore annoncés. */
+  async newEpisodes() {
+    const current = need()
+    await (current.checking ??= checkSeries(current).finally(() => { current.checking = null }))
+    if (session !== current) return []
+    return Object.values(store.followed(current.accountId)).filter(e => !e.off && e.pending.length).map(e => ({ item: e.item, episodes: e.pending }))
+  },
+  announced(ids) {
+    const all = store.followed(need().accountId)
+    store.setFollowed(need().accountId, Object.fromEntries(ids.filter(id => all[id]).map(id => [id, { ...all[id], pending: [] }])))
+  },
+  unfollow(id) {
+    const { accountId } = need()
+    store.setFollowed(accountId, { [id]: { ...store.followed(accountId)[id], off: true, pending: [], fresh: [] } })
+  },
   epg: id => need().epg(id),
   guide: id => need().epg(id, 60),
   toggleFavorite: item => store.toggleFavorite(need().accountId, item),
-  setWatched: (key, on) => store.setWatched(need().accountId, key, on),
+  setWatched(key, on, item) {
+    store.setWatched(need().accountId, key, on)
+    if (on && item?.kind === 'series') follow(item)
+  },
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
-  play: (queue, index, restart) => player.open(need(), queue, index, restart),
+  play(queue, index, restart) {
+    if (queue[index].type === 'series') follow(queue[index].item)
+    return player.open(need(), queue, index, restart)
+  },
 }
 
 for (const [name, handler] of Object.entries(handlers)) {

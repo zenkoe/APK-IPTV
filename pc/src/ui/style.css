@@ -178,3 +178,10 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .check { flex: none; width: 52px; border-radius: 10px; background: var(--panel); color: var(--muted); text-align: center; font-size: 20px; } .check:hover { background: var(--high); } .check[aria-pressed=true] { background: var(--accent); color: #180b33; }
 .resume { width: min(440px, 92vw); } .resume .pill { padding: 14px 18px; text-align: center; }
 .replay { flex: none; color: var(--accent); font-size: 19px; line-height: 1; } .g-chan .replay { margin-left: auto; font-size: 16px; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.filters select[data-on=true] { border-color: var(--accent); color: var(--accent); }
+.filters .pill { padding-block: 7px; } .filters > span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.badge { margin-left: 10px; padding: 2px 9px; border-radius: 20px; background: var(--accent); color: #180b33; font-size: 12px; font-weight: 700; }
+.new-list { max-height: 56vh; overflow-y: auto; display: grid; gap: 12px; }
+.new-row { display: flex; gap: 14px; align-items: center; } .new-row .art { flex: none; width: 74px; height: 110px; border-radius: 8px; font-size: 12px; background: var(--high); }
+.new-row .grow { flex: 1; min-width: 0; } .new-row p { margin: 4px 0 10px; }
