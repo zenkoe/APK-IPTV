@@ -2,6 +2,6 @@
 
 Lecteur pour comptes Xtream Codes. L'application ne fournit aucun contenu.
 
-L'application Android est dans `android/`.
+**[Télécharger la dernière version](https://github.com/zenkoe/APK-IPTV/releases/latest)** : le fichier `.exe` pour Windows, le fichier `.apk` pour Android.
 
-L'installateur Windows se télécharge dans l'onglet **Actions** : ouvrir la dernière tâche réussie, puis **Iptv-Zko-Windows** en bas de page.
+Une fois installée, l'application se met à jour toute seule.

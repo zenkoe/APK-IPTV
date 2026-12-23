@@ -14,3 +14,9 @@ https://sourceforge.net/projects/mpv-player-windows/files/64bit/, voir `build/LI
 - `src/player.js`, `src/mpv.js` : lecture, zapping, reconnexion, pilotage de mpv
 - `src/store.js` : comptes, favoris, positions (mots de passe chiffrés par Windows)
 - `src/ui/` : interface
+- `src/update.js` : mises à jour automatiques
+
+## Sortir une version
+
+Mettre le même numéro dans `package.json` (`1.11.0`) et `android/android.json` (`1.11`), décrire les changements dans
+`nouveautes.md`, puis pousser sur `main` : GitHub vérifie tout sur Windows et met la version en ligne.
