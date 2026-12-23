@@ -135,6 +135,16 @@ function checkReminders() {
   }
 }
 
+/** Prévient d'une mise à jour prête quand l'app est derrière une autre fenêtre ; sinon le message dans l'app suffit. */
+function tellUpdate(version) {
+  if (window.isFocused() || player.mpv || !Notification.isSupported()) return
+  const n = new Notification({ title: `Iptv-Zko ${version} est prête`, body: "Cliquez pour ouvrir l'app et l'installer." })
+  shown.add(n)
+  n.on('close', () => shown.delete(n))
+  n.on('click', () => { shown.delete(n); if (window.isMinimized()) window.restore(); window.show(); window.focus() })
+  n.show()
+}
+
 /** Retient une série commencée, pour annoncer ses prochains épisodes. */
 function follow(item) {
   const { accountId, episodes } = need()
@@ -334,7 +344,7 @@ app.whenReady().then(() => {
   createWindow()
   setInterval(checkReminders, 5000)
   if (app.isPackaged) {
-    updates = new Updates(state => notify('update', state))
+    updates = new Updates(state => { notify('update', state); if (state?.step === 'ready') tellUpdate(state.version) })
     updates.watch()
   }
 })

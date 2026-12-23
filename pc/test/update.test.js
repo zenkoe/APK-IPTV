@@ -29,7 +29,33 @@ test('télécharge puis installe seulement quand tout est prêt', async () => {
   assert.equal(seen.length, 3)
   assert.deepEqual(await updates.check(), { step: 'ready', version: '2.0.0' })
   updates.install()
-  assert.deepEqual(calls, ['check', [true, true]])
+  assert.equal(seen.length, 3) // retrouvée par la recherche suivante, mais pas annoncée deux fois
+  assert.deepEqual(calls, ['check', 'check', [true, true]])
+})
+
+test('cherche toutes les heures et prévient une seule fois par version', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
+  let version = null
+  const { updater, calls, seen, updates } = setup(u => {
+    if (!version) return
+    u.emit('update-available', { version })
+    u.emit('update-downloaded', { version })
+  })
+  const hours = async n => { for (let i = 0; i < n; i++) { t.mock.timers.tick(3600_000); await new Promise(r => setImmediate(r)) } }
+  const ready = () => seen.filter(s => s?.step === 'ready').map(s => s.version)
+  updates.watch()
+  await hours(2)
+  assert.deepEqual([calls.length, seen.length], [3, 0])
+  version = '2.0.0'
+  await hours(5)
+  assert.deepEqual(ready(), ['2.0.0'])
+  version = '2.1.0' // une version encore plus récente remplace celle qui attendait
+  await hours(3)
+  assert.deepEqual(ready(), ['2.0.0', '2.1.0'])
+  await hours(24)
+  assert.deepEqual(ready(), ['2.0.0', '2.1.0', '2.1.0'])
+  assert.equal(updater.autoInstallOnAppQuit, false)
+  assert.ok(calls.every(c => c === 'check'))
 })
 
 test("à jour : rien n'est annoncé ; un téléchargement coupé peut être repris", async () => {

@@ -1,6 +1,5 @@
-- EPG : les chaînes françaises que le fournisseur oublie sont complétées par un guide TV gratuit (TF1, France 2 à 5, Canal+, M6, Arte, W9, TMC, BFM TV… une quarantaine de chaînes).
-- EPG : les noms de chaînes sont plus courts et plus lisibles.
+- L'application cherche une mise à jour toutes les heures et vous prévient quand il y en a une.
+- Rien ne s'installe sans votre accord : avec « Plus tard », elle vous le rappelle le lendemain.
+- Android : une notification vous prévient même quand l'application est fermée.
 
-Guide gratuit : [Catch-up TV & More](https://github.com/Catch-up-TV-and-More/xmltv).
-
-**PC :** `Iptv-Zko-Setup-1.13.0.exe` · **Android :** `Iptv-Zko-1.13.apk`
+**PC :** `Iptv-Zko-Setup-1.14.0.exe` · **Android :** `Iptv-Zko-1.14.apk`

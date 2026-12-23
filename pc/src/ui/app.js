@@ -692,7 +692,7 @@ function updateLine() {
     button.classList.toggle('primary', ready)
     button.disabled = update?.step === 'loading'
     text.textContent = ready ? `La version ${update.version} est prête.`
-      : update ? `Téléchargement de la version ${update.version}… ${update.percent} %` : message ?? `Vous avez la version ${version}.`
+      : update ? `Téléchargement de la version ${update.version}… ${update.percent} %` : message ?? `Vous avez la version ${version}. L'app cherche une mise à jour toutes les heures.`
   }
   button.onclick = async () => {
     if (update?.step === 'ready') return api.installUpdate()
@@ -705,11 +705,11 @@ function updateLine() {
   return line
 }
 
-/** Mise à jour prête : on propose de redémarrer ; sinon elle s'installe en quittant l'app. */
+/** Mise à jour prête : elle ne s'installe que si on le demande. */
 function announceUpdate({ version }) {
-  if (document.querySelector('.announce.new-version')) return
+  document.querySelector('.announce.new-version')?.remove()
   const banner = h('.announce.new-version', { role: 'alert' },
-    h('div', {}, h('b', {}, `Iptv-Zko ${version} est prête`), h('small.muted', {}, "Sinon, elle s'installera quand vous quitterez l'app.")),
+    h('div', {}, h('b', {}, `Iptv-Zko ${version} est prête`), h('small.muted', {}, "L'app redémarre pour l'installer. Vous pouvez aussi le faire plus tard, dans Compte.")),
     h('button.pill.primary', { onclick: e => { e.currentTarget.disabled = true; api.installUpdate() } }, 'Redémarrer'),
     h('button.pill', { onclick: () => banner.remove() }, 'Plus tard'))
   document.body.append(banner)
