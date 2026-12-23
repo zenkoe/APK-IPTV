@@ -1,9 +1,9 @@
-Films et Séries s'ouvrent tout de suite, sur PC comme sur télé et Android.
+Vos chaînes sur les numéros que vous voulez, et l'émission en cours dans le lecteur. Sur PC comme sur télé et Android.
 
-- L'application garde maintenant vos listes sur l'appareil. Le premier chargement prend encore quelques secondes ; ensuite, Films, Séries et Direct s'affichent sans attendre, même après avoir fermé l'application.
-- Les listes se préparent pendant que vous êtes sur l'accueil et se mettent à jour seules, sans vous faire perdre votre place. « Actualiser les catalogues » reste là pour forcer.
-- Sur un téléphone en données mobiles, rien n'est téléchargé d'avance.
-- Si le serveur est en panne, les listes restent affichées.
-- Un son quand on ouvre une icône du menu ou de l'accueil, et un petit tic en passant d'une icône à l'autre avec la télécommande ou les flèches du clavier. À couper dans Compte, « Sons du menu ».
+- **Numéros de chaînes :** mettez M6 sur le 1, TF1 sur le 2, comme vous voulez. Sur télé et Android, appuyez longuement sur une chaîne puis « Donner un numéro ». Sur PC, cliquez sur « N° » à côté de la chaîne.
+- Tapez ensuite le numéro, depuis n'importe quel écran ou pendant une chaîne, pour la regarder. Chaîne + et − suivent alors l'ordre de vos numéros.
+- « Mes chaînes » montre d'abord vos chaînes numérotées, dans l'ordre : pratique si votre télécommande n'a pas de chiffres.
+- **Dans le lecteur, en direct :** le titre de l'émission, ses heures de début et de fin, et ce qui passe ensuite. Tout disparaît avec les boutons.
+- **Sur télé :** l'appui long sur OK fonctionne enfin dans les listes. Il ajoute un film ou une série aux favoris, et ouvre les choix d'une chaîne.
 
-**PC :** `Iptv-Zko-Setup-1.22.0.exe` · **Android :** `Iptv-Zko-1.22.apk`
+**PC :** `Iptv-Zko-Setup-1.23.0.exe` · **Android :** `Iptv-Zko-1.23.apk`

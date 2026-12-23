@@ -567,7 +567,7 @@ function star(item) {
 /** Le catalogue chargé a pu mettre à jour les favoris et l'historique enregistrés. */
 async function refreshSaved() {
   const user = await api.overview()
-  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents })
+  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents, numbers: user.numbers })
 }
 
 async function toggleFavorite(item, button) {
@@ -580,6 +580,82 @@ async function toggleFavorite(item, button) {
   return on
 }
 
+// --- Numéros de chaînes ---
+
+const numberOf = item => state.user.numbers.find(n => n.item.key === item.key)?.number
+/** Numéro d'une chaîne, à côté de son étoile ; un clic le choisit. */
+function numberButton(item) {
+  const button = h('button.num', { onclick: () => chooseNumber(item) })
+  button.draw = () => {
+    const number = numberOf(item)
+    button.textContent = number ?? 'N°'
+    button.classList.toggle('on', Boolean(number))
+    button.title = number ? 'Changer le numéro' : 'Donner un numéro à cette chaîne'
+    button.setAttribute('aria-label', `${number ? `Numéro ${number}` : 'Donner un numéro'} : ${item.name}`)
+  }
+  button.draw()
+  return button
+}
+
+function chooseNumber(item) {
+  const { numbers } = state.user
+  const now = numberOf(item)
+  const field = h('input.number', { inputmode: 'numeric', maxlength: 3, value: now ?? freeNumber(numbers), 'aria-label': 'Numéro de la chaîne' })
+  const note = h('p.muted')
+  const save = h('button.pill.primary', { type: 'submit' }, 'Enregistrer')
+  const check = () => {
+    field.value = field.value.replace(/\D/g, '').replace(/^0+/, '')
+    const taken = numbers.find(n => n.number === Number(field.value) && n.item.key !== item.key)
+    note.textContent = taken ? `Le ${field.value} est déjà sur ${taken.item.name} : il passera sur cette chaîne.` : 'Tapez ensuite ce numéro, depuis n\'importe quel écran ou pendant une chaîne, pour la regarder.'
+    save.disabled = !field.value
+  }
+  const apply = async number => {
+    try { state.user.numbers = await api.setNumber(bare(item), number) } catch (e) { return toast(e.message) }
+    box.close()
+    if (state.tab === 'channels') return showTab('channels', item.key)
+    document.querySelectorAll('.num').forEach(b => b.draw?.())
+  }
+  field.addEventListener('input', check)
+  // Clavier AZERTY : la rangée du haut donne les chiffres sans Maj.
+  field.addEventListener('keydown', e => {
+    const digit = /^Digit/.test(e.code) && !e.ctrlKey && !e.altKey && !e.metaKey && digitOf(e)
+    if (!digit) return
+    e.preventDefault()
+    if (field.value.length - (field.selectionEnd - field.selectionStart) >= 3) return
+    field.setRangeText(digit, field.selectionStart, field.selectionEnd, 'end')
+    check()
+  })
+  const box = h('dialog.programme.numbering', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
+    h('form', { onsubmit: e => { e.preventDefault(); apply(Number(field.value)) } },
+      h('h1', {}, `Numéro de ${item.name}`), field, note,
+      h('.row', {}, save,
+        now && h('button.pill', { type: 'button', onclick: () => apply(null) }, 'Enlever le numéro'),
+        h('button.pill', { type: 'button', onclick: () => box.close() }, 'Annuler'))))
+  check()
+  document.body.append(box)
+  box.showModal()
+  field.select()
+}
+
+const dial = new Dial({
+  numbers: () => state.user.numbers,
+  show: said => {
+    const place = document.getElementById('dial')
+    place.hidden = !said
+    if (!said) return
+    place.replaceChildren(h('b', {}, said.typed), h('span', {}, said.name ?? (said.missing ? 'Aucune chaîne sur ce numéro' : '')))
+    if (said.missing) place.append(h('small', {}, 'Dans Direct, cliquez sur « N° » à côté d\'une chaîne pour lui en donner un.'))
+  },
+  go: (items, index) => play(items.map(i => entry(i, 'live')), index),
+})
+addEventListener('keydown', e => {
+  if (!state || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.target.matches?.('input, select') || document.querySelector('dialog[open]')) return
+  const digit = digitOf(e)
+  if (digit) { e.preventDefault(); dial.type(digit) }
+  // Tant qu'un numéro est affiché, Entrée et Échap ne concernent que lui.
+  else if (e.key === 'Enter' ? dial.confirm() : e.key === 'Escape' && dial.cancel()) { e.preventDefault(); e.stopImmediatePropagation() }
+}, true)
+
 /** Signale les chaînes dont le fournisseur garde les enregistrements. */
 const replayIcon = ({ replay }) => replay > 0 && h('span.replay', { role: 'img', title: `Replay : ${replayDays(replay)}`, 'aria-label': `Replay : ${replayDays(replay)}` }, '↺')
 const replayDays = days => `${days} jour${days > 1 ? 's' : ''}`
@@ -590,7 +666,7 @@ function channelCell(items, index) {
   const cell = h('.cell.channel', { 'data-key': item.key },
     h('button.open', {
       onclick: () => play(items.map(i => entry(i, 'live')), index),
-    }, art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), info), replayIcon(item), star(item))
+    }, art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), info), replayIcon(item), numberButton(item), star(item))
   let asked = false
   cell.loadEpg = async () => {
     if (asked) return
@@ -879,13 +955,13 @@ function libraryPage(name) {
       ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter." : "Rien pour l'instant. Ce que vous regardez apparaîtra ici."))
 }
 
-/** Chaînes favorites, seules. */
+/** Chaînes numérotées, dans l'ordre, puis les autres favorites. */
 function channelsPage() {
-  const channels = state.user.favorites.filter(i => i.kind === 'live')
+  const channels = myChannels(state.user.numbers, state.user.favorites)
   const cells = channels.map((_, i) => channelCell(channels, i))
   cells.slice(0, 40).forEach(c => c.loadEpg())
   return h('.page', {}, h('h1', {}, 'Mes chaînes'), cells.length ? h('.shelf.channels', {}, cells)
-    : h('p.muted', {}, "Aucune chaîne préférée. Dans Direct, cliquez sur l'étoile d'une chaîne pour l'ajouter ici."))
+    : h('p.muted', {}, "Aucune chaîne préférée. Dans Direct, cliquez sur l'étoile d'une chaîne pour l'ajouter ici, ou sur « N° » pour lui donner un numéro."))
 }
 
 /** Derniers films et séries ajoutés par le fournisseur. */
@@ -1253,6 +1329,7 @@ async function refreshCatalogs(button) {
 }
 
 async function switchAccount() {
+  dial.cancel()
   await api.disconnect()
   state = null
   catalogs = {}

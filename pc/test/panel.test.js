@@ -7,9 +7,8 @@ const { ChannelPanel, ROWS, HEAD, ROW } = require('../src/panel')
 const item = (id, category = 'a') => ({ kind: 'live', id: String(id), key: `live:${id}`, name: `Chaîne ${id}`, category })
 const catalog = { categories: [{ id: 'a', name: 'Info' }, { id: 'b', name: 'Sport' }, { id: 'c', name: 'Vide' }], items: [item(1), item(2), item(3, 'b')] }
 
-test('listes : préférées, tout, puis catégories non vides, ouvertes sur celle qu\'on regarde', () => {
-  const film = { ...item(9), kind: 'movie' }
-  const sport = channelLists([item(3, 'b')], item(3, 'b'), [film, item(2)], catalog)
+test('listes : mes chaînes, tout, puis catégories non vides, ouvertes sur celle qu\'on regarde', () => {
+  const sport = channelLists([item(3, 'b')], item(3, 'b'), [item(2)], catalog)
   assert.deepEqual(sport.lists.map(l => [l.title, l.items.length]), [['Mes chaînes', 1], ['Toutes les chaînes', 3], ['Info', 2], ['Sport', 1]])
   assert.equal(sport.index, 3)
   // Chaîne ouverte seule : on montre sa catégorie.

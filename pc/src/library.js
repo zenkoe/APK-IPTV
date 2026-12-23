@@ -24,11 +24,11 @@ function sortReminders(reminders, now) {
 }
 
 /**
- * Listes proposées dans le lecteur : celle qu'on regarde, les chaînes préférées, tout, puis chaque catégorie.
+ * Listes proposées dans le lecteur : celle qu'on regarde, mes chaînes (numérotées puis favorites), tout, puis chaque catégorie.
  * La liste qu'on regarde n'est ajoutée que si aucune autre ne lui correspond. `index` : liste à montrer d'abord.
  */
-function channelLists(playing, current, favorites, { categories, items }) {
-  const lists = [{ title: 'Mes chaînes', items: favorites.filter(i => i.kind === 'live') }, { title: 'Toutes les chaînes', items }]
+function channelLists(playing, current, mine, { categories, items }) {
+  const lists = [{ title: 'Mes chaînes', items: mine }, { title: 'Toutes les chaînes', items }]
   const groups = new Map(categories.map(c => [c.id, []]))
   for (const item of items) groups.get(item.category)?.push(item)
   for (const c of categories) lists.push({ title: c.name, items: groups.get(c.id) })

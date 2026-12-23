@@ -4,6 +4,8 @@ const { EventEmitter } = require('node:events')
 const { Mpv } = require('./mpv')
 const { USER_AGENT } = require('./xtream')
 const { ChannelPanel } = require('./panel')
+const { DialBadge } = require('./dial')
+const { Dial } = require('./ui/numbers')
 const { Controls, trackName } = require('./controls')
 const { NextButton, nearEnd } = require('./next')
 const { channelLists } = require('./library')
@@ -36,7 +38,7 @@ const liveEntry = item => ({ type: 'live', id: item.id, ext: item.ext, key: item
  */
 class Player extends EventEmitter {
   /**
-   * @param channels donne { favorites, catalog } pour la liste des chaînes du lecteur
+   * @param channels donne { mine, catalog } pour la liste des chaînes du lecteur
    * @param host numéro de la fenêtre où montrer la vidéo, ou null pour une fenêtre à part
    */
   constructor({ binary, store, channels, host = () => null, extraArgs = [], retryDelay = 700, busyWaits = BUSY_WAITS }) {
@@ -51,6 +53,13 @@ class Player extends EventEmitter {
       epg: id => this.session.epg(id),
       choose: (items, index) => this.open(this.session, items.map(liveEntry), index),
       toggled: opened => this.controls.block(opened),
+      numbers: () => this.numbers(),
+    })
+    this.badge = new DialBadge({ send })
+    this.dial = new Dial({
+      numbers: () => this.numbers(),
+      show: said => this.badge.show(said, this.panel.opened),
+      go: (items, index) => { if (items[index].key !== this.current.key) this.open(this.session, items.map(liveEntry), index) },
     })
   }
 
@@ -60,10 +69,11 @@ class Player extends EventEmitter {
     Object.assign(this, { session, queue, index, attempts: 0, chosenFor: null })
     if (restart) this.store.setPosition(session.accountId, this.current.key, 0)
     if (!this.mpv?.alive) this.start()
-    if (!this.live) this.panel.close()
+    if (!this.live) { this.panel.close(); this.dial.cancel() }
     this.load()
   }
 
+  numbers() { return this.store.numbers(this.session.accountId) }
   get current() { return this.queue[this.index] }
   get live() { return this.current.type === 'live' }
 
@@ -89,6 +99,7 @@ class Player extends EventEmitter {
       this.savePosition()
       this.stopTimers()
       this.panel.close()
+      this.dial.cancel()
       this.next.show(null)
       this.controls.reset()
       this.mpv = null
@@ -137,7 +148,7 @@ class Player extends EventEmitter {
       mpv.send('set_property', 'sid', 'no')
     }
     this.controls.set({
-      title: media.title, subtitle: '', live: this.live, programme: null, prev: this.canMove(-1), next: this.canMove(1),
+      title: media.title, subtitle: '', live: this.live, programme: null, after: null, prev: this.canMove(-1), next: this.canMove(1),
       time: start, duration: 0, cached: 0, tracks: [], failed: null, loading: true,
     })
     this.controls.wake(4000)
@@ -153,17 +164,11 @@ class Player extends EventEmitter {
     const now = Date.now()
     const current = list.find(p => p.start <= now)
     const next = list.find(p => p.start > now)
-    const hour = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-    const line = [
-      current && `${current.title} (jusqu'à ${hour(current.end)})`, next && `Ensuite : ${next.title}`,
-    ].filter(Boolean).join('  ·  ')
-    if (line) {
-      this.mpv.send('set_property', 'force-media-title', `${media.title} — ${line}`)
-      this.controls.set({ subtitle: line, programme: current })
-      if (!this.programmeTimer) this.controls.wake(4000)
-    }
+    this.controls.set({ programme: current, after: next })
+    if (current) this.mpv.send('set_property', 'force-media-title', `${media.title} — ${current.title}`)
+    if ((current || next) && !this.programmeTimer) this.controls.wake(4000)
     clearTimeout(this.programmeTimer)
-    this.programmeTimer = setTimeout(() => this.showProgramme(media), 60_000)
+    this.programmeTimer = setTimeout(() => this.showProgramme(media), Math.max(1000, Math.min(60_000, (current?.end ?? next?.start ?? Infinity) - now + 500)))
   }
 
   /** En direct on boucle ; pour les épisodes on s'arrête au dernier. */
@@ -192,7 +197,7 @@ class Player extends EventEmitter {
       case 'property-change':
         if (m.name === 'volume' && typeof m.data === 'number') { this.volume = Math.round(m.data); this.controls.set({ volume: m.data }) }
         if (m.name === 'duration') { this.duration = m.data ?? 0; this.controls.set({ duration: this.duration }) }
-        if (m.name === 'osd-dimensions' && m.data) for (const part of [this.panel, this.next, this.controls]) part.resize(m.data)
+        if (m.name === 'osd-dimensions' && m.data) for (const part of [this.panel, this.next, this.controls, this.badge]) part.resize(m.data)
         if (m.name === 'mouse-pos' && m.data) for (const part of [this.panel, this.next, this.controls]) part.move(m.data)
         if (m.name === 'pause') this.controls.set({ paused: Boolean(m.data) })
         if (m.name === 'mute') this.controls.set({ muted: Boolean(m.data) })
@@ -285,13 +290,15 @@ class Player extends EventEmitter {
     if (action === '1' || action === '-1') this.move(Number(action))
     else if (action === 'up') this.live ? this.move(1) : this.turn(5)
     else if (action === 'down') this.live ? this.move(-1) : this.turn(-5)
-    else if (action === 'suivant') this.nextEpisode()
+    else if (/^chiffre\d$/.test(action)) { if (this.live) this.dial.type(action.at(-1)) }
+    else if (action === 'suivant') this.dial.confirm() || this.nextEpisode()
     else if (action === 'liste') this.openPanel()
     else if (action === 'volume+' || action === 'volume-') this.turn(action === 'volume+' ? 3 : -3)
     else if (action === '5s' || action === '-5s') this.seek(parseInt(action))
     else if (action === 'audio+' || action === 'sub+') this.cycleTrack(action.slice(0, -1))
     else if (action === 'double') this.controls.doubleClick()
     else if (action === 'echap') {
+      if (this.dial.cancel()) return
       if (this.controls.state.fullscreen) this.fullscreen(false)
       else if (this.embedded) this.close()
     } else this.act(action)
@@ -341,10 +348,10 @@ class Player extends EventEmitter {
     const first = [{ title: 'Liste en cours', items: playing }]
     this.panel.open(first, 0, this.current.key)
     try {
-      const { favorites, catalog } = await this.channels()
+      const { mine, catalog } = await this.channels()
       // L'utilisateur a pu changer de compte, refermer la liste ou choisir une chaîne entre-temps.
       if (this.session !== session || this.queue !== queue || !this.panel.opened || this.panel.lists !== first) return
-      const { lists, index } = channelLists(playing, this.current, favorites, catalog)
+      const { lists, index } = channelLists(playing, this.current, mine, catalog)
       this.panel.setLists(lists, index)
     } catch { /* catalogue injoignable : la liste en cours suffit */ }
   }

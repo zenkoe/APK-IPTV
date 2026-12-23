@@ -1,5 +1,6 @@
 'use strict'
 const fs = require('node:fs')
+const { assignNumber } = require('./ui/numbers')
 
 /** Comptes, favoris, historique et positions, dans un fichier du profil utilisateur. */
 class Store {
@@ -64,13 +65,23 @@ class Store {
     return u.favorites
   }
 
-  /** Remet à jour les favoris et l'historique d'après le catalogue (nom, logo, replay). */
+  /** Numéros donnés aux chaînes (voir ui/numbers.js). */
+  numbers(id) { return this.user(id).numbers ?? [] }
+
+  setNumber(id, item, number) {
+    this.user(id).numbers = assignNumber(this.numbers(id), item, number)
+    this.save()
+    return this.numbers(id)
+  }
+
+  /** Remet à jour les favoris, les numéros et l'historique d'après le catalogue (nom, logo, replay). */
   refresh(id, items) {
     const u = this.user(id)
     const fresh = new Map(items.map(i => [i.key, i]))
     const update = list => list.map(i => fresh.get(i.key) ?? i)
-    const next = { favorites: update(u.favorites), recents: update(u.recents) }
-    if (JSON.stringify(next) === JSON.stringify({ favorites: u.favorites, recents: u.recents })) return
+    const numbers = this.numbers(id)
+    const next = { favorites: update(u.favorites), recents: update(u.recents), numbers: numbers.map(n => ({ ...n, item: fresh.get(n.item.key) ?? n.item })) }
+    if (JSON.stringify(next) === JSON.stringify({ favorites: u.favorites, recents: u.recents, numbers })) return
     Object.assign(u, next)
     this.save()
   }

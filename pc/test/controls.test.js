@@ -75,3 +75,17 @@ test('noms des pistes, durées et touches', () => {
   assert.equal(mpvKey({ type: 'keyDown', key: 'Shift' }), null)
   assert.equal(mpvKey({ type: 'keyUp', key: 'f' }), null)
 })
+
+test('en direct : l\'émission en cours, ses heures et la suivante, sans rien si le guide est vide', () => {
+  const start = new Date(2026, 0, 5, 20, 50).getTime(), end = start + 6_000_000
+  const { c } = setup({ live: true, duration: 0, title: 'TF1', programme: { title: 'Le film du soir', start, end }, after: { title: 'Le journal', start: end, end: end + 1 } })
+  const text = () => c.render(start + 3_000_000).split('\n').map(l => l.replace(/\{[^}]*\}/g, ''))
+  for (const wanted of ['TF1', 'Le film du soir', '20:50', '22:30', 'Ensuite à 22:30 : Le journal']) assert.ok(text().includes(wanted), wanted)
+  c.set({ programme: { title: 'Un titre vraiment très long '.repeat(6), start, end } })
+  assert.ok(text().some(l => /^Un titre.*…$/.test(l)))
+  c.resize({ w: 700, h: 720 })
+  assert.ok(!text().some(l => l.startsWith('Ensuite'))) // petite fenêtre : l'essentiel
+  c.set({ programme: null, after: null })
+  assert.ok(!text().some(l => /\d\d:\d\d|Un titre/.test(l)))
+  c.reset()
+})

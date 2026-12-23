@@ -7,6 +7,7 @@ const { Store } = require('./store')
 const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
 const { Catalogs } = require('./catalogs')
+const { MAX_NUMBER, myChannels } = require('./ui/numbers')
 const followed = require('./followed')
 const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
 const { Updates } = require('./update')
@@ -95,7 +96,7 @@ function overview() {
   const { name, server, username } = session.api.account
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
+  return { name, server, username, info: session.info, favorites, numbers: store.numbers(session.accountId), recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [] }
 }
 
@@ -263,6 +264,11 @@ const handlers = {
   /** Où en est la recherche du programme TV ; [wait] : attendre sa fin. */
   guideStatus: wait => (wait ? need().guide.summary() : need().guide.status),
   toggleFavorite: item => store.toggleFavorite(need().accountId, item),
+  /** Numéro d'une chaîne, ou rien pour le retirer ; renvoie tous les numéros. */
+  setNumber(item, number) {
+    if (item.kind !== 'live' || (number && !(Number.isInteger(number) && number <= MAX_NUMBER && number > 0))) throw new Error('numéro')
+    return store.setNumber(need().accountId, item, number)
+  },
   setWatched(key, on, item) {
     store.setWatched(need().accountId, key, on)
     if (on && item?.kind === 'series') follow(item)
@@ -352,7 +358,10 @@ app.whenReady().then(() => {
   store = new Store(path.join(app.getPath('userData'), 'donnees.json'), crypt)
   player = new Player({
     store,
-    channels: async () => ({ favorites: store.user(need().accountId).favorites, catalog: await arranged('live') }),
+    channels: async () => {
+      const { accountId } = need()
+      return { mine: myChannels(store.numbers(accountId), store.user(accountId).favorites), catalog: await arranged('live') }
+    },
     host,
     binary: app.isPackaged ? path.join(process.resourcesPath, 'mpv', 'mpv.exe') : process.env.IPTV_MPV ?? 'mpv',
     extraArgs: process.env.IPTV_MPV_ARGS?.split(' '),

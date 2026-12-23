@@ -99,3 +99,23 @@ test('position gardée avec la durée, film vu quand il ne reste que le généri
   assert.deepEqual(watching(10), [['position', 'k', 0, 1000]])
   assert.deepEqual(watching(960), [['vu', 'k', true]])
 })
+
+test('chiffres pendant une chaîne : la chaîne numérotée se lance, celle déjà en cours ne redémarre pas', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const { player, sent } = playing([], {}, 'live')
+  const item = name => ({ kind: 'live', id: name, key: name, name })
+  player.store.numbers = () => [{ number: 1, item: item('a') }, { number: 5, item: item('TF1') }]
+  player.session = { accountId: 'x' }
+  const opened = []
+  player.open = (_s, queue, index) => opened.push(`${queue[index].title}/${queue.length}`)
+  player.key('chiffre1'); t.mock.timers.tick(800)
+  assert.deepEqual(opened, []) // déjà en cours
+  player.key('chiffre5')
+  assert.match(sent.findLast(c => c[0] === 'osd-overlay')[3], /TF1/)
+  player.key('suivant')
+  assert.deepEqual(opened, ['TF1/2'])
+  assert.equal(sent.findLast(c => c[0] === 'osd-overlay')[2], 'none')
+  player.queue[0].type = 'movie'
+  player.key('chiffre5'); t.mock.timers.tick(5000)
+  assert.equal(opened.length, 1) // pendant un film, les chiffres ne font rien
+})

@@ -129,6 +129,12 @@ h2 small { color: var(--muted); font-size: 14px; font-weight: 400; }
 @media (max-width: 1000px) { .small .tile { gap: 8px; font-size: 15px; } .small .tile svg { width: 24px; } }
 
 [hidden] { display: none !important; }
+.num { flex: none; min-width: 38px; height: 32px; padding: 0 9px; border-radius: 9px; font-size: 14px; color: var(--muted); opacity: 0; }
+.cell:hover .num, .cell:focus-within .num, .num.on { opacity: 1; } .num:hover { background: #ffffff1f; }
+.num.on { background: var(--high); color: var(--accent); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.numbering form { padding: 24px; display: grid; gap: 16px; } .numbering .number { width: 150px; font-size: 38px; font-weight: 700; text-align: center; }
+#dial { position: fixed; z-index: 6; top: 26px; right: 30px; max-width: 70vw; padding: 12px 24px; border-radius: 16px; background: #100e12f2; border: 1px solid var(--line); box-shadow: 0 10px 36px #000a; display: flex; align-items: center; gap: 18px; font-size: 24px; font-weight: 600; }
+#dial b { font-size: 52px; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; } #dial small { color: var(--muted); font-size: 14px; font-weight: 400; max-width: 260px; }
 .epg { --chan: 210px; height: 100vh; display: flex; flex-direction: column; }
 .g-bar { display: flex; align-items: center; gap: 18px; padding: 14px 18px; }
 .g-bar h1 { white-space: nowrap; } .g-bar .row { flex-wrap: nowrap; margin-left: auto; }

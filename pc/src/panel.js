@@ -21,8 +21,8 @@ const clamp = (n, min, max) => Math.max(min, Math.min(n, max))
  * @param send commande mpv ; @param epg programme d'une chaîne ; @param choose lecture d'une liste à un index
  */
 class ChannelPanel {
-  constructor({ send, epg, choose, toggled = () => {} }) {
-    Object.assign(this, { send, epg, choose, toggled })
+  constructor({ send, epg, choose, toggled = () => {}, numbers = () => [] }) {
+    Object.assign(this, { send, epg, choose, toggled, numbers })
     this.opened = false
     this.width = H * 16 / 9
     this.scale = 1
@@ -180,13 +180,14 @@ class ChannelPanel {
     out.text(middle, HEAD / 2 - 9, 23, WHITE, list.title, { align: 5, bold: 1, from: left + 44, to: right - 44 })
     out.text(middle, HEAD / 2 + 14, 15, MUTED, `${list.items.length} chaîne${list.items.length > 1 ? 's' : ''}`, { align: 5, from: left + 44 })
 
+    const numbers = new Map(this.numbers().map(n => [n.item.key, n.number]))
     list.items.slice(this.top, this.top + ROWS).forEach((item, i) => {
       const y = HEAD + i * ROW
       const playing = item.key === this.playingKey
       if (this.top + i === this.selected) out.round(left + 6, y + 2, width - 18, ROW - 4, 10, '7A3346')
       if (playing) out.round(left + 8, y + 12, 4, ROW - 24, 2, ACCENT)
       const programme = this.programmes.get(item.id)?.find(p => p.start <= now && p.end > now)
-      out.text(left + 22, programme ? y + 17 : y + ROW / 2, 21, playing ? ACCENT : WHITE, item.name, { bold: playing ? 1 : 0, to: right - (item.replay ? 44 : 18) })
+      out.text(left + 22, programme ? y + 17 : y + ROW / 2, 21, playing ? ACCENT : WHITE, numbers.has(item.key) ? `${numbers.get(item.key)} · ${item.name}` : item.name, { bold: playing ? 1 : 0, to: right - (item.replay ? 44 : 18) })
       if (item.replay) out.text(right - 18, programme ? y + 17 : y + ROW / 2, 19, ACCENT, '↺', { align: 6, from: left })
       if (!programme) return
       out.text(left + 22, y + 36, 16, MUTED, programme.title, { to: right - 18 })

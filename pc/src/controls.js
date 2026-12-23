@@ -16,6 +16,9 @@ const time = s => {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`
 }
 
+const hour = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const short = (text, max) => text.length > max ? `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…` : text
+
 /** Coupe un message en lignes de `max` caractères au plus. */
 const wrap = (text, max) => text.split(' ').reduce((lines, word) => {
   if (lines.length && `${lines.at(-1)} ${word}`.length <= max) lines[lines.length - 1] += ` ${word}`
@@ -68,10 +71,14 @@ class Controls {
     if ('paused' in changes && changes.paused !== before.paused || changes.failed && !before.failed) return this.wake()
     if (!this.visible) return
     // Le temps avance à chaque image : deux dessins par seconde suffisent.
+    if ('programme' in changes || 'after' in changes) return this.draw(true) // le fond s'agrandit avec l'émission
     const keys = Object.keys(changes)
     if (keys.every(k => k === 'time' || k === 'cached') && Date.now() - this.drawnAt < 500) return
     this.draw()
   }
+
+  /** Vrai en direct quand on sait ce qui passe. */
+  get guided() { return Boolean(this.state.live && (this.state.programme || this.state.after)) }
 
   get held() { return this.state.paused || this.state.failed || this.menu || this.drag }
 
@@ -82,7 +89,7 @@ class Controls {
     this.timer = setTimeout(() => { if (!this.held) this.hide() }, delay)
     if (this.visible) return this.draw()
     this.visible = true
-    this.send('set_property', 'sub-pos', 84) // sous-titres au-dessus de la barre
+    this.send('set_property', 'sub-pos', this.guided ? 79 : 84) // sous-titres au-dessus de la barre
     this.fade(1)
   }
 
@@ -263,7 +270,8 @@ class Controls {
       // À part : le flou est long à calculer et ne change qu'avec la fenêtre.
       const out = new Drawing(this.opacity)
       const w = this.width
-      out.shape(line([[-120, H - 104], [w + 120, H - 104], [w + 120, H + 120], [-120, H + 120]]), '0A0608', { alpha: '1C', blur: 46 })
+      const top = H - (this.guided ? 138 : 104)
+      out.shape(line([[-120, top], [w + 120, top], [w + 120, H + 120], [-120, H + 120]]), '0A0608', { alpha: '1C', blur: 46 })
       out.shape(line([[-120, -120], [w + 120, -120], [w + 120, 72], [-120, 72]]), '0A0608', { alpha: '30', blur: 40 })
       this.send('osd-overlay', SHADE, 'ass-events', String(out), Math.round(w), H, 100)
     }
@@ -318,11 +326,7 @@ class Controls {
   /** Avancement du film, ou de l'émission en cours. */
   bar(out, area, now) {
     const { state: s, width: w } = this
-    if (s.live) {
-      const p = s.programme
-      if (p) this.track(out, 32, BAR, w - 64, [[1, 'FFFFFF', 'B8'], [clamp((now - p.start) / (p.end - p.start), 0, 1), ACCENT]], false)
-      return
-    }
+    if (s.live) return this.guide(out, now)
     if (!area) return
     const active = this.hover === 'barre' || this.drag?.id === 'barre'
     const at = this.drag?.id === 'barre' ? this.drag.value : s.time
@@ -334,6 +338,22 @@ class Controls {
     const x = clamp(area.x + ratio * area.w, 64, w - 64)
     out.round(x - 36, BAR - 46, 72, 28, 8, PANEL)
     out.text(x, BAR - 32, 16, WHITE, time(ratio * s.duration), { align: 5, from: 0 })
+  }
+
+  /** L'émission en cours et la suivante sur une ligne, puis l'avancement entre l'heure de début et celle de fin. */
+  guide(out, now) {
+    const { state: { programme: p, after }, width: w } = this
+    const y = BAR - 32
+    const room = w - 64
+    // Largeur estimée : la suite cède la place au titre en cours, et disparaît d'une petite fenêtre.
+    const next = after && (w >= 760 || !p) ? short(`Ensuite à ${hour(after.start)} : ${after.title}`, Math.floor(room * (p ? 0.42 : 1) / 8)) : ''
+    if (next) out.text(p ? w - 32 : 32, y, 16, MUTED, next, { align: p ? 6 : 4, from: 0 })
+    if (!p) return
+    const left = room - (next ? next.length * 8 + 24 : 0)
+    out.text(32, y, 21, WHITE, short(p.title, Math.floor(left / 10.5)), { bold: 1, to: 32 + left })
+    out.text(32, BAR, 15, MUTED, hour(p.start))
+    out.text(w - 32, BAR, 15, MUTED, hour(p.end), { align: 6, from: 0 })
+    this.track(out, 86, BAR, w - 172, [[1, 'FFFFFF', 'B8'], [clamp((now - p.start) / (p.end - p.start), 0, 1), ACCENT]], false)
   }
 
   /** Glissière : couches [proportion, couleur, transparence], de la plus basse à la plus haute. */
