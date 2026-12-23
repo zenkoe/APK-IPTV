@@ -62,6 +62,8 @@ function parseItems(root, kind) {
       category: text(r.category_id) ?? '',
       ext: text(r.container_extension),
       rating: rating(r.rating),
+      // Jours d'enregistrements gardés par le serveur, 0 sans replay.
+      ...(kind === 'live' && { replay: text(r.tv_archive) === '1' ? Number(text(r.tv_archive_duration)) || 1 : 0 }),
       added: Number(text(kind === 'series' ? r.last_modified : r.added)) || 0,
     })
   }

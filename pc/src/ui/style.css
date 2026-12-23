@@ -177,3 +177,4 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .episode.watched .grow { opacity: .62; }
 .check { flex: none; width: 52px; border-radius: 10px; background: var(--panel); color: var(--muted); text-align: center; font-size: 20px; } .check:hover { background: var(--high); } .check[aria-pressed=true] { background: var(--accent); color: #180b33; }
 .resume { width: min(440px, 92vw); } .resume .pill { padding: 14px 18px; text-align: center; }
+.replay { flex: none; color: var(--accent); font-size: 19px; line-height: 1; } .g-chan .replay { margin-left: auto; font-size: 16px; }

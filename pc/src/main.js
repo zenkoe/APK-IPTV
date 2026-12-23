@@ -81,7 +81,16 @@ function overview() {
 }
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
-const arranged = async (kind, refresh) => arrange(await need().catalog(kind, refresh), store.user(need().accountId).categories?.[kind])
+const upToDate = new WeakSet() // catalogues déjà reportés dans les favoris
+async function arranged(kind, refresh) {
+  const catalog = await need().catalog(kind, refresh)
+  const { accountId } = need()
+  if (!upToDate.has(catalog)) {
+    upToDate.add(catalog)
+    store.refresh(accountId, catalog.items)
+  }
+  return arrange(catalog, store.user(accountId).categories?.[kind])
+}
 const watch = item => player.open(need(), [liveEntry(item)], 0)
 
 /** Annonce les émissions qui commencent : notification du système, bandeau dans l'app, message sur la vidéo. */

@@ -1,7 +1,7 @@
 'use strict'
 
-// Hauteur de référence de l'image : tout est dessiné dans ce repère, quelle que soit la fenêtre.
-const H = 720
+const { Drawing, H } = require('./ass')
+
 const HEAD = 62
 const FOOT = 40
 const ROW = 56
@@ -14,8 +14,6 @@ const KEYS = {
   MBTN_LEFT: 'click', MBTN_LEFT_DBL: 'ignore', WHEEL_UP: 'wheelup', WHEEL_DOWN: 'wheeldown',
 }
 
-/** Texte sans effet sur la mise en forme ASS. */
-const plain = text => String(text).replace(/\\/g, '\\\u2060').replace(/\{/g, '\\{').replace(/\s+/g, ' ')
 const clamp = (n, min, max) => Math.max(min, Math.min(n, max))
 
 /**
@@ -172,45 +170,40 @@ class ChannelPanel {
   render(now) {
     const { left, panelWidth: width, list } = this
     const right = left + width
-    const out = []
-    const n = v => v.toFixed(1)
-    const box = (x, y, w, h, color, alpha = '00') => out.push(
-      `{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H${color}&\\1a&H${alpha}&\\p1}m ${n(x)} ${n(y)} l ${n(x + w)} ${n(y)} ${n(x + w)} ${n(y + h)} ${n(x)} ${n(y + h)}`)
-    const text = (x, y, size, color, value, { align = 4, bold = 0, from = x, to = right - 16 } = {}) => out.push(
-      `{\\an${align}\\pos(${n(x)},${n(y)})\\q2\\clip(${n(from)},0,${n(to)},${H})\\bord0\\shad0\\fnsans-serif\\fs${size}\\b${bold}\\1c&H${color}&}${plain(value)}`)
-    // Couleurs au format mpv : bleu, vert, rouge.
+    const out = new Drawing()
     const [WHITE, MUTED, ACCENT] = ['F8F1F3', 'BAAAAE', 'FF8BA9']
 
-    box(left, 0, width, H, '120E10', '18')
-    box(left, 0, width, HEAD, '2B2226', '10')
+    out.box(left, 0, width, H, '120E10', '18')
+    out.box(left, 0, width, HEAD, '2B2226', '10')
     const middle = left + width / 2
-    text(left + 20, HEAD / 2, 30, ACCENT, '‹')
-    text(right - 20, HEAD / 2, 30, ACCENT, '›', { align: 6, from: left, to: right })
-    text(middle, HEAD / 2 - 9, 23, WHITE, list.title, { align: 5, bold: 1, from: left + 44, to: right - 44 })
-    text(middle, HEAD / 2 + 14, 15, MUTED, `${list.items.length} chaîne${list.items.length > 1 ? 's' : ''}`, { align: 5, from: left + 44 })
+    out.text(left + 20, HEAD / 2, 30, ACCENT, '‹')
+    out.text(right - 20, HEAD / 2, 30, ACCENT, '›', { align: 6, from: left, to: right })
+    out.text(middle, HEAD / 2 - 9, 23, WHITE, list.title, { align: 5, bold: 1, from: left + 44, to: right - 44 })
+    out.text(middle, HEAD / 2 + 14, 15, MUTED, `${list.items.length} chaîne${list.items.length > 1 ? 's' : ''}`, { align: 5, from: left + 44 })
 
     list.items.slice(this.top, this.top + ROWS).forEach((item, i) => {
       const y = HEAD + i * ROW
       const playing = item.key === this.playingKey
-      if (this.top + i === this.selected) box(left + 6, y + 2, width - 18, ROW - 4, '7A3346')
-      if (playing) box(left + 6, y + 2, 5, ROW - 4, ACCENT)
+      if (this.top + i === this.selected) out.box(left + 6, y + 2, width - 18, ROW - 4, '7A3346')
+      if (playing) out.box(left + 6, y + 2, 5, ROW - 4, ACCENT)
       const programme = this.programmes.get(item.id)?.find(p => p.start <= now && p.end > now)
-      text(left + 22, programme ? y + 17 : y + ROW / 2, 21, playing ? ACCENT : WHITE, item.name, { bold: playing ? 1 : 0, to: right - 18 })
+      out.text(left + 22, programme ? y + 17 : y + ROW / 2, 21, playing ? ACCENT : WHITE, item.name, { bold: playing ? 1 : 0, to: right - (item.replay ? 44 : 18) })
+      if (item.replay) out.text(right - 18, programme ? y + 17 : y + ROW / 2, 19, ACCENT, '↺', { align: 6, from: left })
       if (!programme) return
-      text(left + 22, y + 36, 16, MUTED, programme.title, { to: right - 18 })
+      out.text(left + 22, y + 36, 16, MUTED, programme.title, { to: right - 18 })
       const bar = width - 44
-      box(left + 22, y + 48, bar, 3, '554A4D')
-      box(left + 22, y + 48, bar * clamp((now - programme.start) / (programme.end - programme.start), 0, 1), 3, ACCENT)
+      out.box(left + 22, y + 48, bar, 3, '554A4D')
+      out.box(left + 22, y + 48, bar * clamp((now - programme.start) / (programme.end - programme.start), 0, 1), 3, ACCENT)
     })
 
     const total = list.items.length
     if (total > ROWS) {
       const track = ROWS * ROW
       const size = Math.max(30, track * ROWS / total)
-      box(right - 7, HEAD + (track - size) * this.top / (total - ROWS), 4, size, '7A6E72')
+      out.box(right - 7, HEAD + (track - size) * this.top / (total - ROWS), 4, size, '7A6E72')
     }
-    text(middle, H - FOOT / 2, 14, MUTED, 'Entrée : regarder   ← → : autre liste   Échap : fermer', { align: 5, from: left })
-    return out.join('\n')
+    out.text(middle, H - FOOT / 2, 14, MUTED, 'Entrée : regarder   ← → : autre liste   Échap : fermer', { align: 5, from: left })
+    return String(out)
   }
 }
 

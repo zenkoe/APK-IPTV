@@ -4,6 +4,7 @@ const { EventEmitter } = require('node:events')
 const { Mpv } = require('./mpv')
 const { USER_AGENT } = require('./xtream')
 const { ChannelPanel } = require('./panel')
+const { NextButton, nearEnd } = require('./next')
 const { channelLists } = require('./library')
 
 const RETRY_LIVE = 5
@@ -22,8 +23,10 @@ class Player extends EventEmitter {
     super()
     Object.assign(this, { binary, store, channels, extraArgs, retryDelay })
     this.mpv = null
+    const send = (...command) => this.mpv?.send(...command)
+    this.next = new NextButton({ send })
     this.panel = new ChannelPanel({
-      send: (...command) => this.mpv?.send(...command),
+      send,
       epg: id => this.session.epg(id),
       choose: (items, index) => this.open(this.session, items.map(liveEntry), index),
     })
@@ -62,6 +65,7 @@ class Player extends EventEmitter {
       this.savePosition()
       this.stopTimers()
       this.panel.close()
+      this.next.show(null)
       this.mpv = null
       this.emit('state', null)
       if (error) this.emit('problem', 'Le lecteur vidéo ne démarre pas. Réinstallez l\'application ou vérifiez votre antivirus.')
@@ -97,6 +101,7 @@ class Player extends EventEmitter {
     this.store.addRecent(this.session.accountId, media.item)
     this.emit('state', { title: media.title })
     this.panel.playing(media.key)
+    this.next.show(null)
     mpv.send('set_property', 'force-media-title', media.title)
     mpv.send('set_property', 'start', String(start))
     mpv.send('set_property', 'pause', false)
@@ -146,13 +151,20 @@ class Player extends EventEmitter {
     return true
   }
 
+  /** Bouton « Épisode suivant » : celui qu'on quitte pendant le générique est vu. */
+  nextEpisode() {
+    if (!this.next.shown) return
+    const { key } = this.current
+    if (this.move(1)) this.store.setWatched(this.session.accountId, key, true)
+  }
+
   handle(m) {
     switch (m.event) {
       case 'property-change':
         if (m.name === 'volume' && typeof m.data === 'number') this.volume = Math.round(m.data)
         if (m.name === 'duration') this.duration = m.data ?? 0
-        if (m.name === 'osd-dimensions' && m.data) this.panel.resize(m.data)
-        if (m.name === 'mouse-pos' && m.data) this.panel.move(m.data)
+        if (m.name === 'osd-dimensions' && m.data) { this.panel.resize(m.data); this.next.resize(m.data) }
+        if (m.name === 'mouse-pos' && m.data) { this.panel.move(m.data); this.next.move(m.data) }
         if (m.name === 'time-pos' && typeof m.data === 'number') this.progress(m.data)
         break
       case 'log-message': {
@@ -175,6 +187,8 @@ class Player extends EventEmitter {
     this.time = time
     this.httpError = null
     this.playedSince ??= Date.now()
+    const following = this.live ? null : this.queue[this.index + 1]
+    this.next.show(following && nearEnd(time, this.duration) ? following.label ?? following.title : null)
     if (Date.now() - this.playedSince > 10_000) this.attempts = 0
     if (Date.now() - (this.savedAt ?? 0) > 10_000) { this.savedAt = Date.now(); this.savePosition() }
   }
@@ -183,6 +197,7 @@ class Player extends EventEmitter {
     if (action === '1' || action === '-1') this.move(Number(action))
     else if (action === 'up') this.live ? this.move(1) : this.mpv.send('add', 'volume', 5)
     else if (action === 'down') this.live ? this.move(-1) : this.mpv.send('add', 'volume', -5)
+    else if (action === 'suivant') this.nextEpisode()
     else if (action === 'liste') this.openPanel()
     else if (action === 'retry') { this.savePosition(); this.attempts = 0; this.load() }
   }

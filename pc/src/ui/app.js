@@ -207,6 +207,7 @@ async function showTab(tab) {
   layout(spinner())
   try {
     const catalog = await api.catalog(tab === 'guide' ? 'live' : tab)
+    refreshSaved()
     if (token === screen) layout(tab === 'guide' ? guidePage(catalog) : catalogPage(tab, catalog))
   } catch (e) {
     if (token === screen) layout(failure(e.message, () => showTab(tab)))
@@ -393,6 +394,12 @@ function star(item) {
   return button
 }
 
+/** Le catalogue chargé a pu mettre à jour les favoris et l'historique enregistrés. */
+async function refreshSaved() {
+  const user = await api.overview()
+  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents })
+}
+
 async function toggleFavorite(item, button) {
   const { plain: _, ...clean } = item
   state.user.favorites = await api.toggleFavorite(clean)
@@ -403,13 +410,17 @@ async function toggleFavorite(item, button) {
   return on
 }
 
+/** Signale les chaînes dont le fournisseur garde les enregistrements. */
+const replayIcon = ({ replay }) => replay > 0 && h('span.replay', { role: 'img', title: `Replay : ${replayDays(replay)}`, 'aria-label': `Replay : ${replayDays(replay)}` }, '↺')
+const replayDays = days => `${days} jour${days > 1 ? 's' : ''}`
+
 function channelCell(items, index) {
   const item = items[index]
   const info = h('.info', {}, h('.clip', {}, item.name))
   const cell = h('.cell.channel', {},
     h('button.open', {
       onclick: () => play(items.map(i => entry(i, 'live')), index),
-    }, art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), info), star(item))
+    }, art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), info), replayIcon(item), star(item))
   let asked = false
   cell.loadEpg = async () => {
     if (asked) return
@@ -492,7 +503,7 @@ function guidePage(catalog) {
     const track = h('.g-track', { style: `width:${width}px` })
     const el = h('.g-row', { style: `top:${index * GUIDE.row}px` },
       h('button.g-chan', { title: `Regarder ${item.name}`, onclick: () => play(items.map(i => entry(i, 'live')), index) },
-        art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), h('span', {}, item.name)), track)
+        art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), h('span', {}, item.name), replayIcon(item)), track)
     let asked = false
     el.load = async () => {
       if (asked) return
@@ -717,18 +728,21 @@ async function showDetails(item, season) {
   function episodes({ seasons }) {
     if (!seasons.length) return [h('p.muted', {}, 'Aucun épisode disponible.')]
     const current = seasons.find(s => s.number === season) ?? seasons[0]
-    const queue = current.episodes.map(e => ({
-      type: 'series', id: e.id, ext: e.ext, key: `episode:${e.id}`, title: `${item.name} · S${current.number} É${e.number} · ${e.title}`, item: bare(item),
+    // Toute la série : le dernier épisode d'une saison enchaîne sur la suivante.
+    const queue = seasons.flatMap(s => s.episodes.map(e => {
+      const label = `S${s.number} É${e.number} · ${e.title}`
+      return { type: 'series', id: e.id, ext: e.ext, key: `episode:${e.id}`, label, title: `${item.name} · ${label}`, item: bare(item) }
     }))
+    const first = queue.findIndex(q => q.id === current.episodes[0].id)
     return [
       h('.row', {}, seasons.map(s => h(s === current ? 'button.pill.primary' : 'button.pill', {
         onclick: () => showDetails(item, s.number),
       }, `Saison ${s.number}`))),
       h('.episodes', {}, current.episodes.map((e, i) => {
-        const { key } = queue[i]
+        const { key } = queue[first + i]
         const { position, ratio, watched } = progressOf(key)
         return h('.episode-line', {},
-          h(watched ? 'button.episode.watched' : 'button.episode', { onclick: () => launch(queue, i) }, h('b', {}, e.number), h('.grow', {},
+          h(watched ? 'button.episode.watched' : 'button.episode', { onclick: () => launch(queue, first + i) }, h('b', {}, e.number), h('.grow', {},
             h('div', {}, e.title), h('.muted', {}, [e.duration, watched ? 'Vu' : position && `Arrêté à ${clock(position)}`].filter(Boolean).join(' · ')), progressBar(ratio))),
           h('button.check', {
             'aria-pressed': String(watched), title: watched ? 'Marquer comme non vu' : 'Marquer comme vu', 'aria-label': `Vu : ${e.title}`,
@@ -828,6 +842,12 @@ function accountPage() {
     Expiration: expiration(info),
   }
   if (info.maxConnections) rows.Connexions = `${info.activeConnections ?? 0} sur ${info.maxConnections}`
+  const replay = h('dd', {}, 'Vérification…')
+  api.catalog('live').then(({ items }) => {
+    const days = items.map(i => i.replay ?? 0).filter(Boolean)
+    replay.textContent = days.length ? `${days.length} chaîne${days.length > 1 ? 's' : ''} sur ${items.length}, jusqu'à ${replayDays(Math.max(...days))}`
+      : 'Aucune chaîne proposée par votre fournisseur'
+  }, e => { replay.textContent = e.message })
   const formats = h('.row')
   const drawFormats = () => formats.replaceChildren(...[['ts', 'MPEG-TS'], ['m3u8', 'HLS']].map(([value, label]) =>
     h(state.user.format === value ? 'button.pill.primary' : 'button.pill', {
@@ -837,11 +857,12 @@ function accountPage() {
   const keys = [
     ['F ou double-clic', 'Plein écran'], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
     ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
+    ['Tab ou clic droit', 'Liste des chaînes'], ['Entrée', "Épisode suivant, quand le bouton s'affiche"],
     ['Espace', 'Pause'], ['A / S', 'Piste audio, sous-titres'], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
   ]
   return h('.page', {},
     h('h1', {}, name),
-    h('dl', {}, Object.entries(rows).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+    h('dl', {}, Object.entries(rows).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]), h('dt', {}, 'Replay'), replay),
     h('b', {}, 'Format du direct'),
     h('p.muted', {}, "Essayez HLS si les chaînes coupent souvent. L'app bascule seule si un format échoue."),
     formats,

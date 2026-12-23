@@ -64,6 +64,17 @@ class Store {
     return u.favorites
   }
 
+  /** Remet à jour les favoris et l'historique d'après le catalogue (nom, logo, replay). */
+  refresh(id, items) {
+    const u = this.user(id)
+    const fresh = new Map(items.map(i => [i.key, i]))
+    const update = list => list.map(i => fresh.get(i.key) ?? i)
+    const next = { favorites: update(u.favorites), recents: update(u.recents) }
+    if (JSON.stringify(next) === JSON.stringify({ favorites: u.favorites, recents: u.recents })) return
+    Object.assign(u, next)
+    this.save()
+  }
+
   addRecent(id, item) {
     const u = this.user(id)
     u.recents = [item, ...u.recents.filter(r => r.key !== item.key)].slice(0, 60)
