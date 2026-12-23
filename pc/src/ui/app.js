@@ -512,6 +512,14 @@ const MINUTE = 60_000
 const GUIDE = { hours: 12, perMinute: 5, row: 66 }
 const hour = ms => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
+/** Ce que le fournisseur propose comme programme TV. */
+const guideText = ({ step, channels, message }) => ({
+  short: 'Fourni par votre serveur', table: 'Fourni par votre serveur',
+  xmltv: `Fourni par votre serveur pour ${channels} chaîne${channels > 1 ? 's' : ''}`,
+  none: 'Votre fournisseur n\'envoie aucun programme',
+  error: `Impossible à lire. ${message ?? ''}`.trim(),
+})[step] ?? 'Vérification…'
+
 function guidePage(catalog) {
   const view = (state.guide ??= { category: catalog.categories[0]?.id ?? '#all' })
   const start = Math.floor(Date.now() / (30 * MINUTE)) * 30 * MINUTE
@@ -561,7 +569,9 @@ function guidePage(catalog) {
     el.load = async () => {
       if (asked) return
       asked = true
-      track.replaceChildren(...programmes(index, await api.guide(item.id).catch(() => [])))
+      const list = await api.guide(item.id).catch(() => [])
+      track.replaceChildren(...programmes(index, list))
+      if (!list.length) explain()
     }
     return el
   }
@@ -575,6 +585,22 @@ function guidePage(catalog) {
     clearTimeout(timer) // pas de requête pour les chaînes qui ne font que défiler
     timer = setTimeout(() => cells.forEach(el => el.load()), 350)
   }
+
+  // Sans aucun programme, dire pourquoi une bonne fois plutôt que sur chaque ligne.
+  const notice = h('p.g-notice', { role: 'status', hidden: true })
+  async function explain() {
+    const status = await api.guideStatus().catch(() => ({}))
+    notice.hidden = !['none', 'error'].includes(status.step)
+    if (!notice.hidden) notice.textContent = `${guideText(status)}.`.replace(/\.\.$/, '.')
+  }
+  setTimeout(async () => {
+    if (!grid.isConnected || (await api.guideStatus().catch(() => ({}))).step !== 'checking') return
+    notice.hidden = false
+    notice.textContent = 'Recherche du programme TV… La première fois, cela peut prendre une minute.'
+    await api.guideStatus(true).catch(() => {})
+    notice.hidden = true
+    explain()
+  }, 2500)
 
   const empty = h('p.muted.g-empty', {}, "Aucune chaîne ici. Ajoutez des favoris avec l'étoile, dans Direct.")
   function fill() {
@@ -599,7 +625,7 @@ function guidePage(catalog) {
       h('.row', {}, h('button.pill', { 'aria-label': 'Reculer de deux heures', onclick: () => jump(-120) }, '‹'),
         h('button.pill', { onclick: toNow }, 'Maintenant'),
         h('button.pill', { 'aria-label': 'Avancer de deux heures', onclick: () => jump(120) }, '›'))),
-    empty, grid)
+    notice, empty, grid)
 }
 
 const reminderKey = (item, programme) => `${item.key}@${programme.start}`
@@ -942,6 +968,8 @@ function accountPage() {
     replay.textContent = days.length ? `${days.length} chaîne${days.length > 1 ? 's' : ''} sur ${items.length}, jusqu'à ${replayDays(Math.max(...days))}`
       : 'Aucune chaîne proposée par votre fournisseur'
   }, e => { replay.textContent = e.message })
+  const guide = h('dd', {}, 'Vérification…')
+  api.guideStatus(true).then(s => { guide.textContent = guideText(s) }, e => { guide.textContent = e.message })
   const formats = h('.row')
   const drawFormats = () => formats.replaceChildren(...[['ts', 'MPEG-TS'], ['m3u8', 'HLS']].map(([value, label]) =>
     h(state.user.format === value ? 'button.pill.primary' : 'button.pill', {
@@ -962,7 +990,7 @@ function accountPage() {
   ]
   return h('.page', {},
     h('h1', {}, name),
-    h('dl', {}, Object.entries(rows).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]), h('dt', {}, 'Replay'), replay),
+    h('dl', {}, Object.entries(rows).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]), h('dt', {}, 'Replay'), replay, h('dt', {}, 'Guide TV'), guide),
     h('b', {}, 'Format du direct'),
     h('p.muted', {}, "Essayez HLS si les chaînes coupent souvent. L'app bascule seule si un format échoue."),
     formats,

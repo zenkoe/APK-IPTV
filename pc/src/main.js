@@ -1,11 +1,13 @@
 'use strict'
 const { app, BrowserWindow, ipcMain, net, Notification, safeStorage, shell, Menu } = require('electron')
 const path = require('node:path')
+const fs = require('node:fs/promises')
 const { XtreamApi, XtreamError, parseServer } = require('./xtream')
 const { Store } = require('./store')
 const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
 const followed = require('./followed')
+const { Guide } = require('./epg')
 const { Updates } = require('./update')
 const { mpvKey } = require('./keys')
 const { canEmbed, raise } = require('./native')
@@ -28,12 +30,24 @@ const crypt = {
   },
 }
 
+/** Garde le fichier de guide d'un compte sur le disque : il est long à télécharger. */
+function guideCache(accountId) {
+  const file = path.join(app.getPath('userData'), 'guide.json')
+  return {
+    load: async () => {
+      try { const saved = JSON.parse(await fs.readFile(file, 'utf8')); return saved.accountId === accountId ? saved : null } catch { return null }
+    },
+    save: guide => fs.writeFile(file, JSON.stringify({ accountId, ...guide })).catch(e => console.error('guide', e.message)),
+  }
+}
+
 /** Compte connecté, avec catalogues et programme TV gardés en mémoire. */
 class Session {
   constructor(api, info, accountId) {
     Object.assign(this, { api, info, accountId })
     this.catalogs = {}
     this.episodes = new Map() // épisodes des séries dont la fiche a été ouverte
+    this.guide = new Guide({ api, channels: async () => (await this.catalog('live')).items, cache: guideCache(accountId) })
     this.epgCache = new Map()
     this.epgRunning = 0
     this.epgWaiting = []
@@ -52,17 +66,25 @@ class Session {
   async epg(id, limit = 4) {
     const key = `${id}/${limit}`
     let entry = this.epgCache.get(key)
-    if (!entry || Date.now() - entry.at > 600_000) {
+    if (!entry || Date.now() - entry.at > (entry.failed ? 60_000 : 600_000)) {
       entry = { at: Date.now(), list: this.fetchEpg(id, limit) }
       this.epgCache.set(key, entry)
+      const made = entry
+      made.list.then(l => { made.failed = !l.length && this.guide.status.step === 'error' })
     }
     return (await entry.list).filter(p => p.end > Date.now())
+  }
+
+  /** Une chaîne qui répond suffit ; sinon la recherche dit ce qu'elle a trouvé. */
+  async guideStatus() {
+    const { step } = this.guide.status
+    return ['short', 'table', 'xmltv'].includes(step) ? this.guide.status : this.guide.search()
   }
 
   async fetchEpg(id, limit) {
     if (this.epgRunning >= 2) await new Promise(r => this.epgWaiting.push(r))
     this.epgRunning++
-    try { return await this.api.epg(id, limit) } catch { return [] } finally {
+    try { return await this.guide.programmes(id, limit) } catch { return [] } finally {
       this.epgRunning--
       this.epgWaiting.shift()?.()
     }
@@ -223,6 +245,8 @@ const handlers = {
   },
   epg: id => need().epg(id),
   guide: id => need().epg(id, 60),
+  /** Où en est la recherche du programme TV ; [wait] : attendre sa fin. */
+  guideStatus: wait => (wait ? need().guideStatus() : need().guide.status),
   toggleFavorite: item => store.toggleFavorite(need().accountId, item),
   setWatched(key, on, item) {
     store.setWatched(need().accountId, key, on)

@@ -1,4 +1,5 @@
 'use strict'
+const { parseEpg, readXmltv, serverOffset } = require('./epg')
 // API Xtream Codes. Les serveurs sont peu rigoureux (nombres en chaînes, null, tableau vide au lieu
 // d'objet, entrées incomplètes) : rien ici ne suppose un type précis.
 
@@ -16,7 +17,6 @@ function yearOf(r, name) {
   const found = name.match(/[([]((?:19|20)\d\d)[)\]]|\s-\s((?:19|20)\d\d)\s*$/)
   return Number(given ?? found?.[1] ?? found?.[2]) || null
 }
-const decode = v => (text(v) ? Buffer.from(text(v), 'base64').toString('utf8').trim() : '')
 
 /** Accepte une adresse, avec ou sans http://, ou un lien M3U complet (get.php?username=…&password=…). */
 function parseServer(raw) {
@@ -73,7 +73,7 @@ function parseItems(root, kind) {
         people: [r.cast, r.actors, r.director].map(text).filter(Boolean).join(', ') || null,
       }),
       // Jours d'enregistrements gardés par le serveur, 0 sans replay.
-      ...(kind === 'live' && { replay: text(r.tv_archive) === '1' ? Number(text(r.tv_archive_duration)) || 1 : 0 }),
+      ...(kind === 'live' && { epg: text(r.epg_channel_id), replay: text(r.tv_archive) === '1' ? Number(text(r.tv_archive_duration)) || 1 : 0 }),
       added: Number(text(kind === 'series' ? r.last_modified : r.added)) || 0,
     })
   }
@@ -115,10 +115,6 @@ function parseDetails(root) {
   }
 }
 
-const parseEpg = root => list(obj(root)?.epg_listings)
-  .map(e => ({ title: decode(e.title), description: decode(e.description), start: Number(text(e.start_timestamp)) * 1000, end: Number(text(e.stop_timestamp)) * 1000 }))
-  .filter(e => e.title && e.start && e.end).sort((a, b) => a.start - b.start)
-
 const LISTS = {
   live: ['get_live_categories', 'get_live_streams'],
   movie: ['get_vod_categories', 'get_vod_streams'],
@@ -129,17 +125,27 @@ class XtreamApi {
   constructor(account, fetch) {
     this.account = account
     this.fetch = fetch
+    this.offset = 0
   }
 
   async get(action, params = {}) {
+    const body = await this.request('player_api.php', { ...(action && { action }), ...params }, r => r.text())
+    if (!body.trim()) return null
+    try { return JSON.parse(body) } catch {
+      throw new XtreamError("Réponse illisible : ce n'est peut-être pas un serveur Xtream Codes.")
+    }
+  }
+
+  /** Demande une page du serveur et la donne à lire à [read]. */
+  async request(page, params, read, timeout = 60_000) {
     const { server, username, password } = this.account
-    const query = new URLSearchParams({ username, password, ...(action && { action }), ...params })
-    let response, body
+    const query = new URLSearchParams({ username, password, ...params })
+    let response
     try {
-      response = await this.fetch(`${server}/player_api.php?${query}`, {
-        headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60_000), cache: 'no-store',
+      response = await this.fetch(`${server}/${page}?${query}`, {
+        headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(timeout), cache: 'no-store',
       })
-      body = await response.text()
+      if (response.ok) return await read(response)
     } catch (e) {
       const reason = `${e.name} ${e.message} ${e.cause?.code ?? ''}`
       if (/Timeout|TIMED_OUT/i.test(reason)) throw new XtreamError('Le serveur met trop de temps à répondre.')
@@ -150,14 +156,14 @@ class XtreamApi {
     if (response.status === 401 || response.status === 403) {
       throw new XtreamError(`Accès refusé par le serveur (${response.status}). Vérifiez vos identifiants.`)
     }
-    if (!response.ok) throw new XtreamError(`Le serveur a répondu avec l'erreur ${response.status}.`)
-    if (!body.trim()) return null
-    try { return JSON.parse(body) } catch {
-      throw new XtreamError("Réponse illisible : ce n'est peut-être pas un serveur Xtream Codes.")
-    }
+    throw new XtreamError(`Le serveur a répondu avec l'erreur ${response.status}.`)
   }
 
-  async login() { return parseAccount(await this.get()) }
+  async login() {
+    const root = await this.get()
+    this.offset = serverOffset(root?.server_info)
+    return parseAccount(root)
+  }
 
   async catalog(kind) {
     const [categories, streams] = LISTS[kind]
@@ -173,7 +179,11 @@ class XtreamApi {
   }
 
   /** Programme en cours et suivants, `limit` émissions au plus. */
-  async epg(id, limit) { return parseEpg(await this.get('get_short_epg', { stream_id: id, limit: String(limit) })) }
+  async epg(id, limit) { return parseEpg(await this.get('get_short_epg', { stream_id: id, limit: String(limit) }), this.offset) }
+  /** Tout le programme connu d'une chaîne, passé compris. */
+  async epgTable(id) { return parseEpg(await this.get('get_simple_data_table', { stream_id: id }), this.offset) }
+  /** Fichier de guide complet, lu par morceaux. */
+  xmltv(reader) { return this.request('xmltv.php', {}, r => readXmltv(r.body, reader), 300_000) }
 
   streamUrl(type, id, ext) {
     const { server, username, password } = this.account
