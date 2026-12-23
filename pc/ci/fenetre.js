@@ -109,13 +109,13 @@ async function channelPanel(evaluate) {
   mpv.destroy()
 }
 
-const powershell = script => execFileSync('powershell', ['-Command', `Add-Type -AssemblyName System.Windows.Forms
-Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
+const powershell = script => execFileSync('powershell', ['-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(System.Drawing.Point p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);' -ReferencedAssemblies System.Drawing
 ${script}`]).toString().trim()
 const key = k => powershell(`[System.Windows.Forms.SendKeys]::SendWait('${k}')`)
 const click = (x, y) => powershell(`[System.Windows.Forms.Cursor]::Position = New-Object Drawing.Point ${x - 9}, ${y}; Start-Sleep -Milliseconds 300
 [System.Windows.Forms.Cursor]::Position = New-Object Drawing.Point ${x}, ${y}; Start-Sleep -Milliseconds 400
-[W.U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W.U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)`)
+[W.U]::mouse_event(1, 1, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 200; [W.U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W.U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)`)
 
 /** Vrais clavier et souris de Windows : la vidéo est dans la fenêtre de l'app et ses commandes répondent. */
 async function realInput(send, get) {
@@ -124,15 +124,19 @@ async function realInput(send, get) {
   const windows = powershell("(Get-Process mpv).MainWindowHandle")
   check(windows === '0', `mpv n'a pas de fenêtre à lui (${windows})`)
   const [sw, sh] = powershell('$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "$($b.Width) $($b.Height)"').split(' ').map(Number)
+  key('{ESC}') // la liste reste ouverte après un choix
+  await sleep(800)
   key('f')
   await sleep(2500)
   const { w, h } = await get('osd-dimensions')
   check(w === sw && h === sh, `F : plein écran (${w}x${h} sur ${sw}x${sh})`)
   await sleep(3500) // commandes cachées
   const k = h / 720
+  const under = () => powershell(`$s = New-Object Text.StringBuilder 200; $p = [System.Windows.Forms.Cursor]::Position; $null = [W.U]::GetClassName([W.U]::WindowFromPoint($p), $s, 200); "$s $p"`)
   click(Math.round(105 * k), Math.round(677 * k)) // bouton pause d'une chaîne qui a des voisines
   await sleep(1200)
   desktop('commandes.jpg')
+  console.log('sous la souris :', under(), JSON.stringify(await get('mouse-pos')))
   check(await get('pause') === true, 'clic : pause')
   key(' ')
   await sleep(1200)
