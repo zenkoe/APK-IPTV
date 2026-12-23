@@ -6,13 +6,14 @@ const { Store } = require('./store')
 const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
 const followed = require('./followed')
+const { Updates } = require('./update')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
 app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
 if (!app.requestSingleInstanceLock()) app.exit()
 app.setAppUserModelId('com.iptvplayer.pc') // sans lui, Windows n'affiche pas les notifications
 
-let window, store, player, session
+let window, store, player, session, updates
 const KINDS = ['live', 'movie', 'series']
 
 const crypt = {
@@ -169,6 +170,12 @@ const handlers = {
   },
   disconnect() { player.close(); session = null; store.set('last', null) },
   deleteAccount: id => { store.deleteAccount(id); return store.accounts() },
+  version: () => ({ version: app.getVersion(), update: updates?.state ?? null }),
+  async checkUpdate() {
+    if (!updates) throw new XtreamError('Les mises à jour ne marchent que dans la version installée.')
+    try { return await updates.check() } catch { throw new XtreamError('Vérification impossible pour le moment. Réessayez plus tard.') }
+  },
+  installUpdate() { updates?.install() },
   overview,
   catalog: (kind, refresh) => arranged(kindOf(kind), refresh),
   async latest() {
@@ -266,4 +273,8 @@ app.whenReady().then(() => {
   player.on('problem', m => notify('player-problem', m))
   createWindow()
   setInterval(checkReminders, 5000)
+  if (app.isPackaged) {
+    updates = new Updates(state => notify('update', state))
+    updates.watch()
+  }
 })

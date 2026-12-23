@@ -360,16 +360,17 @@ async function announceEpisodes(token) {
   const row = ({ item, episodes }) => {
     const names = episodes.slice(0, 3).map(e => `S${e.season} É${e.number}`).join(', ')
     const more = episodes.length - 3
-    const line = h('.new-row', {}, art(item.image, item.name), h('.grow', {},
-      h('b', {}, item.name),
-      h('p.muted', {}, `${episodes.length > 1 ? `${episodes.length} nouveaux épisodes` : 'Nouvel épisode'} : ${names}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`),
-      h('.row', {},
-        h('button.pill.primary', { onclick: () => { handled = true; box.close(); detailsCache.delete(item.key); showDetails(item, episodes[0].season) } }, '▶ Voir'),
-        h('button.pill', { 'aria-label': `Ne plus suivre ${item.name}`, onclick: async () => {
-          await api.unfollow(item.id)
-          line.remove()
-          if (!box.querySelector('.new-row')) box.close()
-        } }, 'Ne plus suivre'))))
+    const line = h('.new-row', {},
+      h('button.new-open', { onclick: () => { handled = true; box.close(); detailsCache.delete(item.key); showDetails(item, episodes[0].season) } },
+        art(item.image, item.name),
+        h('.grow', {}, h('b.clip', {}, item.name),
+          h('small', {}, `${episodes.length > 1 ? `${episodes.length} épisodes` : '1 épisode'} · ${names}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`)),
+        h('span.go', { 'aria-hidden': 'true' }, '›')),
+      h('button.quiet', { title: 'Ne plus annoncer cette série', 'aria-label': `Ne plus suivre ${item.name}`, onclick: async () => {
+        await api.unfollow(item.id)
+        line.remove()
+        if (!box.querySelector('.new-row')) box.close()
+      } }, 'Ne plus suivre'))
     return line
   }
   const box = h('dialog.programme.news-box', {
@@ -380,8 +381,8 @@ async function announceEpisodes(token) {
       found.forEach(f => detailsCache.delete(f.item.key))
       api.announced(found.map(f => f.item.id)).catch(() => {})
     },
-  }, h('div', {}, h('h1', {}, 'Nouveaux épisodes'), h('p.muted', {}, 'Dans les séries que vous avez commencées.'),
-    h('.new-list', {}, found.map(row)), h('.row', {}, h('button.pill', { onclick: () => box.close() }, 'Fermer'))))
+  }, h('div', {}, h('.new-head', {}, h('h1', {}, 'Nouveaux épisodes'), h('button.quiet', { 'aria-label': 'Fermer', onclick: () => box.close() }, '✕')),
+    h('.new-list', {}, found.map(row))))
   document.body.append(box)
   box.showModal()
 }
@@ -643,6 +644,42 @@ function announce({ item, title }) {
   document.body.append(banner)
 }
 
+/** État des mises à jour, tenu à jour tant que la page Compte est ouverte. */
+let update = null
+function updateLine() {
+  const text = h('span.muted', { role: 'status' })
+  const button = h('button.pill')
+  const line = h('.row.update', {}, button, text)
+  let version = ''
+  line.draw = message => {
+    const ready = update?.step === 'ready'
+    button.textContent = ready ? 'Redémarrer et installer' : 'Rechercher une mise à jour'
+    button.classList.toggle('primary', ready)
+    button.disabled = update?.step === 'loading'
+    text.textContent = ready ? `La version ${update.version} est prête.`
+      : update ? `Téléchargement de la version ${update.version}… ${update.percent} %` : message ?? `Vous avez la version ${version}.`
+  }
+  button.onclick = async () => {
+    if (update?.step === 'ready') return api.installUpdate()
+    button.disabled = true
+    text.textContent = 'Recherche…'
+    try { update = await api.checkUpdate(); line.draw(`Vous avez la dernière version (${version}).`) } catch (e) { line.draw(e.message) }
+  }
+  api.version().then(v => { version = v.version; update = v.update; line.draw() })
+  line.draw('')
+  return line
+}
+
+/** Mise à jour prête : on propose de redémarrer ; sinon elle s'installe en quittant l'app. */
+function announceUpdate({ version }) {
+  if (document.querySelector('.announce.new-version')) return
+  const banner = h('.announce.new-version', { role: 'alert' },
+    h('div', {}, h('b', {}, `Iptv-Zko ${version} est prête`), h('small.muted', {}, "Sinon, elle s'installera quand vous quitterez l'app.")),
+    h('button.pill.primary', { onclick: e => { e.currentTarget.disabled = true; api.installUpdate() } }, 'Redémarrer'),
+    h('button.pill', { onclick: () => banner.remove() }, 'Plus tard'))
+  document.body.append(banner)
+}
+
 function showProgramme(programme, items, index) {
   const item = items[index]
   const reminder = { key: reminderKey(item, programme), item: bare(item), title: programme.title, start: programme.start, end: programme.end }
@@ -861,6 +898,11 @@ function viewing(key) {
 }
 
 api.onProblem(toast)
+api.onUpdate(state => {
+  update = state
+  document.querySelector('.update')?.draw()
+  if (state?.step === 'ready') announceUpdate(state)
+})
 api.onReminder(async reminder => {
   if (!state) return
   announce(reminder)
@@ -922,7 +964,8 @@ function accountPage() {
     h('dl', {}, keys.flatMap(([k, v]) => [h('dt', {}, h('kbd', {}, k)), h('dd', {}, v)])),
     h('.row', {},
       h('button.pill', { onclick: e => refreshCatalogs(e.currentTarget) }, 'Actualiser les catalogues'),
-      h('button.pill', { onclick: switchAccount }, 'Changer de compte')))
+      h('button.pill', { onclick: switchAccount }, 'Changer de compte')),
+    h('b', {}, 'Version'), updateLine())
 }
 
 async function refreshCatalogs(button) {

@@ -1,8 +1,8 @@
-name: Installateur Windows
+name: Fabriquer et mettre en ligne
 on:
   push:
     branches: [main]
-    paths: ['pc/**', '.github/workflows/windows.yml']
+    paths: ['pc/**', 'android/**', '.github/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,10 +32,16 @@ jobs:
         run: |
           powershell -Command "exit (Start-Process -Wait -PassThru (Get-Item dist/Iptv-Zko-Setup-*.exe).FullName -ArgumentList '/S').ExitCode"
           node ci/fenetre.js
+      - name: Essayer une mise à jour
+        run: |
+          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=dist-maj
+          node ci/maj.js
       - uses: actions/upload-artifact@v4
         with:
           name: Iptv-Zko-Windows
-          path: pc/dist/Iptv-Zko-Setup-*.exe
+          path: |
+            pc/dist/Iptv-Zko-Setup-*.exe
+            pc/dist/latest.yml
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
