@@ -52,7 +52,7 @@ class Player extends EventEmitter {
       '--script-opts=osc-idlescreen=no,osc-visibility=auto,osc-hidetimeout=2500,osc-title=${media-title},'
         + 'osc-playlist_prev_mbtn_left_command=script-message iptv -1,'
         + 'osc-playlist_next_mbtn_left_command=script-message iptv 1,'
-        + 'osc-custom_button_1_content=☰,osc-custom_button_1_mbtn_left_command=script-message iptv liste',
+        + 'osc-menu_mbtn_left_command=script-message iptv liste', // le bouton ☰ ouvre la liste des chaînes
       ...this.extraArgs,
     ])
     this.mpv = mpv

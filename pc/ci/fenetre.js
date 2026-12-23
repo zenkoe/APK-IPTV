@@ -60,6 +60,11 @@ async function main() {
   if (errors.includes('notification refusée')) throw new Error('Windows a refusé la notification')
 }
 
+/** Capture du bureau : mpv ne sait pas se photographier sans vidéo. */
+const desktop = file => execFileSync('powershell', ['-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+$r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $r.Width, $r.Height
+[Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('${path.resolve(file)}', [Drawing.Imaging.ImageFormat]::Jpeg)`])
+
 /** Ouvre la chaîne du rappel, puis passe à une autre depuis la liste du lecteur, au clavier et à la souris. */
 async function channelPanel(evaluate) {
   await evaluate("[...document.querySelectorAll('.announce button')].find(b => b.textContent.includes('Regarder')).click()")
@@ -74,24 +79,46 @@ async function channelPanel(evaluate) {
   mpv.on('data', d => { replies += d })
   const send = async (...command) => { mpv.write(JSON.stringify({ command }) + '\n'); await sleep(700) }
   await sleep(4000)
-  await send('script-message', 'osc-visibility', 'always')
-  await send('screenshot-to-file', path.resolve('lecteur.png'), 'window')
   await send('keypress', 'TAB')
   await sleep(2000)
-  await send('screenshot-to-file', path.resolve('liste.png'), 'window')
   await send('keypress', 'DOWN')
   await send('keypress', 'ENTER')
   await sleep(1500)
   const keyboard = asked.at(-1)
-  mpv.write('{"command":["get_property","osd-dimensions"],"request_id":77}\n')
-  await sleep(700)
-  const { w, h } = JSON.parse(replies.split('\n').find(l => l.includes('"request_id":77'))).data
+  // La fenêtre prend la forme de la vidéo : sa taille est à relire à chaque fois.
+  const size = async () => {
+    replies = ''
+    mpv.write('{"command":["get_property","osd-dimensions"],"request_id":77}\n')
+    await sleep(700)
+    return JSON.parse(replies.split('\n').find(l => l.includes('"request_id":77'))).data
+  }
+  let { w, h } = await size()
   await send('mouse', Math.round(w - h * 0.3), Math.round(h * (62 + 56 * 2.5) / 720))
   await send('keypress', 'MBTN_LEFT')
   await sleep(1500)
   console.log('chaînes demandées', asked.join(' '))
   if (!keyboard?.includes('/2.')) throw new Error('le choix au clavier dans la liste ne marche pas')
   if (!asked.at(-1).includes('/3.')) throw new Error('le choix à la souris dans la liste ne marche pas')
+  // Une mire, une fois les relances de l'app terminées, pour voir la barre du lecteur et son bouton de liste.
+  await sleep(22000)
+  await send('keypress', 'ESC')
+  await send('loadfile', 'av://lavfi:testsrc2', 'replace')
+  await send('script-message', 'osc-visibility', 'always')
+  await sleep(1500)
+  desktop('lecteur.jpg')
+  ;({ w, h } = await size())
+  await send('mouse', Math.round(w * 0.018), Math.round(h * 0.94))
+  await sleep(500)
+  // La barre du lecteur attend un appui puis un relâchement, pas un « keypress ».
+  await send('keydown', 'MBTN_LEFT')
+  await send('keyup', 'MBTN_LEFT')
+  await sleep(1000)
+  desktop('liste.jpg')
+  // La liste s'ouvre sur la chaîne 3, la dernière : descendre ramène à la première.
+  await send('keypress', 'DOWN')
+  await send('keypress', 'ENTER')
+  await sleep(1500)
+  if (!asked.at(-1).includes('/1.')) throw new Error("le bouton ☰ n'ouvre pas la liste")
   mpv.destroy()
 }
 

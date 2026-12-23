@@ -44,6 +44,6 @@ jobs:
           name: capture-fenetre
           path: |
             pc/fenetre.png
-            pc/lecteur.png
-            pc/liste.png
+            pc/lecteur.jpg
+            pc/liste.jpg
           if-no-files-found: warn
