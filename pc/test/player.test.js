@@ -1,9 +1,9 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { Player } = require('../src/player')
+const { Player, refusal } = require('../src/player')
 
-function failing(order, { text = 'HTTP error 403 Forbidden', type = 'live', loads = [] } = {}) {
+function failing(order, { text = 'HTTP error 403 Forbidden', type = 'live', loads = [], said = {} } = {}) {
   const store = { data: { format: 'ts', volume: 100 }, user: () => ({ positions: {} }), addRecent() {}, set() {}, setPosition() {} }
   const player = new Player({ binary: 'mpv', store, retryDelay: 0, busyWaits: [0, 0, 0, 0] })
   let id = 0
@@ -17,9 +17,9 @@ function failing(order, { text = 'HTTP error 403 Forbidden', type = 'live', load
       return { playlist_entry_id: entry }
     },
   }
-  const session = { accountId: 'a', info: { formats: ['ts'] }, api: { streamUrl: () => 'http://s/1.ts' }, epg: async () => [] }
+  const session = { accountId: 'a', info: { formats: ['ts'] }, api: { streamUrl: () => 'http://s/1.ts', login: async () => ({ activeConnections: '1', maxConnections: '1' }) }, epg: async () => [] }
   return new Promise(resolve => {
-    player.on('problem', message => { player.stopTimers(); resolve(message) })
+    player.on('problem', message => { player.stopTimers(); said.player = player; resolve(message) })
     player.open(session, [{ type, id: '1', title: 'Une', key: 'k', item: {} }], 0)
   })
 }
@@ -36,6 +36,53 @@ test('film refusé pour un moment : on insiste, puis on dit pourquoi', { timeout
   const gone = { text: 'HTTP error 404 Not Found', type: 'movie', loads: [] }
   assert.match(await failing(['log', 'end'], gone), /plus disponible/)
   assert.equal(gone.loads.length, 3)
+})
+
+test('refus : le nombre de lectures autorisées est expliqué quand il est atteint', async () => {
+  assert.match(refusal(503, 2, 2), /déjà 2 lectures en cours, pour 2 autorisées/)
+  assert.match(refusal(403, 1, 1), /déjà 1 lecture en cours, pour 1 autorisée\./)
+  assert.match(refusal(503, 0, 2), /débordé/)
+  assert.match(refusal(404, 2, 2), /plus disponible/)
+  assert.match(refusal(null), /flux interrompu/)
+  const said = {}
+  await failing(['log', 'end'], { said })
+  await new Promise(r => setTimeout(r, 20))
+  assert.match(said.player.controls.state.failed, /pour 1 autorisée/)
+})
+
+/** Lecteur ouvert sur un fichier dont on donne les pistes. */
+function playing(tracks, data = {}, type = 'movie') {
+  const sent = []
+  const store = { data, set(k, v) { data[k] = v } }
+  const player = new Player({ binary: 'mpv', store })
+  player.mpv = { alive: true, send: (...a) => sent.push(a), command: async () => tracks }
+  Object.assign(player, { queue: [{ type, id: '1', title: 'Un', key: 'a' }, { type, id: '2', title: 'Deux', key: 'b' }], index: 0, askedAudio: null })
+  player.controls.state.tracks = tracks
+  const last = name => sent.filter(a => a[0] === 'set_property' && a[1] === name).at(-1)?.[2]
+  return { player, data, sent, last }
+}
+
+test('langues : français d\'office, sous-titres pour une VO, choix retenus', async () => {
+  const audio = (id, lang, selected) => ({ type: 'audio', id, lang, selected }), sub = (id, lang) => ({ type: 'sub', id, lang })
+  const both = playing([audio(1, 'eng', true), audio(2, 'fre'), sub(1, 'eng'), sub(2, 'fre')])
+  await both.player.chooseLanguages()
+  assert.deepEqual([both.last('aid'), both.last('sid')], [2, 'no'])
+  both.player.chooseTrack('audio', '1') // retour à la VO : sous-titres français
+  assert.deepEqual([both.last('aid'), both.last('sid')], ['1', 2])
+  both.player.chooseTrack('sub', 'no')
+  assert.deepEqual(both.data.subtitles, { vo: 'off' })
+  const count = both.sent.length
+  await both.player.chooseLanguages() // relance du même film : rien ne bouge
+  assert.equal(both.sent.length, count)
+  both.player.index = 1
+  await both.player.chooseLanguages() // épisode suivant : même langue, toujours sans sous-titres
+  assert.deepEqual([both.last('aid'), both.last('sid')], ['1', 'no'])
+  const original = playing([audio(1, 'en', true), sub(1, 'fr')])
+  await original.player.chooseLanguages()
+  assert.deepEqual([original.last('aid'), original.last('sid')], [undefined, 1])
+  const live = playing([audio(1, 'en', true), sub(1, 'fr')], {}, 'live')
+  await live.player.chooseLanguages()
+  assert.equal(live.last('sid'), 'no')
 })
 
 function watching(time, duration = 1000) {

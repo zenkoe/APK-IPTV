@@ -4,15 +4,28 @@ const { EventEmitter } = require('node:events')
 const { Mpv } = require('./mpv')
 const { USER_AGENT } = require('./xtream')
 const { ChannelPanel } = require('./panel')
-const { Controls } = require('./controls')
+const { Controls, trackName } = require('./controls')
 const { NextButton, nearEnd } = require('./next')
 const { channelLists } = require('./library')
+const { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles } = require('./languages')
 
 const RETRY_LIVE = 5
 const RETRY_VOD = 2
 /** Refus passager d'un film ou d'un épisode, serveur débordé ou connexion précédente pas encore libérée : une demi-minute d'essais. */
 const BUSY_WAITS = [500, 1000, 1500, 2000, 3000, 5000, 8000, 10000]
 const isBusy = code => code === 429 || code === 458 || (code >= 500 && code <= 599)
+
+/** Ce qu'il faut dire d'un refus du serveur ; `used` et `allowed` : lectures en cours et autorisées, si on les connaît. */
+function refusal(code, used, allowed) {
+  const s = n => (n > 1 ? 's' : '')
+  if (code === 404) return "Ce contenu n'est plus disponible sur le serveur."
+  if ((code === 401 || code === 403 || isBusy(code)) && allowed > 0 && used >= allowed) {
+    return `Votre fournisseur compte déjà ${used} lecture${s(used)} en cours, pour ${allowed} autorisée${s(allowed)}. Arrêtez l'autre appareil, attendez une minute, puis réessayez.`
+  }
+  if ([401, 403, 458].includes(code)) return `Lecture refusée par le serveur (${code}). Le nombre de connexions simultanées est peut-être atteint.`
+  if (isBusy(code)) return `Le serveur de votre fournisseur est débordé, ou ce titre est en panne chez lui (erreur ${code}). Réessayez dans quelques minutes.`
+  return code ? `Le serveur a répondu avec l'erreur ${code}.` : 'Lecture impossible : flux interrompu ou connexion perdue.'
+}
 
 /** Entrée de la file de lecture pour une chaîne. */
 const liveEntry = item => ({ type: 'live', id: item.id, ext: item.ext, key: item.key, title: item.name, item })
@@ -44,7 +57,7 @@ class Player extends EventEmitter {
   /** @param queue entrées {type:'live'|'movie'|'series', id, ext, title, key, item} */
   open(session, queue, index, restart = false) {
     this.savePosition()
-    Object.assign(this, { session, queue, index, attempts: 0 })
+    Object.assign(this, { session, queue, index, attempts: 0, chosenFor: null })
     if (restart) this.store.setPosition(session.accountId, this.current.key, 0)
     if (!this.mpv?.alive) this.start()
     if (!this.live) this.panel.close()
@@ -56,7 +69,7 @@ class Player extends EventEmitter {
 
   start() {
     const wid = this.host()
-    Object.assign(this, { wid, embedded: wid !== null })
+    Object.assign(this, { wid, embedded: wid !== null, askedAudio: null })
     this.controls.reset()
     const mpv = new Mpv(this.binary, [
       '--config=no', '--load-scripts=no', '--ytdl=no', '--idle=yes', '--force-window=yes',
@@ -65,6 +78,8 @@ class Player extends EventEmitter {
       `--user-agent=${USER_AGENT}`, '--network-timeout=12', '--hwdec=auto-safe', '--cache=yes',
       '--alang=fr,fre,fra', `--volume=${this.store.data.volume}`, '--osd-font-size=26',
       '--osc=no', '--osd-bar=no', '--window-dragging=no', '--osd-margin-x=32', '--osd-margin-y=86', '--cursor-autohide=2800',
+      // L'ampli décode lui-même ; s'il refuse, mpv décode à sa place.
+      ...(this.store.data.originalSound ? ['--audio-spdif=ac3,eac3,dts-hd,truehd'] : []),
       ...this.extraArgs,
     ])
     this.mpv = mpv
@@ -116,6 +131,11 @@ class Player extends EventEmitter {
     mpv.send('set_property', 'start', String(start))
     mpv.send('set_property', 'pause', false)
     mpv.send('show-text', '', 1)
+    if (this.chosenFor !== media.key) {
+      // Les numéros de pistes ne valent que pour un fichier : chooseLanguages() choisit une fois celui-ci ouvert.
+      mpv.send('set_property', 'aid', 'auto')
+      mpv.send('set_property', 'sid', 'no')
+    }
     this.controls.set({
       title: media.title, subtitle: '', live: this.live, programme: null, prev: this.canMove(-1), next: this.canMove(1),
       time: start, duration: 0, cached: 0, tracks: [], failed: null, loading: true,
@@ -185,8 +205,13 @@ class Player extends EventEmitter {
       case 'log-message': {
         const code = /HTTP error (\d{3})/.exec(m.text)?.[1]
         if (code) this.httpError = Number(code)
+        // Un film muet sans explication ferait chercher la panne du côté des enceintes.
+        if (m.prefix === 'ad' && /Failed to initialize a decoder/.test(m.text)) this.message("Le son de cette vidéo est dans un format que l'app ne sait pas lire.")
         break
       }
+      case 'file-loaded':
+        this.chooseLanguages()
+        break
       case 'end-file':
         if (this.entry !== null && m.playlist_entry_id !== this.entry) break
         if (m.reason === 'eof') this.ended()
@@ -197,6 +222,52 @@ class Player extends EventEmitter {
         else if (m.args?.[0] === 'iptv-liste') this.panel.key(m.args[1])
         else if (m.args?.[0] === 'key-binding' && m.args[1] === 'iptv-souris') this.controls.press(m.args[2][0])
     }
+  }
+
+  /** Français si possible, sous-titres selon la langue et le dernier choix. Une relance du même film garde ses pistes. */
+  async chooseLanguages() {
+    const { mpv, current } = this
+    if (!this.live && this.chosenFor === current.key) return
+    let tracks
+    try { tracks = await mpv.command('get_property', 'track-list') } catch { return }
+    if (this.mpv !== mpv || this.current !== current) return
+    this.chosenFor = current.key
+    const audio = tracks.filter(t => t.type === 'audio')
+    const track = pickAudio(audio, this.askedAudio)
+    if (track && !track.selected) mpv.send('set_property', 'aid', track.id)
+    this.chooseSubtitles(tracks, track ?? audio.find(t => t.selected))
+  }
+
+  chooseSubtitles(tracks, audio) {
+    const foreign = !this.live && Boolean(audio) && isForeign(audio)
+    this.situation = this.live ? 'direct' : foreign ? 'vo' : 'vf'
+    const track = pickSubtitles(tracks.filter(t => t.type === 'sub'), this.store.data.subtitles?.[this.situation], foreign)
+    this.mpv.send('set_property', 'sid', track?.id ?? 'no')
+  }
+
+  /** Piste choisie à la main : la langue vaut pour l'épisode suivant, les sous-titres sont retenus. */
+  chooseTrack(type, id) {
+    const { tracks } = this.controls.state
+    const track = tracks.find(t => t.type === type && String(t.id) === String(id))
+    this.mpv.send('set_property', type === 'audio' ? 'aid' : 'sid', id)
+    if (type === 'audio') {
+      if (!track) return
+      this.askedAudio = codeOf(track)
+      return this.chooseSubtitles(tracks, track)
+    }
+    const choice = track ? codeOf(track) ?? (isFrench(track) ? 'fr' : null) : NO_SUBTITLES
+    if (choice) this.store.set('subtitles', { ...this.store.data.subtitles, [this.situation ?? 'vf']: choice })
+  }
+
+  /** Touches A et S : piste suivante, avec son nom. */
+  cycleTrack(type) {
+    const tracks = this.controls.state.tracks.filter(t => t.type === type)
+    if (!tracks.length) return this.message(type === 'audio' ? 'Aucune piste audio.' : 'Cette vidéo n\'a pas de sous-titres.', 2500)
+    const choices = [...tracks.map((t, i) => [t.id, trackName(t, i)]), ...(type === 'sub' ? [['no', 'désactivés']] : [])]
+    const now = tracks.findIndex(t => t.selected)
+    const [id, name] = choices[(now < 0 ? choices.length : now + 1) % choices.length]
+    this.chooseTrack(type, id)
+    this.message(`${type === 'audio' ? 'Audio' : 'Sous-titres'} : ${name}`, 2500)
   }
 
   progress(time) {
@@ -218,6 +289,7 @@ class Player extends EventEmitter {
     else if (action === 'liste') this.openPanel()
     else if (action === 'volume+' || action === 'volume-') this.turn(action === 'volume+' ? 3 : -3)
     else if (action === '5s' || action === '-5s') this.seek(parseInt(action))
+    else if (action === 'audio+' || action === 'sub+') this.cycleTrack(action.slice(0, -1))
     else if (action === 'double') this.controls.doubleClick()
     else if (action === 'echap') {
       if (this.controls.state.fullscreen) this.fullscreen(false)
@@ -238,8 +310,7 @@ class Player extends EventEmitter {
       case 'aller': return mpv.send('seek', value, 'absolute')
       case 'muet': mpv.send('cycle', 'mute'); return this.controls.wake()
       case 'volume': mpv.send('set_property', 'mute', false); return mpv.send('set_property', 'volume', value)
-      case 'audio': return mpv.send('set_property', 'aid', value)
-      case 'sub': return mpv.send('set_property', 'sid', value)
+      case 'audio': case 'sub': return this.chooseTrack(name, value)
       case 'liste': return this.openPanel()
       case 'plein': return this.fullscreen()
       case 'retry': this.savePosition(); this.attempts = 0; return this.load()
@@ -301,15 +372,19 @@ class Player extends EventEmitter {
       this.retryTimer = setTimeout(() => this.load(), wait)
       return
     }
-    const message = [401, 403, 458].includes(code)
-      ? `Lecture refusée par le serveur (${code}). Le nombre de connexions simultanées est peut-être atteint.`
-      : code === 404 ? "Ce contenu n'est plus disponible sur le serveur."
-        : isBusy(code) ? `Le serveur de votre fournisseur est débordé, ou ce titre est en panne chez lui (erreur ${code}). Réessayez dans quelques minutes.`
-          : code ? `Le serveur a répondu avec l'erreur ${code}.`
-            : 'Lecture impossible : flux interrompu ou connexion perdue.'
+    const message = refusal(code)
     this.failed = true
     this.controls.set({ failed: message, loading: false })
     this.emit('problem', `${this.current.title} : ${message}`)
+    if (code && code !== 404) this.explain(code, message)
+  }
+
+  /** Demande au serveur si toutes les lectures autorisées sont prises, et le dit à la place du premier message. */
+  async explain(code, shown) {
+    const { controls, session } = this
+    const info = await session.api.login().catch(() => null)
+    if (!info || !this.failed || controls.state.failed !== shown) return
+    controls.set({ failed: refusal(code, Number(info.activeConnections), Number(info.maxConnections)) })
   }
 
   savePosition() {
@@ -328,9 +403,9 @@ class Player extends EventEmitter {
   }
 
   /** Message court par-dessus la vidéo, si le lecteur est ouvert. */
-  message(text) { this.mpv?.send('show-text', text, 8000) }
+  message(text, time = 8000) { this.mpv?.send('show-text', text, time) }
 
   close() { this.mpv?.send('quit') }
 }
 
-module.exports = { Player, liveEntry }
+module.exports = { Player, liveEntry, refusal }

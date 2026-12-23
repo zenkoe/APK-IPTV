@@ -95,7 +95,7 @@ function parseDetails(root) {
         if (!seasons.has(season)) seasons.set(season, [])
         seasons.get(season).push({
           id, number, title: text(e.title) ?? `Épisode ${number}`,
-          ext: text(e.container_extension), duration: text(obj(e.info)?.duration),
+          ext: text(e.container_extension), duration: text(obj(e.info)?.duration), image: image(obj(e.info)?.movie_image),
         })
       })
     })
@@ -109,6 +109,8 @@ function parseDetails(root) {
     duration: text(info.duration) === '00:00:00' ? null : text(info.duration),
     rating: rating(info.rating),
     image: image(info.movie_image) ?? image(info.cover_big) ?? image(info.cover),
+    // Grande image horizontale : une liste ou une seule adresse.
+    backdrop: [info.backdrop_path].flat().map(image).find(Boolean) ?? null,
     ext: text(obj(obj(root)?.movie_data)?.container_extension),
     seasons: [...seasons].sort((a, b) => a[0] - b[0])
       .map(([number, episodes]) => ({ number, episodes: episodes.sort((a, b) => a.number - b.number) })),

@@ -1,5 +1,6 @@
 'use strict'
 const { Drawing, H, line, arc } = require('./ass')
+const { codeOf } = require('./languages')
 
 const [SHADE, ID, WAIT] = [4, 5, 6]
 const [WHITE, MUTED, ACCENT, DARK, PANEL, HIGH, RED] = ['F8F1F3', 'D8CCD0', 'FF8BA9', '330B18', '292324', '4F4245', '5A4DFF']
@@ -7,7 +8,6 @@ const BAR = 634
 const ROW = 677
 const MENU_ROW = 38
 const HIDE = 2800
-const LANGUAGES = { fre: 'fr', ger: 'de', dut: 'nl', chi: 'zh', gre: 'el', rum: 'ro', cze: 'cs' }
 
 const clamp = (v, min, max) => Math.max(min, Math.min(v, max))
 const time = s => {
@@ -16,12 +16,20 @@ const time = s => {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`
 }
 
+/** Coupe un message en lignes de `max` caractères au plus. */
+const wrap = (text, max) => text.split(' ').reduce((lines, word) => {
+  if (lines.length && `${lines.at(-1)} ${word}`.length <= max) lines[lines.length - 1] += ` ${word}`
+  else lines.push(word)
+  return lines
+}, [])
+
 /** Nom d'une piste audio ou de sous-titres : langue, puis précision du fichier. */
-function trackName({ lang, title }, index) {
+function trackName(track, index) {
+  const { title } = track
   let name
   try {
-    const code = LANGUAGES[lang] ?? lang
-    name = lang && lang !== 'und' && new Intl.DisplayNames(['fr'], { type: 'language', fallback: 'none' }).of(code)
+    const code = codeOf(track)
+    name = code && new Intl.DisplayNames(['fr'], { type: 'language', fallback: 'none' }).of(code)
   } catch { /* code de langue inconnu */ }
   name &&= name[0].toUpperCase() + name.slice(1)
   if (name && title && !title.toLowerCase().includes(name.toLowerCase())) return `${name} · ${title}`
@@ -273,8 +281,10 @@ class Controls {
     if (s.subtitle) out.text(78, 54, 16, MUTED, s.subtitle, { to: w - 24 })
 
     if (s.failed) {
-      out.text(w / 2, 335, 25, WHITE, 'Lecture impossible', { align: 5, bold: 1, from: 0 })
-      out.text(w / 2, 366, 17, MUTED, s.failed.replace(/^Lecture impossible : (.)/, (_, c) => c.toUpperCase()), { align: 5, from: 0 })
+      const lines = wrap(s.failed.replace(/^Lecture impossible : (.)/, (_, c) => c.toUpperCase()), 84)
+      const top = 366 - 23 * (lines.length - 1)
+      out.text(w / 2, top - 31, 25, WHITE, 'Lecture impossible', { align: 5, bold: 1, from: 0 })
+      lines.forEach((text, i) => out.text(w / 2, top + 23 * i, 17, MUTED, text, { align: 5, from: 0 }))
       for (const [id, label] of [['retry', 'Réessayer'], ['next', s.live ? 'Chaîne suivante' : 'Épisode suivant']]) {
         const a = find(id)
         if (!a) continue

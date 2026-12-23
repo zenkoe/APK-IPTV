@@ -97,7 +97,8 @@ function overview() {
   const { name, server, username } = session.api.account
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate) }
+  return { name, server, username, info: session.info, favorites, recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
+    original: Boolean(store.data.originalSound), folded: store.data.foldedCategories ?? [] }
 }
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
@@ -255,6 +256,11 @@ const handlers = {
     store.setWatched(need().accountId, key, on)
     if (on && item?.kind === 'series') follow(item)
   },
+  /** Son Dolby et DTS envoyé tel quel à l'ampli ; compte à partir de la prochaine ouverture du lecteur. */
+  setOriginalSound: on => store.set('originalSound', Boolean(on)),
+  /** Rubriques dont la colonne des catégories est masquée. */
+  setFolded: kinds => store.set('foldedCategories', kinds.map(kindOf)),
+  quit() { window.close() },
   setSeparate: on => store.set('separate', Boolean(on)),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
   play(queue, index, restart) {

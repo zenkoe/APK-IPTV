@@ -32,6 +32,9 @@ const ICONS = {
   history: ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17z', 'M3.700 13.500A8.500 8.500 0 1 0 5.800 6.200M5 2.800v4.200h4.200M12 7.800V12l3 2', ''],
   search: ['M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.600 15.600L20.500 20.500', ''],
   refresh: ['', 'M20 12a8 8 0 1 1-2.400-5.700M20 3.500V8h-4.500', ''],
+  menu: ['', 'M4 7h16M4 12h16M4 17h16', ''],
+  fold: ['', 'M4 7h11M4 12h8M4 17h11M20 8l-4 4 4 4', ''],
+  back: ['', 'M20 12H5M11 5.500L4.500 12l6.500 6.500', ''],
   switch: ['', 'M4 7.500h15M16 4.500l3 3-3 3M20 16.500H5M8 13.500l-3 3 3 3', ''],
 }
 const SVG = 'http://www.w3.org/2000/svg'
@@ -194,15 +197,32 @@ function homePage() {
 
 const TILE_ICONS = { favorites: 'star', recents: 'history' }
 
-async function showTab(tab) {
+/** Titre à sélectionner sur la prochaine liste affichée : celui dont on quitte la fiche, sinon le premier. */
+let left = null
+/** Sélectionne un titre dès l'ouverture d'une liste, pour le clavier ; à la souris, rien ne se voit. */
+function land(place) {
+  const cells = [...place.querySelectorAll('.cell')]
+  const shown = cells.filter(c => c.offsetTop >= place.scrollTop)
+  const cell = cells.find(c => c.dataset.key === left) ?? shown.sort((a, b) => a.offsetTop - b.offsetTop || a.offsetLeft - b.offsetLeft)[0]
+  cell?.querySelector('.open').focus({ preventScroll: cell.dataset.key !== left })
+  left = null
+  return Boolean(cell)
+}
+
+async function showTab(tab, from = null) {
   const token = ++screen
   state.tab = tab
+  left = from
   detailsItem = null
   if (tab === 'home') {
     root.replaceChildren(homePage())
     return root.querySelector('.tile').focus({ focusVisible: false, preventScroll: true })
   }
-  if (PAGES[tab]) return layout(PAGES[tab]())
+  if (PAGES[tab]) {
+    const page = PAGES[tab]()
+    layout(page)
+    return page.querySelector('.cell') ? land(page) : page.querySelector('.pill')?.focus({ preventScroll: true })
+  }
   layout(spinner())
   try {
     const catalog = await api.catalog(tab === 'guide' ? 'live' : tab)
@@ -292,6 +312,19 @@ function catalogPage(kind, catalog) {
   ]
   const side = h('.categories')
   const list = h('.list')
+  const folded = () => state.user.folded.includes(kind)
+  const fold = h('button.fold', { onclick: async () => {
+    state.user.folded = folded() ? state.user.folded.filter(k => k !== kind) : [...state.user.folded, kind]
+    drawFold()
+    await api.setFolded(state.user.folded).catch(e => toast(e.message))
+  } })
+  const drawFold = () => {
+    const on = folded()
+    fold.setAttribute('aria-label', on ? 'Afficher les catégories' : 'Masquer les catégories')
+    fold.replaceChildren(icon(on ? 'menu' : 'fold'), h('span', {}, h('b', {}, on ? 'Catégories' : 'Masquer'),
+      h('small.clip', {}, on ? categories.find(c => c.id === view.category)?.name ?? 'Tout' : 'les catégories')))
+    page.classList.toggle('folded', on)
+  }
   const what = { live: 'une chaîne', movie: 'un film', series: 'une série' }[kind]
   const search = h('input', { type: 'search', value: view.query, placeholder: `Rechercher ${what}`, 'aria-label': `Rechercher ${what}` })
 
@@ -328,8 +361,18 @@ function catalogPage(kind, catalog) {
     clearTimeout(timer)
     timer = setTimeout(() => { view.query = search.value; view.scroll = 0; refresh() }, 200)
   })
-  requestAnimationFrame(refresh) // la liste mesure sa place, elle doit d'abord être à l'écran
-  return h('.catalog', {}, side, h('.content', {}, h('.search', {}, search, filters && filters.bar), list))
+  // Entrée : la recherche est finie, on passe aux résultats.
+  search.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return
+    e.preventDefault() // sinon ce même appui ouvrirait le premier titre
+    clearTimeout(timer)
+    if (view.query !== search.value) { view.query = search.value; view.scroll = 0; refresh() }
+    land(list)
+  })
+  const page = h('.catalog', {}, side, h('.content', {}, h('.search', {}, h('.search-line', {}, fold, search), filters && filters.bar), list))
+  drawFold()
+  requestAnimationFrame(() => { refresh(); land(list) }) // la liste mesure sa place, elle doit d'abord être à l'écran
+  return page
 }
 
 /** Tri, genre, année et note ; un choix que le serveur ne permet pas n'apparaît pas. */
@@ -397,7 +440,9 @@ function virtualList(list, items, kind, view) {
 
   function measure() {
     const room = spacer.clientWidth
-    columns = live ? 1 : Math.max(2, Math.floor((room + 14) / 172))
+    // Sans la colonne des catégories, les affiches s'agrandissent.
+    const size = list.closest('.folded') ? 230 : 172
+    columns = live ? 1 : Math.max(2, Math.floor((room + 14) / size))
     width = live ? room : (room - 14 * (columns - 1)) / columns
     height = live ? 66 : width * 1.5 + 60
     spacer.style.height = `${Math.ceil(items.length / columns) * height + 12}px`
@@ -435,7 +480,12 @@ function virtualList(list, items, kind, view) {
   let known = list.clientWidth
   list.resizer = new ResizeObserver(() => {
     if (!spacer.isConnected) return
-    if (list.clientWidth !== known) { known = list.clientWidth; measure() }
+    if (list.clientWidth !== known) {
+      known = list.clientWidth
+      const first = Math.round(list.scrollTop / height) * columns // le premier titre visible le reste
+      measure()
+      list.scrollTop = Math.floor(first / columns) * height
+    }
     draw()
   })
   list.resizer.observe(list)
@@ -470,7 +520,7 @@ const replayDays = days => `${days} jour${days > 1 ? 's' : ''}`
 function channelCell(items, index) {
   const item = items[index]
   const info = h('.info', {}, h('.clip', {}, item.name))
-  const cell = h('.cell.channel', {},
+  const cell = h('.cell.channel', { 'data-key': item.key },
     h('button.open', {
       onclick: () => play(items.map(i => entry(i, 'live')), index),
     }, art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), info), replayIcon(item), star(item))
@@ -502,7 +552,7 @@ function posterCell(item) {
     if (watched) image.append(h('.seen', {}, '✓ Vu'))
     else if (ratio) image.append(progressBar(ratio))
   }
-  return h('.cell.poster', {},
+  return h('.cell.poster', { 'data-key': item.key },
     h('button.open', { onclick: () => showDetails(item) }, image, h('.name', {}, item.name)), star(item))
 }
 
@@ -627,7 +677,7 @@ function guidePage(catalog) {
   select.addEventListener('change', fill)
   grid.addEventListener('scroll', draw)
   new ResizeObserver(draw).observe(grid)
-  requestAnimationFrame(fill)
+  requestAnimationFrame(() => { fill(); rows.querySelector('.g-chan')?.focus({ preventScroll: true }) })
   requestAnimationFrame(markReminders)
   return h('.epg', {},
     h('.g-bar', {}, h('h1', {}, 'Guide TV'), select, h('button.pill.g-bell', { onclick: showReminders }, icon('bell'), h('span', {}, 'Rappels')),
@@ -779,6 +829,7 @@ function newsPage() {
     if (token !== screen) return
     results.replaceChildren(...(items.length ? shelves(items)
       : [h('p.muted', {}, "Votre fournisseur n'indique pas les dates d'ajout : impossible de trouver les nouveautés.")]))
+    land(results)
   }, e => { if (token === screen) results.replaceChildren(failure(e.message, () => showTab('news'))) })
   return h('.page', {}, h('h1', {}, 'Nouveautés'), results)
 }
@@ -788,6 +839,7 @@ function searchPage() {
   const input = h('input', { type: 'search', value: state.query, placeholder: 'Rechercher une chaîne, un film ou une série', 'aria-label': 'Rechercher partout' })
   const results = h('.results')
   let catalogs
+  let back = left !== null // retour d'une fiche : la sélection va sur son titre, pas dans le champ
 
   async function run() {
     const query = state.query.trim()
@@ -803,12 +855,14 @@ function searchPage() {
     results.replaceChildren(
       ...(failed ? [h('p.error', {}, `Recherche incomplète. ${failed.reason.message}`)] : []),
       ...(found.length ? found : [h('p.muted', {}, `Aucun résultat pour « ${query} ».`)]))
+    if (back) { back = false; land(results) }
   }
 
   let timer
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); land(results) } })
   input.addEventListener('input', () => { state.query = input.value; clearTimeout(timer); timer = setTimeout(run, 250) })
   run()
-  requestAnimationFrame(() => input.focus())
+  if (!back) requestAnimationFrame(() => input.focus())
   return h('.page', {}, input, results)
 }
 
@@ -816,74 +870,132 @@ function searchPage() {
 
 let detailsItem = null
 
+/** Quitte la fiche : la sélection revient sur son titre. */
+function leaveDetails() { showTab(state.tab, detailsItem.item.key) }
+
 async function showDetails(item, season) {
   const token = ++screen
   detailsItem = { item, season }
-  const page = h('.page')
-  const back = h('button.pill', { onclick: () => showTab(state.tab) }, '← Retour')
-  layout(page)
+  const series = item.kind === 'series'
+  const name = cleanName(item.name)
+  const page = h(series ? '.fiche.series' : '.fiche')
+  root.replaceChildren(page)
+
+  /** Grande image du titre, fondue vers la gauche où se trouve le texte ; à défaut, l'affiche rendue floue. */
+  function background(poster, backdrop) {
+    const image = (url, name) => { const img = h(`img${name}`, { alt: '', onerror: () => img.remove() }); img.src = url; return img }
+    return h('.fond', {}, poster && image(poster, '.flou'), backdrop && image(backdrop, ''))
+  }
+
+  /** Résumé en quelques lignes ; s'il est coupé, un bouton l'affiche en entier. */
+  function plot(text) {
+    const p = h('p.plot', {}, text)
+    const more = h('button.more', { hidden: true, onclick: () => {
+      const box = h('dialog.programme', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
+        h('div', {}, h('p', {}, text), h('.row', {}, h('button.pill.primary', { autofocus: true, onclick: () => box.close() }, 'Fermer'))))
+      document.body.append(box)
+      box.showModal()
+    } }, 'Lire la suite')
+    new ResizeObserver(() => { more.hidden = p.scrollHeight <= p.clientHeight + 2 }).observe(p)
+    return h('div', {}, p, more)
+  }
 
   function render(details, error) {
-    const facts = [details?.date?.slice(0, 4), details?.duration, details?.genre, (details?.rating ?? item.rating) && `${details?.rating ?? item.rating}/10`]
+    const poster = item.image ?? details?.image
+    const rating = details?.rating ?? item.rating
+    const chips = [details?.date?.slice(0, 4), details?.duration && readableDuration(details.duration), rating && `★ ${rating}`]
     const actions = h('.row')
-    if (item.kind === 'movie') {
+    if (!series) {
       const media = [entry({ ...item, ext: item.ext ?? details?.ext }, 'movie')]
       const { watched } = progressOf(item.key)
-      actions.append(h('button.pill.primary', { onclick: () => launch(media, 0) }, '▶ Lire'),
-        h('button.pill', { onclick: async () => { await setWatched(item.key, !watched); render(details, error) } }, watched ? 'Marquer comme non vu' : '✓ Marquer comme vu'))
+      actions.append(h('button.pill.primary', { 'data-id': 'main', onclick: () => launch(media, 0) }, '▶ Lire'),
+        h('button.pill', { 'data-id': 'watched', onclick: async () => { await setWatched(item.key, !watched); render(details, error) } }, watched ? 'Marquer comme non vu' : '✓ Marquer comme vu'))
     }
-    const favorite = h('button.pill', { onclick: async () => label(await toggleFavorite(item)) })
+    const favorite = h('button.pill', { 'data-id': series ? 'main' : 'favorite', onclick: async () => label(await toggleFavorite(item)) })
     const label = on => { favorite.textContent = on ? '★ Retirer des favoris' : '☆ Ajouter aux favoris' }
     label(state.favorites.has(item.key))
     actions.append(favorite)
-    page.replaceChildren(
-      h('.row', {}, back),
-      h('.hero', {}, art(item.image ?? details?.image, item.name), h('div', {},
-        h('h1', {}, item.name), h('p.muted', {}, facts.filter(Boolean).join(' · ')), item.kind === 'movie' && viewing(item.key), actions,
-        details?.plot && h('p', {}, details.plot),
-        details?.director && h('p.muted', {}, `Réalisation : ${details.director}`),
-        details?.cast && h('p.muted', {}, `Avec : ${details.cast}`))))
-    // Un film reste lisible même si sa fiche ne se charge pas.
-    if (error) page.append(h('.row', {}, h('p.muted', {}, `Fiche indisponible. ${error}`), h('button.pill', { onclick: () => showDetails(item) }, 'Réessayer')))
-    else if (!details) page.append(h('.spinner'))
-    else if (item.kind === 'series') page.append(...episodes(details))
+    const about = [
+      h('h1', {}, name.title),
+      h('.chips', {}, name.tags.map(t => h('b.chip.strong', {}, t)), chips.filter(Boolean).map(t => h('b.chip', {}, t)), details?.genre && h('span', {}, details.genre)),
+      !series && viewing(item.key), !series && actions,
+      details?.plot && plot(details.plot),
+      !series && details?.director && h('p.muted.clip', {}, `Réalisation : ${details.director}`),
+      !series && details?.cast && h('p.muted.clip', { title: details.cast }, `Avec : ${details.cast}`),
+      series && actions,
+      // Un film reste lisible même si sa fiche ne se charge pas.
+      error ? h('.row', {}, h('span.muted', {}, `Fiche indisponible. ${error}`), h('button.pill', { onclick: () => showDetails(item, season) }, 'Réessayer')) : !details && h('.spinner'),
+    ]
+    const focused = page.contains(document.activeElement) ? document.activeElement.dataset.id : 'main'
+    page.replaceChildren(background(poster, details?.backdrop),
+      h('button.retour', { 'aria-label': 'Retour', onclick: leaveDetails }, icon('back')),
+      h('.corps', {}, h('.presentation', {}, art(poster, name.title), h('.about', {}, about)), series && details && episodes(details, poster)))
+    ;(page.querySelector(`[data-id="${focused}"]`) ?? page.querySelector('[data-id=main]')).focus()
   }
 
-  function episodes({ seasons, fresh = [] }) {
-    if (!seasons.length) return [h('p.muted', {}, 'Aucun épisode disponible.')]
-    const current = seasons.find(s => s.number === season) ?? seasons[0]
+  /** Saisons, puis les épisodes en vignettes, ouverts sur celui à regarder. */
+  function episodes({ seasons, fresh = [], backdrop }, poster) {
+    if (!seasons.length) return h('p.muted.empty', {}, 'Aucun épisode disponible.')
+    const keyOf = e => `episode:${e.id}`
+    const next = nextEpisode(seasons, e => progressOf(keyOf(e)))
     // Toute la série : le dernier épisode d'une saison enchaîne sur la suivante.
     const queue = seasons.flatMap(s => s.episodes.map(e => {
-      const label = `S${s.number} É${e.number} · ${e.title}`
-      return { type: 'series', id: e.id, ext: e.ext, key: `episode:${e.id}`, label, title: `${item.name} · ${label}`, item: bare(item) }
+      const label = `S${s.number} É${e.number} · ${episodeTitle(e.title, e.number)}`
+      return { type: 'series', id: e.id, ext: e.ext, key: keyOf(e), label, title: `${name.title} · ${label}`, item: bare(item) }
     }))
-    const first = queue.findIndex(q => q.id === current.episodes[0].id)
-    return [
-      h('.row', {}, seasons.map(s => h(s === current ? 'button.pill.primary' : 'button.pill', {
-        onclick: () => showDetails(item, s.number),
-      }, `Saison ${s.number}`))),
-      h('.episodes', {}, current.episodes.map((e, i) => {
-        const { key } = queue[first + i]
-        const { position, ratio, watched } = progressOf(key)
-        return h('.episode-line', {},
-          h(watched ? 'button.episode.watched' : 'button.episode', { onclick: () => launch(queue, first + i) }, h('b', {}, e.number), h('.grow', {},
-            h('div', {}, e.title, !watched && !position && fresh.includes(`${current.number}-${e.number}`) && h('span.badge', {}, 'Nouveau')), h('.muted', {}, [e.duration, watched ? 'Vu' : position && `Arrêté à ${clock(position)}`].filter(Boolean).join(' · ')), progressBar(ratio))),
-          h('button.check', {
-            'aria-pressed': String(watched), title: watched ? 'Marquer comme non vu' : 'Marquer comme vu', 'aria-label': `Vu : ${e.title}`,
-            onclick: async event => {
-              const line = event.currentTarget.closest('.episode-line')
-              await setWatched(key, !watched, item)
-              const lines = episodes({ seasons, fresh })[1]
-              line.parentElement.replaceWith(lines)
-              lines.children[i].querySelector('.check').focus()
-            },
-          }, '✓'))
-      })),
-    ]
+    const place = h('.saisons')
+
+    function card(e, number) {
+      const key = keyOf(e)
+      const { position, ratio, watched } = progressOf(key)
+      const image = art(e.image ?? backdrop ?? poster, '')
+      image.append(h('b.number', {}, e.number))
+      if (!watched && !position && fresh.includes(`${number}-${e.number}`)) image.append(h('span.badge', {}, 'Nouveau'))
+      if (ratio) image.append(progressBar(ratio))
+      const line = h(watched ? '.episode.watched' : '.episode', {},
+        h('button.open', { onclick: () => launch(queue, queue.findIndex(q => q.key === key)) }, image,
+          h('b.clip', {}, episodeTitle(e.title, e.number)),
+          h('small.muted', {}, watched ? 'Vu' : position ? `Arrêté à ${clock(position)}` : e.duration ? readableDuration(e.duration) : `Épisode ${e.number}`)),
+        h('button.check', {
+          'aria-pressed': String(watched), title: watched ? 'Marquer comme non vu' : 'Marquer comme vu', 'aria-label': `Vu : ${e.title}`,
+          onclick: async () => {
+            await setWatched(key, !watched, item)
+            const updated = card(e, number)
+            line.replaceWith(updated)
+            updated.querySelector('.check').focus()
+          },
+        }, '✓'))
+      return line
+    }
+
+    function draw(number, focus) {
+      const current = seasons.find(s => s.number === number) ?? seasons.find(s => s.number === next.season)
+      const cards = current.episodes.map(e => card(e, current.number))
+      const list = h('.episodes', { onwheel: e => {
+        // La molette fait défiler les vignettes, puis la page une fois au bout.
+        const before = list.scrollLeft
+        list.scrollLeft += e.deltaY
+        if (list.scrollLeft !== before) e.preventDefault()
+      } }, cards)
+      place.replaceChildren(h('.seasons', {}, seasons.map(s => h(s === current ? 'button.pill.primary' : 'button.pill', {
+        'data-id': `saison${s.number}`, onclick: () => { season = detailsItem.season = s.number; draw(s.number, `saison${s.number}`) },
+      }, `Saison ${s.number}`))), list)
+      const first = cards[Math.max(0, current.episodes.indexOf(next.episode))]
+      first.querySelector('.open').dataset.id = 'next'
+      requestAnimationFrame(() => {
+        list.scrollLeft = first.offsetLeft - list.firstChild.offsetLeft
+        place.querySelector('.seasons .primary').scrollIntoView({ inline: 'nearest', block: 'nearest' })
+        const now = document.activeElement
+        // L'épisode à regarder est sélectionné, sauf si on a déjà bougé.
+        if (focus) place.querySelector(`[data-id="${focus}"]`).focus()
+        else if (now === document.body || now.dataset.id === 'main') first.querySelector('.open').focus({ preventScroll: true })
+      })
+    }
+    draw(season)
+    return place
   }
 
-  if (item.kind === 'movie') render() // lisible tout de suite, la fiche complète suivra
-  else page.append(h('.row', {}, back), h('.spinner'))
+  render() // affiché tout de suite, la fiche complète suivra
   try {
     const details = await (detailsCache.get(item.key) ?? api.details(item.kind, item.id))
     detailsCache.set(item.key, details)
@@ -957,8 +1069,37 @@ api.onState(async playing => {
 // Échap revient d'un niveau : fiche, liste, accueil.
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !state || document.querySelector('dialog[open]') || (e.target.matches?.('input') && e.target.value)) return
-  if (detailsItem) showTab(state.tab)
+  e.preventDefault() // sinon ce même appui refermerait la question qui s'ouvre
+  if (detailsItem) leaveDetails()
   else if (state.tab !== 'home') showTab('home')
+  else askQuit()
+})
+
+/** Un appui de trop sur Échap ne ferme pas l'app : elle demande d'abord. */
+function askQuit() {
+  const box = h('dialog.programme.resume', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
+    h('div', {}, h('h1', {}, "Voulez-vous vraiment quitter l'application ?"),
+      h('button.pill.primary', { autofocus: true, onclick: () => box.close() }, 'Rester'),
+      h('button.pill', { onclick: () => api.quit() }, 'Quitter')))
+  document.body.append(box)
+  box.showModal()
+}
+
+// Les flèches passent d'un élément à l'autre, comme une télécommande.
+addEventListener('keydown', e => {
+  if (!/^Arrow/.test(e.key) || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+  const from = document.activeElement
+  const sideways = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+  if (from.matches('select:open') || (sideways && from.matches('input') && from.value)) return
+  const scope = document.querySelector('dialog[open]') ?? document.body
+  const spots = [...scope.querySelectorAll('button:enabled, input, select')].filter(el => el !== from && el.checkVisibility())
+  const to = from === document.body ? spots[0] : spots[nextSpot(from.getBoundingClientRect(), spots.map(el => el.getBoundingClientRect()), e.key)]
+  if (!to) return
+  e.preventDefault()
+  to.focus({ focusVisible: true })
+})
+addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches?.('select')) { e.preventDefault(); e.target.showPicker() }
 })
 
 // --- Compte ---
@@ -991,6 +1132,12 @@ function accountPage() {
       onclick: async () => { await api.setSeparate(value); state.user.separate = value; drawPlaces() },
     }, label)))
   drawPlaces()
+  const sounds = h('.row')
+  const drawSounds = () => sounds.replaceChildren(...[[false, "Décodé par l'app"], [true, "D'origine"]].map(([value, label]) =>
+    h(state.user.original === value ? 'button.pill.primary' : 'button.pill', {
+      onclick: async () => { await api.setOriginalSound(value); state.user.original = value; drawSounds() },
+    }, label)))
+  drawSounds()
   const keys = [
     ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['Échap', "Quitter le plein écran, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
     ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
@@ -1003,6 +1150,9 @@ function accountPage() {
     h('b', {}, 'Format du direct'),
     h('p.muted', {}, "Essayez HLS si les chaînes coupent souvent. L'app bascule seule si un format échoue."),
     formats,
+    h('b', {}, 'Son Dolby et DTS'),
+    h('p.muted', {}, "« Décodé par l'app » marche partout. « D'origine » l'envoie tel quel à un ampli ou à une barre de son, pour garder le surround ; le volume se règle alors sur l'ampli. Si un film devient muet, revenez sur « Décodé par l'app »."),
+    sounds,
     h('b', {}, 'Lecteur vidéo'),
     h('p.muted', {}, 'Le changement compte à partir de la prochaine vidéo.'),
     places,
