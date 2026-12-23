@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'deleteAccount', 'overview', 'catalog',
-  'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setWatched', 'setFormat', 'setSeparate', 'setOriginalSound', 'setFolded', 'quit', 'play',
+  'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setWatched', 'setFormat', 'setSeparate', 'setOriginalSound', 'setMenuSounds', 'setFolded', 'quit', 'play',
   'latest', 'setCategories', 'toggleReminder',
   'newEpisodes', 'announced', 'unfollow',
   'version', 'checkUpdate', 'installUpdate']
@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('iptv', {
     if (error) throw new Error(error)
     return ok
   }])),
+  onCatalog: f => ipcRenderer.on('catalog', (_e, kind) => f(kind)),
   onState: f => ipcRenderer.on('player-state', (_e, s) => f(s)),
   onReminder: f => ipcRenderer.on('reminder', (_e, r) => f(r)),
   onUpdate: f => ipcRenderer.on('update', (_e, s) => f(s)),

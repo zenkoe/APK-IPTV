@@ -6,6 +6,7 @@ const { XtreamApi, XtreamError, parseServer } = require('./xtream')
 const { Store } = require('./store')
 const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
+const { Catalogs } = require('./catalogs')
 const followed = require('./followed')
 const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
 const { Updates } = require('./update')
@@ -51,7 +52,11 @@ function guideCache(accountId, name) {
 class Session {
   constructor(api, info, accountId) {
     Object.assign(this, { api, info, accountId })
-    this.catalogs = {}
+    this.catalogs = new Catalogs({
+      accountId, folder: app.getPath('userData'), fetch: kind => api.catalog(kind),
+      changed: kind => { if (session === this) notify('catalog', kind) },
+    })
+    this.views = {} // catalogues tels que réglés par l'utilisateur
     this.episodes = new Map() // épisodes des séries dont la fiche a été ouverte
     this.guide = new Guide({
       api, free: freeGuide, cache: guideCache(accountId, 'guide.json'), freeCache: guideCache(accountId, 'guide-fr.json'),
@@ -61,14 +66,7 @@ class Session {
     this.epgCache = new Map()
   }
 
-  catalog(kind, refresh) {
-    if (refresh || !this.catalogs[kind]) {
-      const loading = this.api.catalog(kind)
-      this.catalogs[kind] = loading
-      loading.catch(() => { if (this.catalogs[kind] === loading) delete this.catalogs[kind] })
-    }
-    return this.catalogs[kind]
-  }
+  catalog(kind, refresh) { return this.catalogs.get(kind, refresh) }
 
   /** Programme d'une chaîne, à partir de maintenant ; vide s'il est inconnu. */
   async epg(id, limit = 4) {
@@ -98,20 +96,25 @@ function overview() {
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
   return { name, server, username, info: session.info, favorites, recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
-    original: Boolean(store.data.originalSound), folded: store.data.foldedCategories ?? [] }
+    original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [] }
 }
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
 const upToDate = new WeakSet() // catalogues déjà reportés dans les favoris
-async function arranged(kind, refresh) {
+let stamps = 0
+/** Catalogue réglé par l'utilisateur, avec un numéro qui change dès que son contenu change. */
+async function view(kind, refresh) {
   const catalog = await need().catalog(kind, refresh)
-  const { accountId } = need()
+  const { accountId, views } = need()
   if (!upToDate.has(catalog)) {
     upToDate.add(catalog)
     store.refresh(accountId, catalog.items)
   }
-  return arrange(catalog, store.user(accountId).categories?.[kind])
+  const prefs = store.user(accountId).categories?.[kind]
+  if (views[kind]?.catalog !== catalog || views[kind].prefs !== prefs) views[kind] = { catalog, prefs, stamp: ++stamps, arranged: arrange(catalog, prefs) }
+  return views[kind]
 }
+const arranged = async kind => (await view(kind)).arranged
 const watch = item => player.open(need(), [liveEntry(item)], 0)
 
 /** Annonce les émissions qui commencent : notification du système, bandeau dans l'app, message sur la vidéo. */
@@ -197,7 +200,11 @@ const handlers = {
     return connect(account)
   },
   disconnect() { player.close(); session = null; store.set('last', null) },
-  deleteAccount: id => { store.deleteAccount(id); return store.accounts() },
+  async deleteAccount(id) {
+    store.deleteAccount(id)
+    await Catalogs.forget(app.getPath('userData'), id)
+    return store.accounts()
+  },
   version: () => ({ version: app.getVersion(), update: updates?.state ?? null }),
   async checkUpdate() {
     if (!updates) throw new XtreamError('Les mises à jour ne marchent que dans la version installée.')
@@ -205,7 +212,11 @@ const handlers = {
   },
   installUpdate() { updates?.install() },
   overview,
-  catalog: (kind, refresh) => arranged(kindOf(kind), refresh),
+  /** `known` : numéro du catalogue que la page a déjà ; inutile de lui renvoyer des dizaines de milliers de titres. */
+  async catalog(kind, refresh, known) {
+    const { stamp, arranged } = await view(kindOf(kind), refresh)
+    return stamp === known ? { stamp } : { stamp, catalog: arranged }
+  },
   async latest() {
     // Une seule des deux listes suffit si l'autre ne répond pas.
     const lists = await Promise.allSettled([arranged('movie'), arranged('series')])
@@ -258,6 +269,8 @@ const handlers = {
   },
   /** Son Dolby et DTS envoyé tel quel à l'ampli ; compte à partir de la prochaine ouverture du lecteur. */
   setOriginalSound: on => store.set('originalSound', Boolean(on)),
+  /** Sons des icônes du menu et de l'accueil. */
+  setMenuSounds: on => store.set('menuSounds', Boolean(on)),
   /** Rubriques dont la colonne des catégories est masquée. */
   setFolded: kinds => store.set('foldedCategories', kinds.map(kindOf)),
   quit() { window.close() },

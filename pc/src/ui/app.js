@@ -148,9 +148,59 @@ function showForm(accounts) {
 let state // {user, tab, query, views:{kind:{category, query, scroll}}, favorites:Set}
 
 function home(user) {
+  catalogs = {}
   state = { user, query: '', views: {}, favorites: new Set(user.favorites.map(f => f.key)) }
   showTab('home')
+  prepare(state)
 }
+
+// --- Sons du menu ---
+
+const SOUNDS = { swoosh: new Audio('sounds/swoosh.wav'), tic: new Audio('sounds/tic.wav') }
+const MENU = '.tile, .tool, .home > nav button'
+function ring(name) {
+  if (!state?.user.sounds) return
+  SOUNDS[name].currentTime = 0
+  SOUNDS[name].play().catch(() => {}) // PC sans sortie audio
+}
+addEventListener('click', e => { if (e.target.closest?.(MENU)) ring('swoosh') }, true)
+
+// --- Catalogues ---
+
+let catalogs = {} // type → { stamp, catalog } déjà reçus
+async function catalogOf(kind, refresh) {
+  const store = catalogs // vidé quand on change de compte
+  const got = await api.catalog(kind, refresh, store[kind]?.stamp)
+  if (got.catalog) store[kind] = got
+  return store[kind].catalog
+}
+
+/** Prépare les listes pendant qu'on est sur l'accueil : elles s'ouvrent ensuite sans attendre. */
+async function prepare(user) {
+  for (const kind of ['movie', 'series', 'live']) {
+    await catalogOf(kind).then(sorted, () => {})
+    if (state !== user) return
+  }
+}
+
+/** Titres par catégorie et choix des filtres, calculés une fois par catalogue. */
+const sortedCatalogs = new WeakMap()
+function sorted(catalog) {
+  if (!sortedCatalogs.has(catalog)) sortedCatalogs.set(catalog, { byCategory: Map.groupBy(catalog.items, i => i.category), choices: catalog.items[0]?.kind === 'live' ? null : filterChoices(catalog.items) })
+  return sortedCatalogs.get(catalog)
+}
+
+/** Une version plus récente vient d'arriver : la liste affichée se complète sans bouger sous les yeux. */
+api.onCatalog(async kind => {
+  const token = screen
+  await catalogOf(kind).catch(() => {})
+  const list = document.querySelector('.catalog .list')
+  if (token !== screen || state?.tab !== kind || detailsItem || !list || document.querySelector('dialog') || document.activeElement.matches('input, select')) return
+  const cells = [...list.querySelectorAll('.cell')]
+  const seen = cells.find(c => c.contains(document.activeElement)) ?? cells.find(c => c.offsetTop >= list.scrollTop)
+  const place = seen && { key: seen.dataset.key, top: seen.offsetTop - list.scrollTop, focus: seen.contains(document.activeElement) }
+  layout(catalogPage(kind, catalogs[kind].catalog, place))
+})
 
 const NAV = { home: 'Accueil', live: 'Direct', guide: 'EPG', movie: 'Films', series: 'Séries', account: 'Compte' }
 const PAGES = { home: homePage, account: accountPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage, channels: channelsPage, news: newsPage }
@@ -223,9 +273,13 @@ async function showTab(tab, from = null) {
     layout(page)
     return page.querySelector('.cell') ? land(page) : page.querySelector('.pill')?.focus({ preventScroll: true })
   }
-  layout(spinner())
+  const kind = tab === 'guide' ? 'live' : tab
+  const waiting = spinner()
+  if (!catalogs[kind]) layout(waiting)
+  // La première fois seulement ; ensuite la liste est gardée sur ce PC.
+  setTimeout(() => { if (waiting.isConnected) waiting.append(h('p.muted', {}, 'Premier chargement du catalogue. Les prochaines fois, il s\'affichera tout de suite.')) }, 1500)
   try {
-    const catalog = await api.catalog(tab === 'guide' ? 'live' : tab)
+    const catalog = await catalogOf(kind)
     refreshSaved()
     if (token === screen) layout(tab === 'guide' ? guidePage(catalog) : catalogPage(tab, catalog))
     if (tab === 'series') announceEpisodes(token)
@@ -302,14 +356,16 @@ function organize(kind, all) {
   box.showModal()
 }
 
-function catalogPage(kind, catalog) {
+/** @param place titre à garder sous les yeux : { key, top, focus } */
+function catalogPage(kind, catalog, place) {
   const view = (state.views[kind] ??= {
     category: kind === 'live' ? catalog.categories[0]?.id ?? '#all' : '#all', query: '', scroll: 0, filters: {},
   })
-  const byCategory = Map.groupBy(catalog.items, i => i.category)
+  const { byCategory, choices } = sorted(catalog)
   const categories = [
     { id: '#all', name: 'Tout' }, { id: '#fav', name: 'Favoris' }, { id: '#recent', name: 'Vus récemment' }, ...catalog.categories,
   ]
+  if (!categories.some(c => c.id === view.category)) view.category = '#all'
   const side = h('.categories')
   const list = h('.list')
   const folded = () => state.user.folded.includes(kind)
@@ -333,7 +389,7 @@ function catalogPage(kind, catalog) {
   }, h('span', {}, c.name), byCategory.has(c.id) && h('small', {}, byCategory.get(c.id).length)))
   side.append(h('button.category.organize', { onclick: () => organize(kind, catalog.all) }, '⚙ Organiser'), ...buttons)
 
-  const filters = kind === 'live' ? null : filterBar(kind, catalog.items, view, () => { view.scroll = 0; refresh() })
+  const filters = kind === 'live' ? null : filterBar(kind, choices, view, () => { view.scroll = 0; refresh() })
   const items = () => (filters ? applyFilters(chosen(), view.filters) : chosen())
 
   function chosen() {
@@ -371,13 +427,18 @@ function catalogPage(kind, catalog) {
   })
   const page = h('.catalog', {}, side, h('.content', {}, h('.search', {}, h('.search-line', {}, fold, search), filters && filters.bar), list))
   drawFold()
-  requestAnimationFrame(() => { refresh(); land(list) }) // la liste mesure sa place, elle doit d'abord être à l'écran
+  requestAnimationFrame(() => {
+    if (!page.isConnected) return
+    refresh()
+    if (!place) return land(list)
+    list.show?.(items().findIndex(i => i.key === place.key), place.top)
+    if (place.focus) list.querySelector(`[data-key="${CSS.escape(place.key)}"] .open`)?.focus({ preventScroll: true })
+  }) // la liste mesure sa place, elle doit d'abord être à l'écran
   return page
 }
 
 /** Tri, genre, année et note ; un choix que le serveur ne permet pas n'apparaît pas. */
-function filterBar(kind, items, view, onchange) {
-  const choices = filterChoices(items)
+function filterBar(kind, choices, view, onchange) {
   const active = () => Object.values(view.filters).some(Boolean)
   const count = h('span.muted')
   const reset = h('button.pill', { onclick: () => { view.filters = {}; selects.forEach(s => { s.value = '' }); changed() } }, '✕ Effacer')
@@ -475,6 +536,12 @@ function virtualList(list, items, kind, view) {
   measure()
   list.scrollTop = view.scroll
   draw()
+  /** Met un titre à `top` pixels du haut de la liste. */
+  list.show = (index, top) => {
+    if (index < 0) return
+    list.scrollTop = Math.floor(index / columns) * height - top
+    draw()
+  }
   list.onscroll = draw
   list.resizer?.disconnect()
   let known = list.clientWidth
@@ -846,7 +913,7 @@ function searchPage() {
     if (!query) return results.replaceChildren(h('p.muted', {}, 'Tapez un nom pour chercher dans tout le catalogue.'))
     if (!catalogs) {
       results.replaceChildren(h('.spinner'))
-      catalogs = Promise.allSettled(Object.keys(KINDS).map(kind => api.catalog(kind)))
+      catalogs = Promise.allSettled(Object.keys(KINDS).map(kind => catalogOf(kind)))
     }
     const loaded = await catalogs
     if (token !== screen || query !== state.query.trim()) return
@@ -1097,6 +1164,7 @@ addEventListener('keydown', e => {
   if (!to) return
   e.preventDefault()
   to.focus({ focusVisible: true })
+  if (to.matches(MENU)) ring('tic')
 })
 addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches?.('select')) { e.preventDefault(); e.target.showPicker() }
@@ -1113,7 +1181,7 @@ function accountPage() {
   }
   if (info.maxConnections) rows.Connexions = `${info.activeConnections ?? 0} sur ${info.maxConnections}`
   const replay = h('dd', {}, 'Vérification…')
-  api.catalog('live').then(({ items }) => {
+  catalogOf('live').then(({ items }) => {
     const days = items.map(i => i.replay ?? 0).filter(Boolean)
     replay.textContent = days.length ? `${days.length} chaîne${days.length > 1 ? 's' : ''} sur ${items.length}, jusqu'à ${replayDays(Math.max(...days))}`
       : 'Aucune chaîne proposée par votre fournisseur'
@@ -1138,6 +1206,12 @@ function accountPage() {
       onclick: async () => { await api.setOriginalSound(value); state.user.original = value; drawSounds() },
     }, label)))
   drawSounds()
+  const menuSounds = h('.row')
+  const drawMenuSounds = () => menuSounds.replaceChildren(...[[true, 'Activés'], [false, 'Coupés']].map(([value, label]) =>
+    h(state.user.sounds === value ? 'button.pill.primary' : 'button.pill', {
+      onclick: async () => { await api.setMenuSounds(value); state.user.sounds = value; drawMenuSounds(); ring('swoosh') },
+    }, label)))
+  drawMenuSounds()
   const keys = [
     ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['Échap', "Quitter le plein écran, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
     ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
@@ -1153,6 +1227,9 @@ function accountPage() {
     h('b', {}, 'Son Dolby et DTS'),
     h('p.muted', {}, "« Décodé par l'app » marche partout. « D'origine » l'envoie tel quel à un ampli ou à une barre de son, pour garder le surround ; le volume se règle alors sur l'ampli. Si un film devient muet, revenez sur « Décodé par l'app »."),
     sounds,
+    h('b', {}, 'Sons du menu'),
+    h('p.muted', {}, "Un petit son quand on choisit une icône du menu ou de l'accueil."),
+    menuSounds,
     h('b', {}, 'Lecteur vidéo'),
     h('p.muted', {}, 'Le changement compte à partir de la prochaine vidéo.'),
     places,
@@ -1169,7 +1246,7 @@ async function refreshCatalogs(button) {
   detailsCache.clear()
   toast('Actualisation des catalogues…')
   try {
-    for (const kind of Object.keys(KINDS)) await api.catalog(kind, true)
+    for (const kind of Object.keys(KINDS)) await catalogOf(kind, true)
     toast('Catalogues à jour.')
   } catch (e) { toast(e.message) }
   button.disabled = false
@@ -1178,6 +1255,7 @@ async function refreshCatalogs(button) {
 async function switchAccount() {
   await api.disconnect()
   state = null
+  catalogs = {}
   detailsItem = null
   screen++
   const { accounts } = await api.start()

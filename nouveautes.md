@@ -1,14 +1,9 @@
-La version PC rattrape la version télé et Android.
+Films et Séries s'ouvrent tout de suite, sur PC comme sur télé et Android.
 
-- Nouvelle fiche des films et des séries, en largeur, avec la grande image en fond. Les épisodes sont en vignettes et la fiche s'ouvre sur l'épisode à regarder.
-- Menu de gauche plus grand, sur toute la hauteur de la fenêtre.
-- Un bouton à gauche de la recherche masque ou réaffiche les catégories. Une fois masquées, les affiches s'agrandissent.
-- Les flèches du clavier passent d'un titre à l'autre. Au retour d'une fiche, la sélection revient sur le titre quitté.
-- Le son en français est choisi tout seul quand il existe, un film en version originale s'affiche avec les sous-titres français, et votre choix de sous-titres est retenu.
-- Un réglage dans Compte envoie le Dolby et le DTS d'origine à un ampli ou à une barre de son.
-- Échap sur l'accueil demande avant de quitter.
-- Si le nombre de lectures autorisées est atteint, le message le dit clairement.
+- L'application garde maintenant vos listes sur l'appareil. Le premier chargement prend encore quelques secondes ; ensuite, Films, Séries et Direct s'affichent sans attendre, même après avoir fermé l'application.
+- Les listes se préparent pendant que vous êtes sur l'accueil et se mettent à jour seules, sans vous faire perdre votre place. « Actualiser les catalogues » reste là pour forcer.
+- Sur un téléphone en données mobiles, rien n'est téléchargé d'avance.
+- Si le serveur est en panne, les listes restent affichées.
+- Un son quand on ouvre une icône du menu ou de l'accueil, et un petit tic en passant d'une icône à l'autre avec la télécommande ou les flèches du clavier. À couper dans Compte, « Sons du menu ».
 
-L'application Android ne change pas.
-
-**PC :** `Iptv-Zko-Setup-1.21.1.exe` · **Android :** `Iptv-Zko-1.21.apk`
+**PC :** `Iptv-Zko-Setup-1.22.0.exe` · **Android :** `Iptv-Zko-1.22.apk`
