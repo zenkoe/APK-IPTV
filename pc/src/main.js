@@ -8,6 +8,7 @@ const { arrange, latest, sortReminders } = require('./library')
 const followed = require('./followed')
 const { Updates } = require('./update')
 const { mpvKey } = require('./keys')
+const { canEmbed, raise } = require('./native')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
 app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
@@ -261,22 +262,35 @@ function createWindow() {
     if (key) player.mpv.send('keypress', key)
   })
   for (const name of ['enter-full-screen', 'leave-full-screen']) window.on(name, () => player?.controls.set({ fullscreen: window.isFullScreen() }))
+  for (const name of ['resize', 'show', 'restore', 'focus']) window.on(name, () => { if (player?.mpv) bringForward(10) })
   window.on('close', () => { player?.savePosition(); player?.close() })
   window.loadFile(path.join(__dirname, 'ui/index.html'))
 }
 
 /** Numéro système de la fenêtre, pour y montrer la vidéo ; null si le lecteur doit rester à part. */
 function host() {
-  if (store.data.separate || !window || window.isDestroyed()) return null
+  if (store.data.separate || !window || window.isDestroyed() || !canEmbed()) return null
   const handle = window.getNativeWindowHandle()
   return String(handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE())
+}
+
+/** Remonte la vidéo au-dessus de la page dès qu'elle est là, et encore un peu après : la page peut repasser devant. */
+let raising
+function bringForward(tries = 100) {
+  clearTimeout(raising)
+  if (!tries || !player.mpv || !player.embedded || window.isDestroyed()) return
+  const up = raise(player.wid)
+  raising = setTimeout(bringForward, 100, up ? Math.min(tries, 10) - 1 : tries - 1)
 }
 
 /** Titre de la fenêtre et plein écran suivent la vidéo ; tout revient en place quand elle se ferme. */
 function follows(playing) {
   if (!window || window.isDestroyed() || !player.embedded) return
   window.setTitle(playing ? `${playing.title} – Iptv-Zko` : 'Iptv-Zko')
-  if (playing) return player.controls.set({ fullscreen: window.isFullScreen() })
+  if (playing) {
+    player.controls.set({ fullscreen: window.isFullScreen() })
+    return bringForward()
+  }
   if (window.isFullScreen()) window.setFullScreen(false)
   window.webContents.focus()
 }

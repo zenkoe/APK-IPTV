@@ -18,7 +18,8 @@
   "build": {
     "appId": "com.iptvplayer.pc",
     "files": [
-      "src/**/*"
+      "src/**/*",
+      "!node_modules/koffi/{vendor,doc,lib}/**/*"
     ],
     "electronLanguages": [
       "fr",
@@ -56,6 +57,7 @@
     }
   },
   "dependencies": {
-    "electron-updater": "6.8.11"
+    "electron-updater": "6.8.11",
+    "koffi": "3.5.1"
   }
 }

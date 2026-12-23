@@ -53,7 +53,7 @@ class Player extends EventEmitter {
 
   start() {
     const wid = this.host()
-    this.embedded = wid !== null
+    Object.assign(this, { wid, embedded: wid !== null })
     this.controls.reset()
     const mpv = new Mpv(this.binary, [
       '--config=no', '--load-scripts=no', '--ytdl=no', '--idle=yes', '--force-window=yes',
