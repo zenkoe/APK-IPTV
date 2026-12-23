@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { gzipSync } = require('node:zlib')
-const { Guide, XmltvReader, readXmltv, parseEpg, serverOffset, shortName, decode } = require('../src/epg')
+const { Guide, XmltvReader, readXmltv, parseEpg, serverOffset, shortName, isForeign, decode } = require('../src/epg')
 const { XtreamApi, parseItems } = require('../src/xtream')
 
 const HOUR = 3600_000
@@ -41,6 +41,11 @@ test('programme sans horodatage : heure du serveur', () => {
 
 test('noms de chaînes rapprochés', () => {
   for (const n of ['TF1', 'FR | TF1 FHD', '|FR| TF1 HD', 'FR: TF1', '[FR] TF1 4K']) assert.equal(shortName(n), 'tf1', n)
+  assert.equal(shortName('|FR|FHD|= TF1'), 'tf1')
+  assert.equal(shortName('|FR|FHD|= LCP'), shortName('La Chaîne Parlementaire'))
+  assert.equal(shortName('|FR|FHD|= FRANCE 1 NOUVELLE-CALEDONIE'), shortName('Nouvelle-Calédonie 1ère'))
+  assert.equal(shortName('MARTINIQUE LA 1ERE'), shortName('Martinique 1ère'))
+  assert.notEqual(shortName('|FR|FHD|= MY TF1'), 'tf1')
   assert.notEqual(shortName('Canal+'), shortName('Canal'))
   assert.notEqual(shortName('France 2'), shortName('France 3'))
 })
@@ -57,8 +62,17 @@ test('fichier XMLTV, compressé et en petits morceaux', async () => {
   }
 })
 
+test('chaînes étrangères du même nom', () => {
+  for (const [name, category] of [['|FR|FHD|= CANAL+', '|FR| FRANCE FHD'], ['CANAL+', 'Généralistes'], ['BE | TF1', ''], ['HD | M6', undefined], ['LCI: direct', 'TNT'], ['|FR| CANAL+', 'AFRIQUE']]) {
+    assert.equal(isForeign(name, category), false, name)
+  }
+  for (const [name, category] of [['|PL| CANAL+', ''], ['CANAL+ HD', 'POLAND FHD'], ['DE: ARTE', ''], ['Arte', '[DE] Allgemein'], ['TUR | M6', ''], ['CANAL+', 'Pologne']]) {
+    assert.equal(isForeign(name, category), true, name)
+  }
+})
+
 /** Vraie API sur un faux serveur ; [answers] : réponse par action ou page. */
-function guide(answers, cache) {
+function guide(answers, cache, more = {}) {
   const asked = []
   const api = new XtreamApi({ server: 'http://s', username: 'u', password: 'p' }, async url => {
     const key = url.includes('xmltv.php') ? 'xmltv' : new URL(url).searchParams.get('action')
@@ -67,7 +81,7 @@ function guide(answers, cache) {
     if (typeof a === 'number') return new Response('', { status: a })
     return new Response(typeof a === 'string' ? a : JSON.stringify(a ?? { epg_listings: [] }))
   })
-  return { guide: new Guide({ api, channels: async () => channels, cache }), asked }
+  return { guide: new Guide({ api, channels: async () => channels, cache, ...more }), asked }
 }
 const listing = { epg_listings: [{ title: b64('Direct'), start_timestamp: now / 1000 - 60, stop_timestamp: now / 1000 + 600 }] }
 
@@ -101,4 +115,32 @@ test('aucun programme et panne sont distingués', async () => {
   assert.deepEqual(await down.guide.programmes('1', 4), [])
   assert.equal(down.guide.status.step, 'error')
   assert.match(down.guide.status.message, /500/)
+})
+
+test('le guide gratuit complète les chaînes françaises oubliées', async () => {
+  const list = parseItems([
+    { stream_id: 1, name: '|FR|FHD|= TF1', epg_channel_id: 'x1', category_id: '1' },
+    { stream_id: 2, name: '|PL|= TF1', epg_channel_id: null, category_id: '2' },
+    { stream_id: 3, name: '|FR|FHD|= FRANCE 2', epg_channel_id: 'f2.prov', category_id: '1' },
+    { stream_id: 4, name: '|FR|FHD|= CANAL+ SPORT', epg_channel_id: 'cs', category_id: '1' },
+  ], 'live')
+  const free = xml.replaceAll('F2', 'autre2').replace('France 2', 'Autre')
+  let read = 0
+  const more = { channels: async () => list, categories: async () => ({ 1: '|FR| FRANCE FHD', 2: '|PL| POLSKA' }), free: async reader => { read++; return readXmltv(new Response(free).body, reader) } }
+  const own = `<tv><programme start="${stamp(now)}" stop="${stamp(now + HOUR)}" channel="f2.prov"><title>Du fournisseur</title></programme></tv>`
+  // Le fournisseur répond pour une chaîne, donc « tout va bien » de son côté.
+  const g = guide({ xmltv: own }, undefined, more)
+  g.guide.status = { step: 'short' }
+  const titles = await Promise.all(['1', '2', '3', '4'].map(id => g.guide.programmes(id, 4).then(l => l[0]?.title)))
+  assert.deepEqual(titles, ["Journal & météo d'été", undefined, 'Du fournisseur', undefined])
+  assert.equal(read, 1)
+  assert.deepEqual(await g.guide.summary(), { step: 'short', free: 1 })
+
+  const none = guide({}, undefined, more)
+  assert.equal((await none.guide.programmes('1', 4))[0].title, "Journal & météo d'été")
+  assert.deepEqual(await none.guide.summary(), { step: 'none', free: 1 })
+
+  const down = guide({}, undefined, { ...more, free: async () => { throw new Error('hors ligne') } })
+  assert.deepEqual(await down.guide.programmes('1', 4), [])
+  assert.deepEqual(await down.guide.summary(), { step: 'none', free: 0 })
 })

@@ -7,7 +7,7 @@ const { Store } = require('./store')
 const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
 const followed = require('./followed')
-const { Guide } = require('./epg')
+const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
 const { Updates } = require('./update')
 const { mpvKey } = require('./keys')
 const { canEmbed, raise } = require('./native')
@@ -30,9 +30,15 @@ const crypt = {
   },
 }
 
+async function freeGuide(reader) {
+  const response = await net.fetch(process.env.IPTV_FREE_GUIDE || FREE_GUIDE, { signal: AbortSignal.timeout(120_000), cache: 'no-store' })
+  if (!response.ok) throw new Error(`guide gratuit : erreur ${response.status}`)
+  return readXmltv(response.body, reader)
+}
+
 /** Garde le fichier de guide d'un compte sur le disque : il est long à télécharger. */
-function guideCache(accountId) {
-  const file = path.join(app.getPath('userData'), 'guide.json')
+function guideCache(accountId, name) {
+  const file = path.join(app.getPath('userData'), name)
   return {
     load: async () => {
       try { const saved = JSON.parse(await fs.readFile(file, 'utf8')); return saved.accountId === accountId ? saved : null } catch { return null }
@@ -47,10 +53,12 @@ class Session {
     Object.assign(this, { api, info, accountId })
     this.catalogs = {}
     this.episodes = new Map() // épisodes des séries dont la fiche a été ouverte
-    this.guide = new Guide({ api, channels: async () => (await this.catalog('live')).items, cache: guideCache(accountId) })
+    this.guide = new Guide({
+      api, free: freeGuide, cache: guideCache(accountId, 'guide.json'), freeCache: guideCache(accountId, 'guide-fr.json'),
+      channels: async () => (await this.catalog('live')).items,
+      categories: async () => (await this.catalog('live')).names,
+    })
     this.epgCache = new Map()
-    this.epgRunning = 0
-    this.epgWaiting = []
   }
 
   catalog(kind, refresh) {
@@ -62,32 +70,17 @@ class Session {
     return this.catalogs[kind]
   }
 
-  /** Deux requêtes à la fois au plus ; liste vide si le serveur n'a pas de programme. */
+  /** Programme d'une chaîne, à partir de maintenant ; vide s'il est inconnu. */
   async epg(id, limit = 4) {
     const key = `${id}/${limit}`
     let entry = this.epgCache.get(key)
     if (!entry || Date.now() - entry.at > (entry.failed ? 60_000 : 600_000)) {
-      entry = { at: Date.now(), list: this.fetchEpg(id, limit) }
+      entry = { at: Date.now(), list: this.guide.programmes(id, limit).catch(() => []) }
       this.epgCache.set(key, entry)
       const made = entry
       made.list.then(l => { made.failed = !l.length && this.guide.status.step === 'error' })
     }
     return (await entry.list).filter(p => p.end > Date.now())
-  }
-
-  /** Une chaîne qui répond suffit ; sinon la recherche dit ce qu'elle a trouvé. */
-  async guideStatus() {
-    const { step } = this.guide.status
-    return ['short', 'table', 'xmltv'].includes(step) ? this.guide.status : this.guide.search()
-  }
-
-  async fetchEpg(id, limit) {
-    if (this.epgRunning >= 2) await new Promise(r => this.epgWaiting.push(r))
-    this.epgRunning++
-    try { return await this.guide.programmes(id, limit) } catch { return [] } finally {
-      this.epgRunning--
-      this.epgWaiting.shift()?.()
-    }
   }
 }
 
@@ -246,7 +239,7 @@ const handlers = {
   epg: id => need().epg(id),
   guide: id => need().epg(id, 60),
   /** Où en est la recherche du programme TV ; [wait] : attendre sa fin. */
-  guideStatus: wait => (wait ? need().guideStatus() : need().guide.status),
+  guideStatus: wait => (wait ? need().guide.summary() : need().guide.status),
   toggleFavorite: item => store.toggleFavorite(need().accountId, item),
   setWatched(key, on, item) {
     store.setWatched(need().accountId, key, on)

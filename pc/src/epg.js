@@ -47,12 +47,44 @@ function parseEpg(root, offset = 0) {
     .filter(e => e.title && e.start && e.end > e.start).sort((a, b) => a.start - b.start)
 }
 
-/** Nom de chaîne réduit à l'essentiel : « FR | TF1 FHD » et « TF1 » se valent. */
-const shortName = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  .replace(/^\s*[|[(]?\s*[a-z]{2,3}\s*[|\])]\s*|^\s*[a-z]{2,3}\s*[:-]\s+/, '')
-  .replace(/\+/g, ' plus ')
-  .replace(/\b(hd|fhd|uhd|sd|4k|8k|hevc|h26[45]|raw|vip|1080p?|720p?|\d\dfps)\b/g, ' ')
-  .replace(/[^a-z0-9]/g, '')
+const OVERSEAS = 'nouvellecaledonie|reunion|guyane|martinique|guadeloupe|polynesie'
+const SAME = [
+  [/^(?:lcp|lcpan|lcpassembleenationale|lcppublicsenat|publicsenat|lcpps)$/, 'lachaineparlementaire'],
+  [/^tv5mondefbs$|^tv5$/, 'tv5monde'],
+  [/^lequipe(?:21|tv)$/, 'lequipe'],
+  [/^franceinfotv$/, 'franceinfo'],
+  [/^bfm$/, 'bfmtv'],
+  [new RegExp(`^(?:france1|la1ere|outremer1ere)(${OVERSEAS})(?:1ere)?$`), (_, place) => `${place}1ere`],
+  [new RegExp(`^(?:france)?(${OVERSEAS})(?:la)?(?:1|1ere|premiere)$`), (_, place) => `${place}1ere`],
+]
+
+/** Nom de chaîne réduit à l'essentiel : « |FR|FHD|= TF1 », « FR: TF1 HD » et « TF1 » se valent. */
+function shortName(name) {
+  const plain = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/^\s*[|[(]?\s*[a-z]{2,3}\s*[|\])]\s*|^\s*[a-z]{2,3}\s*[:-]\s+/, '')
+    .replace(/\+/g, ' plus ')
+    .replace(/\b(hd|fhd|uhd|sd|lq|hdr|4k|8k|hevc|h26[45]|raw|vip|backup|secours|1080p?|720p?|2160p?|\d\dfps)\b/g, ' ')
+    .replace(/[^a-z0-9]/g, '')
+  for (const [from, to] of SAME) if (from.test(plain)) return plain.replace(from, to)
+  return plain
+}
+
+// Pays francophones, plus les étiquettes de qualité qui ressemblent à un pays.
+const FRENCH = new Set(['fr', 'be', 'ch', 'lu', 'mc', 're', 'gp', 'mq', 'gf', 'nc', 'pf', 'hd', 'sd', 'tv'])
+const FOREIGN = /^(?:usa|ger|deu|ita|esp|spa|por|prt|pol|tur|ara|arb|alb|rom|rou|ned|nld|swe|nor|dan|dnk|gre|grc|rus|ukr|bul|cro|hrv|srb|exy|mex|bra|arg|can|qcf|ind|pak|afr|kur|irn|isr|lat|eng|gbr)$/
+const ABROAD = /\b(?:german|deutsch|allemagne|poland|polska|pologne|spain|espagne|espana|ital|portug|turk|turquie|arab|maroc|morocco|alger|tunis|roman|roumanie|netherlands|pays[- ]bas|canad|quebec|united|english|sweden|russia|bulgari|greece|grece|albani|brazil|bresil|africa|afrique|latin|india)/
+/** Pays annoncé au début : « |PL| », « DE: », « [IT] » ; null sans étiquette. */
+const country = name => /^[\s|[(]*([a-z]{2,3})\s*[|\])=:]|^\s*([a-z]{2,3})\s+-\s/i.exec(name ?? '')?.slice(1).find(Boolean).toLowerCase() ?? null
+
+/** Chaîne d'un autre pays : « |PL| Canal+ » n'a pas le programme de Canal+ en France. */
+function isForeign(name, category) {
+  for (const text of [name, category]) {
+    const code = country(text)
+    if (code === 'fr') return false
+    if (code && (FOREIGN.test(code) || (code.length === 2 && !FRENCH.has(code)))) return true
+  }
+  return ABROAD.test((category ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
+}
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 const unescape = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -136,25 +168,98 @@ async function readXmltv(body, reader) {
 
 const useful = list => list.some(p => p.end > Date.now())
 
+/** Fichier XMLTV téléchargé une fois, puis gardé quelques heures. [cache] { load, save } le garde entre deux ouvertures. */
+class GuideFile {
+  constructor({ fetch, channels, cache }) { Object.assign(this, { fetch, channels, cache }) }
+
+  get() {
+    if (this.loading && Date.now() - this.at < KEEP) return this.loading
+    if (Date.now() - this.failedAt < 60_000) return Promise.reject(this.error)
+    this.at = Date.now()
+    const loading = this.loading = this.load()
+    loading.catch(e => { if (this.loading === loading) Object.assign(this, { loading: null, failedAt: Date.now(), error: e }) })
+    return loading
+  }
+
+  async load() {
+    const saved = await this.cache?.load()
+    if (saved && Date.now() - saved.at < KEEP) { this.at = saved.at; return saved }
+    const now = Date.now()
+    const file = await this.fetch(new XmltvReader(await this.channels(), now - HOUR, now + 26 * HOUR))
+    if (Object.keys(file.programmes).length) this.cache?.save({ at: now, ...file })
+    return file
+  }
+
+  async of(channel) {
+    const { programmes, aliases } = await this.get()
+    return programmes[channel.epg?.toLowerCase()] ?? programmes[aliases[shortName(channel.name)]] ?? []
+  }
+}
+
+/** Guide gratuit des chaînes françaises de la TNT, mis à jour chaque jour. */
+const FREE_GUIDE = 'https://raw.githubusercontent.com/Catch-up-TV-and-More/xmltv/master/tv_guide_fr.xml'
+
 /**
  * Trouve où le fournisseur range ses programmes : par chaîne ("short", "table") ou dans un fichier ("xmltv").
- * @param channels donne les chaînes du compte ; @param cache { load, save } garde le fichier entre deux ouvertures
+ * Les chaînes françaises qu'il oublie sont complétées par le guide gratuit.
+ * @param channels donne les chaînes du compte ; @param categories donne { id: nom } ;
+ * @param free lit le guide gratuit ; @param cache, freeCache gardent les fichiers entre deux ouvertures
  */
 class Guide {
-  constructor({ api, channels, cache }) {
-    Object.assign(this, { api, channels, cache })
+  constructor({ api, channels, categories = async () => ({}), free, cache, freeCache }) {
+    Object.assign(this, { api, channels, categories })
+    this.file = new GuideFile({ fetch: reader => api.xmltv(reader), channels, cache })
+    this.free = free && new GuideFile({ fetch: free, channels, cache: freeCache })
     this.status = { step: 'checking' }
+    this.running = 0
+    this.waiting = []
   }
 
   async programmes(id, limit) {
-    const { step } = this.status
-    if (step === 'xmltv') return this.fromFile(id)
-    if (step === 'table') return this.api.epgTable(id)
-    const list = await this.api.epg(id, limit).catch(() => [])
-    if (useful(list)) { this.status = { step: 'short' }; return list }
-    if (step === 'short') return list
-    const found = (await this.search()).step
-    return found === 'table' || found === 'xmltv' ? this.programmes(id, limit) : list
+    const channel = await this.channel(id).catch(() => null)
+    const list = await this.provided(id, limit, channel).catch(() => [])
+    if (useful(list) || !channel) return list
+    // Avant la recherche complète, qui peut être longue.
+    const free = await this.fromFree(channel).catch(() => [])
+    if (useful(free)) return free
+    if (['checking', 'error'].includes(this.status.step)) {
+      const { step } = await this.search()
+      if (step === 'table' || step === 'xmltv') return this.provided(id, limit, channel).catch(() => [])
+    }
+    // Le fichier du fournisseur est lourd : seulement pour une chaîne qui devrait y être.
+    if (!channel.epg || !['short', 'table'].includes(this.status.step)) return list
+    return this.file.of(channel).catch(() => list)
+  }
+
+  /** Programme donné par le fournisseur, de la façon trouvée jusqu'ici. */
+  async provided(id, limit, channel) {
+    if (this.status.step === 'xmltv') return channel ? this.file.of(channel) : []
+    if (this.status.step === 'table') return this.ask(() => this.api.epgTable(id))
+    const list = await this.ask(() => this.api.epg(id, limit))
+    if (useful(list)) this.status = { step: 'short' }
+    return list
+  }
+
+  async fromFree(channel) {
+    if (!this.free || isForeign(channel.name, (await this.categories())[channel.category])) return []
+    return this.free.of({ name: channel.name })
+  }
+
+  async channel(id) {
+    const all = await this.channels()
+    if (this.byId?.all !== all) this.byId = { all, map: new Map(all.map(c => [c.id, c])) }
+    return this.byId.map.get(id)
+  }
+
+  /** Deux demandes à la fois au plus : certains serveurs bloquent au-delà. */
+  async ask(request) {
+    if (this.running >= 2) await new Promise(r => this.waiting.push(r))
+    else this.running++
+    try { return await request() } finally {
+      const next = this.waiting.shift()
+      if (next) next()
+      else this.running--
+    }
   }
 
   /** Une seule recherche par session ; après une panne, on peut recommencer au bout d'une minute. */
@@ -181,36 +286,23 @@ class Guide {
     const pool = linked.length ? linked : all
     const sample = [...new Set(Array.from({ length: SAMPLE }, (_, i) => pool[Math.floor(i * pool.length / SAMPLE)]))].filter(Boolean)
     for (const [step, ask] of [['short', id => this.api.epg(id, 4)], ['table', id => this.api.epgTable(id)]]) {
-      for (const { id } of sample) if (useful(await attempt(() => ask(id)) ?? [])) return { step }
+      for (const { id } of sample) if (useful(await attempt(() => this.ask(() => ask(id))) ?? [])) return { step }
     }
-    const file = await attempt(() => this.file())
+    const file = await attempt(() => this.file.get())
     const count = file ? Object.values(file.programmes).filter(useful).length : 0
     if (count) return { step: 'xmltv', channels: count }
     return answered ? { step: 'none' } : { step: 'error', message: error?.message }
   }
 
-  file() {
-    if (this.loading && Date.now() - this.loadedAt < KEEP) return this.loading
-    this.loadedAt = Date.now()
-    const loading = this.loading = (async () => {
-      const saved = await this.cache?.load()
-      if (saved && Date.now() - saved.at < KEEP) { this.loadedAt = saved.at; return saved }
-      const now = Date.now()
-      const file = await this.api.xmltv(new XmltvReader(await this.channels(), now - HOUR, now + 26 * HOUR))
-      if (Object.keys(file.programmes).length) this.cache?.save({ at: now, ...file })
-      return file
-    })()
-    loading.catch(() => { if (this.loading === loading) this.loading = null })
-    return loading
-  }
-
-  async fromFile(id) {
-    const [file, all] = await Promise.all([this.file(), this.channels()])
-    if (this.byId?.all !== all) this.byId = { all, map: new Map(all.map(c => [c.id, c])) }
-    const channel = this.byId.map.get(id)
-    if (!channel) return []
-    return file.programmes[channel.epg?.toLowerCase()] ?? file.programmes[file.aliases[shortName(channel.name)]] ?? []
+  /** Ce qui a été trouvé, une fois tout cherché ; [free] : chaînes que le guide gratuit connaît. */
+  async summary() {
+    const found = ['short', 'table', 'xmltv'].includes(this.status.step) ? this.status : await this.search()
+    let free = 0
+    try {
+      for (const channel of await this.channels()) if (useful(await this.fromFree(channel))) free++
+    } catch { /* guide gratuit injoignable */ }
+    return { ...found, free }
   }
 }
 
-module.exports = { Guide, XmltvReader, readXmltv, parseEpg, serverOffset, shortName, decode }
+module.exports = { Guide, FREE_GUIDE, XmltvReader, readXmltv, parseEpg, serverOffset, shortName, isForeign, decode }

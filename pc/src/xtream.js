@@ -170,7 +170,8 @@ class XtreamApi {
     const [c, s] = await Promise.all([this.get(categories), this.get(streams)])
     const items = parseItems(s, kind)
     const used = new Set(items.map(i => i.category))
-    return { categories: parseCategories(c).filter(x => used.has(x.id)), items }
+    const all = parseCategories(c)
+    return { categories: all.filter(x => used.has(x.id)), items, ...(kind === 'live' && { names: Object.fromEntries(all.map(x => [x.id, x.name])) }) }
   }
 
   async details(kind, id) {
