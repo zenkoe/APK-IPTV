@@ -1,6 +1,7 @@
 Nouveautés pour Android. La version PC ne change pas.
 
-- Télé et tablette : un bouton à gauche de la recherche masque ou réaffiche les catégories. Une fois masquées, les affiches des films et des séries s'affichent en plus grand.
-- Le choix est retenu séparément pour Direct, Films et Séries.
+- Télécommande : en ouvrant Films, Séries, Direct ou une autre liste, le premier titre est déjà sélectionné. Au retour d'une fiche, la sélection revient sur le titre quitté.
+- Langue : le son en français est choisi tout seul quand il existe. Un film en version originale s'affiche avec les sous-titres français, et votre choix de sous-titres est retenu.
+- Son : un réglage dans Compte envoie le Dolby et le DTS d'origine à un ampli ou à une barre de son, pour garder le surround.
 
-**PC :** `Iptv-Zko-Setup-1.14.0.exe` · **Android :** `Iptv-Zko-1.19.apk`
+**PC :** `Iptv-Zko-Setup-1.14.0.exe` · **Android :** `Iptv-Zko-1.20.apk`
