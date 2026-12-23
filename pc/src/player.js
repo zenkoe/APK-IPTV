@@ -10,6 +10,9 @@ const { channelLists } = require('./library')
 
 const RETRY_LIVE = 5
 const RETRY_VOD = 2
+/** Refus passager d'un film ou d'un épisode, serveur débordé ou connexion précédente pas encore libérée : une demi-minute d'essais. */
+const BUSY_WAITS = [500, 1000, 1500, 2000, 3000, 5000, 8000, 10000]
+const isBusy = code => code === 429 || code === 458 || (code >= 500 && code <= 599)
 
 /** Entrée de la file de lecture pour une chaîne. */
 const liveEntry = item => ({ type: 'live', id: item.id, ext: item.ext, key: item.key, title: item.name, item })
@@ -23,9 +26,9 @@ class Player extends EventEmitter {
    * @param channels donne { favorites, catalog } pour la liste des chaînes du lecteur
    * @param host numéro de la fenêtre où montrer la vidéo, ou null pour une fenêtre à part
    */
-  constructor({ binary, store, channels, host = () => null, extraArgs = [], retryDelay = 700 }) {
+  constructor({ binary, store, channels, host = () => null, extraArgs = [], retryDelay = 700, busyWaits = BUSY_WAITS }) {
     super()
-    Object.assign(this, { binary, store, channels, host, extraArgs, retryDelay })
+    Object.assign(this, { binary, store, channels, host, extraArgs, retryDelay, busyWaits })
     this.mpv = null
     const send = (...command) => this.mpv?.send(...command)
     this.next = new NextButton({ send })
@@ -289,17 +292,21 @@ class Player extends EventEmitter {
   recover() {
     this.savePosition()
     this.playedSince = null
-    if (this.attempts < (this.live ? RETRY_LIVE : RETRY_VOD)) {
+    const code = this.httpError
+    const busy = !this.live && isBusy(code)
+    if (this.attempts < (busy ? this.busyWaits.length : this.live ? RETRY_LIVE : RETRY_VOD)) {
+      const wait = busy ? this.busyWaits[this.attempts] : this.retryDelay * (this.attempts + 1)
       this.attempts++
-      this.retryTimer = setTimeout(() => this.load(), this.retryDelay * this.attempts)
+      if (busy) this.message('Serveur occupé, nouvel essai…')
+      this.retryTimer = setTimeout(() => this.load(), wait)
       return
     }
-    const code = this.httpError
     const message = [401, 403, 458].includes(code)
       ? `Lecture refusée par le serveur (${code}). Le nombre de connexions simultanées est peut-être atteint.`
       : code === 404 ? "Ce contenu n'est plus disponible sur le serveur."
-        : code ? `Le serveur a répondu avec l'erreur ${code}.`
-          : 'Lecture impossible : flux interrompu ou connexion perdue.'
+        : isBusy(code) ? `Le serveur de votre fournisseur est débordé, ou ce titre est en panne chez lui (erreur ${code}). Réessayez dans quelques minutes.`
+          : code ? `Le serveur a répondu avec l'erreur ${code}.`
+            : 'Lecture impossible : flux interrompu ou connexion perdue.'
     this.failed = true
     this.controls.set({ failed: message, loading: false })
     this.emit('problem', `${this.current.title} : ${message}`)
