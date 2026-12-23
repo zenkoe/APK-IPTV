@@ -16,11 +16,11 @@ fs.writeFileSync(path.join(data, 'donnees.json'), JSON.stringify({
     { key: 'live:1@x', item: { kind: 'live', id: '1', key: 'live:1', name: 'Chaîne test' }, title: 'Grand match', start: Date.now() + 15000, end: Date.now() + 3600000 },
   ] } },
 }))
-// Faux serveur : trois chaînes, sans vidéo derrière.
+// Faux serveur : trois chaînes, avec la même mire derrière.
 const asked = []
 http.createServer((q, r) => {
   const action = new URL(q.url, 'http://x').searchParams.get('action')
-  if (q.url.startsWith('/live/')) { asked.push(q.url); r.statusCode = 404; return r.end() }
+  if (q.url.startsWith('/live/')) { asked.push(q.url); return r.end(fs.readFileSync(path.join(__dirname, 'mire.ts'))) }
   if (action === 'get_live_categories') return r.end('[{"category_id":"1","category_name":"Essai"}]')
   if (action === 'get_live_streams') return r.end(JSON.stringify([1, 2, 3].map(i => ({ stream_id: i, name: `Chaîne ${i}`, category_id: '1' }))))
   r.end(action ? '[]' : '{"user_info":{"auth":1,"status":"Active"}}')
@@ -99,27 +99,62 @@ async function channelPanel(evaluate) {
   console.log('chaînes demandées', asked.join(' '))
   if (!keyboard?.includes('/2.')) throw new Error('le choix au clavier dans la liste ne marche pas')
   if (!asked.at(-1).includes('/3.')) throw new Error('le choix à la souris dans la liste ne marche pas')
-  // Une mire, une fois les relances de l'app terminées, pour voir la barre du lecteur et son bouton de liste.
-  await sleep(22000)
-  await send('keypress', 'ESC')
-  await send('loadfile', 'av://lavfi:testsrc2', 'replace')
-  await send('script-message', 'osc-visibility', 'always')
-  await sleep(1500)
   desktop('lecteur.jpg')
-  ;({ w, h } = await size())
-  await send('mouse', Math.round(w * 0.018), Math.round(h * 0.94))
-  await sleep(500)
-  // La barre du lecteur attend un appui puis un relâchement, pas un « keypress ».
-  await send('keydown', 'MBTN_LEFT')
-  await send('keyup', 'MBTN_LEFT')
-  await sleep(1000)
-  desktop('liste.jpg')
-  // La liste s'ouvre sur la chaîne 3, la dernière : descendre ramène à la première.
-  await send('keypress', 'DOWN')
-  await send('keypress', 'ENTER')
-  await sleep(1500)
-  if (!asked.at(-1).includes('/1.')) throw new Error("le bouton ☰ n'ouvre pas la liste")
+  await realInput(send, async name => {
+    replies = ''
+    mpv.write(JSON.stringify({ command: ['get_property', name], request_id: 78 }) + '\n')
+    await sleep(700)
+    return JSON.parse(replies.split('\n').find(l => l.includes('"request_id":78')) ?? '{}').data
+  })
   mpv.destroy()
+}
+
+const powershell = script => execFileSync('powershell', ['-Command', `Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
+${script}`]).toString().trim()
+const key = k => powershell(`[System.Windows.Forms.SendKeys]::SendWait('${k}')`)
+const click = (x, y) => powershell(`[System.Windows.Forms.Cursor]::Position = New-Object Drawing.Point ${x - 9}, ${y}; Start-Sleep -Milliseconds 300
+[System.Windows.Forms.Cursor]::Position = New-Object Drawing.Point ${x}, ${y}; Start-Sleep -Milliseconds 400
+[W.U]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W.U]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)`)
+
+/** Vrais clavier et souris de Windows : la vidéo est dans la fenêtre de l'app et ses commandes répondent. */
+async function realInput(send, get) {
+  const check = (ok, message) => { console.log(ok ? 'ok :' : 'RATÉ :', message); if (!ok) throw new Error(message) }
+  powershell(`(New-Object -ComObject WScript.Shell).AppActivate(${app.pid})`)
+  const windows = powershell("(Get-Process mpv).MainWindowHandle")
+  check(windows === '0', `mpv n'a pas de fenêtre à lui (${windows})`)
+  const [sw, sh] = powershell('$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "$($b.Width) $($b.Height)"').split(' ').map(Number)
+  key('f')
+  await sleep(2500)
+  const { w, h } = await get('osd-dimensions')
+  check(w === sw && h === sh, `F : plein écran (${w}x${h} sur ${sw}x${sh})`)
+  await sleep(3500) // commandes cachées
+  const k = h / 720
+  click(Math.round(105 * k), Math.round(677 * k)) // bouton pause d'une chaîne qui a des voisines
+  await sleep(1200)
+  desktop('commandes.jpg')
+  check(await get('pause') === true, 'clic : pause')
+  key(' ')
+  await sleep(1200)
+  check(await get('pause') === false, 'espace après un clic : lecture')
+  click(Math.round(w - 124 * k), Math.round(677 * k))
+  await sleep(2000)
+  desktop('liste.jpg')
+  const before = asked.length
+  key('{DOWN}')
+  key('{ENTER}')
+  await sleep(2500)
+  check(asked.length > before, 'bouton Chaînes, puis choix au clavier')
+  key('{ESC}') // ferme la liste
+  await sleep(800)
+  key('{ESC}')
+  await sleep(2000)
+  const back = await get('osd-dimensions')
+  check(back.w < sw, `Échap : plein écran quitté (${back.w}x${back.h})`)
+  key('{ESC}')
+  await sleep(2500)
+  desktop('retour.jpg')
+  check(!execFileSync('tasklist', ['/FI', 'IMAGENAME eq mpv.exe', '/NH']).toString().includes('mpv.exe'), 'Échap : retour à l\'app')
 }
 
 let errors = ''

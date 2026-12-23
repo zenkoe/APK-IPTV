@@ -7,6 +7,7 @@ const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
 const followed = require('./followed')
 const { Updates } = require('./update')
+const { mpvKey } = require('./keys')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
 app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
@@ -80,7 +81,7 @@ function overview() {
   const { name, server, username } = session.api.account
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, recents, positions, durations, watched, categories, reminders, format: store.data.format }
+  return { name, server, username, info: session.info, favorites, recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate) }
 }
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
@@ -226,6 +227,7 @@ const handlers = {
     store.setWatched(need().accountId, key, on)
     if (on && item?.kind === 'series') follow(item)
   },
+  setSeparate: on => store.set('separate', Boolean(on)),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
   play(queue, index, restart) {
     if (queue[index].type === 'series') follow(queue[index].item)
@@ -251,7 +253,32 @@ function createWindow() {
   })
   window.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' } })
   window.webContents.on('will-navigate', e => e.preventDefault())
+  // Pendant la lecture dans l'app, le clavier commande la vidéo.
+  window.webContents.on('before-input-event', (e, input) => {
+    if (!player?.mpv || !player.embedded) return
+    e.preventDefault()
+    const key = mpvKey(input)
+    if (key) player.mpv.send('keypress', key)
+  })
+  for (const name of ['enter-full-screen', 'leave-full-screen']) window.on(name, () => player?.controls.set({ fullscreen: window.isFullScreen() }))
+  window.on('close', () => { player?.savePosition(); player?.close() })
   window.loadFile(path.join(__dirname, 'ui/index.html'))
+}
+
+/** Numéro système de la fenêtre, pour y montrer la vidéo ; null si le lecteur doit rester à part. */
+function host() {
+  if (store.data.separate || !window || window.isDestroyed()) return null
+  const handle = window.getNativeWindowHandle()
+  return String(handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE())
+}
+
+/** Titre de la fenêtre et plein écran suivent la vidéo ; tout revient en place quand elle se ferme. */
+function follows(playing) {
+  if (!window || window.isDestroyed() || !player.embedded) return
+  window.setTitle(playing ? `${playing.title} – Iptv-Zko` : 'Iptv-Zko')
+  if (playing) return player.controls.set({ fullscreen: window.isFullScreen() })
+  if (window.isFullScreen()) window.setFullScreen(false)
+  window.webContents.focus()
 }
 
 const notify = (channel, data) => { if (window && !window.isDestroyed()) window.webContents.send(channel, data) }
@@ -266,10 +293,12 @@ app.whenReady().then(() => {
   player = new Player({
     store,
     channels: async () => ({ favorites: store.user(need().accountId).favorites, catalog: await arranged('live') }),
+    host,
     binary: app.isPackaged ? path.join(process.resourcesPath, 'mpv', 'mpv.exe') : process.env.IPTV_MPV ?? 'mpv',
     extraArgs: process.env.IPTV_MPV_ARGS?.split(' '),
   })
-  player.on('state', s => notify('player-state', s))
+  player.on('state', s => { follows(s); notify('player-state', s) })
+  player.on('fullscreen', on => window.setFullScreen(on ?? !window.isFullScreen()))
   player.on('problem', m => notify('player-problem', m))
   createWindow()
   setInterval(checkReminders, 5000)

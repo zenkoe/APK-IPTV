@@ -1,0 +1,77 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { Controls, trackName, time } = require('../src/controls')
+const { mpvKey } = require('../src/keys')
+
+function setup(state) {
+  const acts = [], sent = []
+  const c = new Controls({ send: (...a) => sent.push(a), act: (...a) => acts.push(a) })
+  c.resize({ w: 1920, h: 1080 })
+  c.set({ title: 'Film', time: 60, duration: 1000, loading: false, ...state })
+  c.wake()
+  const to = (x, y) => c.move({ x: x * 1.5, y: y * 1.5, hover: true })
+  const on = id => { const a = c.areas().find(b => b.id === id); assert.ok(a, id); to(a.x + a.w / 2, a.y + a.h / 2) }
+  return { c, acts, sent, to, on, click: id => { on(id); c.press('p') } }
+}
+
+test('les boutons font leur travail et ne se recouvrent pas', () => {
+  const tracks = [{ id: 1, type: 'audio', lang: 'fre', selected: true }, { id: 2, type: 'audio', lang: 'eng' }, { id: 1, type: 'sub', lang: 'fr' }]
+  const { c, acts, click } = setup({ prev: true, next: true, tracks })
+  for (const id of ['retour', 'prev', 'reculer', 'pause', 'avancer', 'next', 'muet', 'plein']) click(id)
+  assert.deepEqual(acts.map(a => a[0]), ['retour', 'prev', 'reculer', 'pause', 'avancer', 'next', 'muet', 'plein'])
+  const row = c.areas().filter(a => a.id !== 'retour' && a.id !== 'barre').sort((a, b) => a.x - b.x)
+  row.reduce((a, b) => { assert.ok(a.x + a.w <= b.x, `${a.id} et ${b.id}`); return b })
+  click('audio')
+  click('piste:2')
+  assert.deepEqual(acts.at(-1), ['audio', '2'])
+  click('sub')
+  click('piste:no')
+  assert.deepEqual(acts.at(-1), ['sub', 'no'])
+  assert.equal(c.menu, null)
+  c.reset()
+})
+
+test('la barre se glisse et ne saute qu’au relâchement', () => {
+  const { c, acts, on, to } = setup()
+  on('barre')
+  c.press('d')
+  to(1280, 300) // hors de la barre, au-delà de sa fin
+  assert.deepEqual(acts, [])
+  c.press('u')
+  assert.deepEqual(acts, [['aller', 1000]])
+  c.reset()
+})
+
+test('clic sur la vidéo : pause ; double-clic : plein écran seulement', async () => {
+  const { c, acts, to } = setup()
+  to(640, 300)
+  c.press('p')
+  await new Promise(r => setTimeout(r, 320))
+  assert.deepEqual(acts, [['pause']])
+  c.press('p'); c.press('d'); c.doubleClick(); c.press('u')
+  await new Promise(r => setTimeout(r, 320))
+  assert.deepEqual(acts, [['pause'], ['plein']])
+  c.reset()
+})
+
+test('commandes cachées : un clic ne touche aucun bouton', () => {
+  const { c, acts, on } = setup({ live: true })
+  on('pause')
+  c.hide()
+  c.press('p')
+  assert.deepEqual(acts, [])
+  c.reset()
+})
+
+test('noms des pistes, durées et touches', () => {
+  assert.equal(trackName({ lang: 'fre' }, 0), 'Français')
+  assert.equal(trackName({ lang: 'eng', title: 'Commentaire' }, 1), 'Anglais · Commentaire')
+  assert.equal(trackName({}, 2), 'Piste 3')
+  assert.equal(time(2476), '41:16')
+  assert.equal(time(3725), '1:02:05')
+  assert.equal(mpvKey({ type: 'keyDown', key: 'ArrowUp' }), 'UP')
+  assert.equal(mpvKey({ type: 'keyDown', key: 'é' }), 'é')
+  assert.equal(mpvKey({ type: 'keyDown', key: 'Shift' }), null)
+  assert.equal(mpvKey({ type: 'keyUp', key: 'f' }), null)
+})

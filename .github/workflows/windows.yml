@@ -52,6 +52,8 @@ jobs:
             pc/fenetre.png
             pc/lecteur.jpg
             pc/liste.jpg
+            pc/commandes.jpg
+            pc/retour.jpg
           if-no-files-found: warn
   publier:
     needs: windows

@@ -948,11 +948,17 @@ function accountPage() {
       onclick: async () => { await api.setFormat(value); state.user.format = value; drawFormats() },
     }, label)))
   drawFormats()
+  const places = h('.row')
+  const drawPlaces = () => places.replaceChildren(...[[false, "Dans l'app"], [true, 'Fenêtre à part']].map(([value, label]) =>
+    h(state.user.separate === value ? 'button.pill.primary' : 'button.pill', {
+      onclick: async () => { await api.setSeparate(value); state.user.separate = value; drawPlaces() },
+    }, label)))
+  drawPlaces()
   const keys = [
-    ['F ou double-clic', 'Plein écran'], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
+    ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['Échap', "Quitter le plein écran, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
     ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
     ['Tab ou clic droit', 'Liste des chaînes'], ['Entrée', "Épisode suivant, quand le bouton s'affiche"],
-    ['Espace', 'Pause'], ['A / S', 'Piste audio, sous-titres'], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
+    ['Espace', 'Pause'], ['M', 'Couper le son'], ['A / S', 'Piste audio, sous-titres'], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
   ]
   return h('.page', {},
     h('h1', {}, name),
@@ -960,6 +966,9 @@ function accountPage() {
     h('b', {}, 'Format du direct'),
     h('p.muted', {}, "Essayez HLS si les chaînes coupent souvent. L'app bascule seule si un format échoue."),
     formats,
+    h('b', {}, 'Lecteur vidéo'),
+    h('p.muted', {}, 'Le changement compte à partir de la prochaine vidéo.'),
+    places,
     h('b', {}, 'Touches du lecteur'),
     h('dl', {}, keys.flatMap(([k, v]) => [h('dt', {}, h('kbd', {}, k)), h('dd', {}, v)])),
     h('.row', {},

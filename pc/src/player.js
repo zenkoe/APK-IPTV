@@ -4,6 +4,7 @@ const { EventEmitter } = require('node:events')
 const { Mpv } = require('./mpv')
 const { USER_AGENT } = require('./xtream')
 const { ChannelPanel } = require('./panel')
+const { Controls } = require('./controls')
 const { NextButton, nearEnd } = require('./next')
 const { channelLists } = require('./library')
 
@@ -15,20 +16,25 @@ const liveEntry = item => ({ type: 'live', id: item.id, ext: item.ext, key: item
 
 /**
  * File de lecture : zapping, reprise, reconnexion.
- * Évènements : "state" ({title}|null) et "problem" (message).
+ * Évènements : "state" ({title}|null), "problem" (message) et "fullscreen" (true, false, ou rien pour inverser).
  */
 class Player extends EventEmitter {
-  /** @param channels donne { favorites, catalog } pour la liste des chaînes du lecteur */
-  constructor({ binary, store, channels, extraArgs = [], retryDelay = 700 }) {
+  /**
+   * @param channels donne { favorites, catalog } pour la liste des chaînes du lecteur
+   * @param host numéro de la fenêtre où montrer la vidéo, ou null pour une fenêtre à part
+   */
+  constructor({ binary, store, channels, host = () => null, extraArgs = [], retryDelay = 700 }) {
     super()
-    Object.assign(this, { binary, store, channels, extraArgs, retryDelay })
+    Object.assign(this, { binary, store, channels, host, extraArgs, retryDelay })
     this.mpv = null
     const send = (...command) => this.mpv?.send(...command)
     this.next = new NextButton({ send })
+    this.controls = new Controls({ send, act: (name, value) => this.act(name, value) })
     this.panel = new ChannelPanel({
       send,
       epg: id => this.session.epg(id),
       choose: (items, index) => this.open(this.session, items.map(liveEntry), index),
+      toggled: opened => this.controls.block(opened),
     })
   }
 
@@ -46,16 +52,16 @@ class Player extends EventEmitter {
   get live() { return this.current.type === 'live' }
 
   start() {
+    const wid = this.host()
+    this.embedded = wid !== null
+    this.controls.reset()
     const mpv = new Mpv(this.binary, [
       '--config=no', '--load-scripts=no', '--ytdl=no', '--idle=yes', '--force-window=yes',
-      '--geometry=70%', '--title=${?media-title:${media-title}}${!media-title:Iptv-Zko}',
+      ...(this.embedded ? [`--wid=${wid}`] : ['--geometry=70%', '--title=${?media-title:${media-title}}${!media-title:Iptv-Zko}']),
       `--input-conf=${path.join(__dirname, 'input.conf').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep)}`,
       `--user-agent=${USER_AGENT}`, '--network-timeout=12', '--hwdec=auto-safe', '--cache=yes',
       '--alang=fr,fre,fra', `--volume=${this.store.data.volume}`, '--osd-font-size=26',
-      '--script-opts=osc-idlescreen=no,osc-visibility=auto,osc-hidetimeout=2500,osc-title=${media-title},'
-        + 'osc-playlist_prev_mbtn_left_command=script-message iptv -1,'
-        + 'osc-playlist_next_mbtn_left_command=script-message iptv 1,'
-        + 'osc-menu_mbtn_left_command=script-message iptv liste', // le bouton ☰ ouvre la liste des chaînes
+      '--osc=no', '--osd-bar=no', '--window-dragging=no', '--osd-margin-x=32', '--osd-margin-y=86', '--cursor-autohide=2800', '--background=#000000',
       ...this.extraArgs,
     ])
     this.mpv = mpv
@@ -66,6 +72,7 @@ class Player extends EventEmitter {
       this.stopTimers()
       this.panel.close()
       this.next.show(null)
+      this.controls.reset()
       this.mpv = null
       this.emit('state', null)
       if (error) this.emit('problem', 'Le lecteur vidéo ne démarre pas. Réinstallez l\'application ou vérifiez votre antivirus.')
@@ -76,7 +83,7 @@ class Player extends EventEmitter {
     mpv.send('observe_property', 2, 'duration')
     mpv.send('observe_property', 3, 'volume')
     mpv.send('observe_property', 4, 'osd-dimensions')
-    mpv.send('observe_property', 5, 'mouse-pos')
+    for (const [i, name] of ['mouse-pos', 'pause', 'mute', 'track-list', 'demuxer-cache-time', 'paused-for-cache', 'fullscreen'].entries()) mpv.send('observe_property', 5 + i, name)
   }
 
   urls() {
@@ -105,17 +112,15 @@ class Player extends EventEmitter {
     mpv.send('set_property', 'force-media-title', media.title)
     mpv.send('set_property', 'start', String(start))
     mpv.send('set_property', 'pause', false)
-    mpv.send('show-text', media.title, 3000)
+    mpv.send('show-text', '', 1)
+    this.controls.set({
+      title: media.title, subtitle: '', live: this.live, programme: null, prev: this.canMove(-1), next: this.canMove(1),
+      time: start, duration: 0, cached: 0, tracks: [], failed: null, loading: true,
+    })
+    this.controls.wake(4000)
     try {
       this.entry = (await mpv.command('loadfile', url, 'replace'))?.playlist_entry_id ?? null
     } catch { return }
-    // mpv n'active ses flèches précédent/suivant que s'il a des voisins : on lui en donne de factices.
-    // Leurs évènements sont ignorés par handle(), qui ne suit que this.entry.
-    if (this.canMove(1)) mpv.send('loadfile', 'memory://', 'append')
-    if (this.canMove(-1)) {
-      mpv.send('loadfile', 'memory://', 'append')
-      mpv.send('playlist-move', this.canMove(1) ? 2 : 1, 0)
-    }
     if (this.live && this.current === media) this.showProgramme(media)
   }
 
@@ -131,7 +136,8 @@ class Player extends EventEmitter {
     ].filter(Boolean).join('  ·  ')
     if (line) {
       this.mpv.send('set_property', 'force-media-title', `${media.title} — ${line}`)
-      if (!this.failed && !this.programmeTimer) this.mpv.send('show-text', `${media.title}\n${line}`, 4000)
+      this.controls.set({ subtitle: line, programme: current })
+      if (!this.programmeTimer) this.controls.wake(4000)
     }
     clearTimeout(this.programmeTimer)
     this.programmeTimer = setTimeout(() => this.showProgramme(media), 60_000)
@@ -161,10 +167,16 @@ class Player extends EventEmitter {
   handle(m) {
     switch (m.event) {
       case 'property-change':
-        if (m.name === 'volume' && typeof m.data === 'number') this.volume = Math.round(m.data)
-        if (m.name === 'duration') this.duration = m.data ?? 0
-        if (m.name === 'osd-dimensions' && m.data) { this.panel.resize(m.data); this.next.resize(m.data) }
-        if (m.name === 'mouse-pos' && m.data) { this.panel.move(m.data); this.next.move(m.data) }
+        if (m.name === 'volume' && typeof m.data === 'number') { this.volume = Math.round(m.data); this.controls.set({ volume: m.data }) }
+        if (m.name === 'duration') { this.duration = m.data ?? 0; this.controls.set({ duration: this.duration }) }
+        if (m.name === 'osd-dimensions' && m.data) for (const part of [this.panel, this.next, this.controls]) part.resize(m.data)
+        if (m.name === 'mouse-pos' && m.data) for (const part of [this.panel, this.next, this.controls]) part.move(m.data)
+        if (m.name === 'pause') this.controls.set({ paused: Boolean(m.data) })
+        if (m.name === 'mute') this.controls.set({ muted: Boolean(m.data) })
+        if (m.name === 'track-list') this.controls.set({ tracks: m.data ?? [] })
+        if (m.name === 'demuxer-cache-time') this.controls.set({ cached: m.data ?? 0 })
+        if (m.name === 'paused-for-cache') this.controls.set({ buffering: Boolean(m.data) })
+        if (m.name === 'fullscreen' && !this.embedded) this.controls.set({ fullscreen: Boolean(m.data) })
         if (m.name === 'time-pos' && typeof m.data === 'number') this.progress(m.data)
         break
       case 'log-message': {
@@ -180,6 +192,7 @@ class Player extends EventEmitter {
       case 'client-message':
         if (m.args?.[0] === 'iptv') this.key(m.args[1])
         else if (m.args?.[0] === 'iptv-liste') this.panel.key(m.args[1])
+        else if (m.args?.[0] === 'key-binding' && m.args[1] === 'iptv-souris') this.controls.press(m.args[2][0])
     }
   }
 
@@ -187,6 +200,7 @@ class Player extends EventEmitter {
     this.time = time
     this.httpError = null
     this.playedSince ??= Date.now()
+    this.controls.set({ time, ...(this.controls.state.loading && { loading: false }) })
     const following = this.live ? null : this.queue[this.index + 1]
     this.next.show(following && nearEnd(time, this.duration) ? following.label ?? following.title : null)
     if (Date.now() - this.playedSince > 10_000) this.attempts = 0
@@ -195,11 +209,53 @@ class Player extends EventEmitter {
 
   key(action) {
     if (action === '1' || action === '-1') this.move(Number(action))
-    else if (action === 'up') this.live ? this.move(1) : this.mpv.send('add', 'volume', 5)
-    else if (action === 'down') this.live ? this.move(-1) : this.mpv.send('add', 'volume', -5)
+    else if (action === 'up') this.live ? this.move(1) : this.turn(5)
+    else if (action === 'down') this.live ? this.move(-1) : this.turn(-5)
     else if (action === 'suivant') this.nextEpisode()
     else if (action === 'liste') this.openPanel()
-    else if (action === 'retry') { this.savePosition(); this.attempts = 0; this.load() }
+    else if (action === 'volume+' || action === 'volume-') this.turn(action === 'volume+' ? 3 : -3)
+    else if (action === '5s' || action === '-5s') this.seek(parseInt(action))
+    else if (action === 'double') this.controls.doubleClick()
+    else if (action === 'echap') {
+      if (this.controls.state.fullscreen) this.fullscreen(false)
+      else if (this.embedded) this.close()
+    } else this.act(action)
+  }
+
+  /** Demande venue des commandes à l'écran ou du clavier. */
+  act(name, value) {
+    const { mpv } = this
+    switch (name) {
+      case 'retour': return this.close()
+      case 'pause': return this.failed ? undefined : mpv.send('cycle', 'pause')
+      case 'prev': return this.move(-1)
+      case 'next': return this.move(1)
+      case 'reculer': return this.seek(-10)
+      case 'avancer': return this.seek(10)
+      case 'aller': return mpv.send('seek', value, 'absolute')
+      case 'muet': mpv.send('cycle', 'mute'); return this.controls.wake()
+      case 'volume': mpv.send('set_property', 'mute', false); return mpv.send('set_property', 'volume', value)
+      case 'audio': return mpv.send('set_property', 'aid', value)
+      case 'sub': return mpv.send('set_property', 'sid', value)
+      case 'liste': return this.openPanel()
+      case 'plein': return this.fullscreen()
+      case 'retry': this.savePosition(); this.attempts = 0; return this.load()
+    }
+  }
+
+  seek(seconds) {
+    this.mpv.send('seek', seconds)
+    this.controls.wake()
+  }
+
+  turn(step) {
+    this.mpv.send('add', 'volume', step)
+    this.controls.wake()
+  }
+
+  fullscreen(on) {
+    if (this.embedded) this.emit('fullscreen', on)
+    else this.mpv.send('set_property', 'fullscreen', on ?? !this.controls.state.fullscreen)
   }
 
   /** Ouvre la liste des chaînes tout de suite, puis la complète avec les autres listes du compte. */
@@ -245,8 +301,7 @@ class Player extends EventEmitter {
         : code ? `Le serveur a répondu avec l'erreur ${code}.`
           : 'Lecture impossible : flux interrompu ou connexion perdue.'
     this.failed = true
-    const help = this.queue.length > 1 ? 'R : réessayer    Page suivante : passer au suivant' + (this.live ? '    Tab : liste des chaînes' : '') : 'R : réessayer'
-    this.mpv?.send('show-text', `${this.current.title}\n${message}\n\n${help}`, 3_600_000)
+    this.controls.set({ failed: message, loading: false })
     this.emit('problem', `${this.current.title} : ${message}`)
   }
 

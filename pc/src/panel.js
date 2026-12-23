@@ -21,8 +21,8 @@ const clamp = (n, min, max) => Math.max(min, Math.min(n, max))
  * @param send commande mpv ; @param epg programme d'une chaîne ; @param choose lecture d'une liste à un index
  */
 class ChannelPanel {
-  constructor({ send, epg, choose }) {
-    Object.assign(this, { send, epg, choose })
+  constructor({ send, epg, choose, toggled = () => {} }) {
+    Object.assign(this, { send, epg, choose, toggled })
     this.opened = false
     this.width = H * 16 / 9
     this.scale = 1
@@ -35,13 +35,12 @@ class ChannelPanel {
 
   open(lists, index, playingKey) {
     this.opened = true
+    this.toggled(true)
     this.playingKey = playingKey
     this.programmes = new Map()
     this.setLists(lists, index)
     this.send('define-section', SECTION, Object.entries(KEYS).map(([k, a]) => `${k} script-message iptv-liste ${a}`).join('\n'), 'force')
     this.send('enable-section', SECTION)
-    // Sinon un clic dans la liste déplacerait la fenêtre.
-    this.send('set_property', 'window-dragging', false)
     this.clock = setInterval(() => this.draw(), 30_000)
   }
 
@@ -53,10 +52,10 @@ class ChannelPanel {
   close() {
     if (!this.opened) return
     this.opened = false
+    this.toggled(false)
     clearInterval(this.clock)
     clearTimeout(this.waiting)
     this.send('disable-section', SECTION)
-    this.send('set_property', 'window-dragging', true)
     this.send('osd-overlay', ID, 'none', '')
   }
 
@@ -184,8 +183,8 @@ class ChannelPanel {
     list.items.slice(this.top, this.top + ROWS).forEach((item, i) => {
       const y = HEAD + i * ROW
       const playing = item.key === this.playingKey
-      if (this.top + i === this.selected) out.box(left + 6, y + 2, width - 18, ROW - 4, '7A3346')
-      if (playing) out.box(left + 6, y + 2, 5, ROW - 4, ACCENT)
+      if (this.top + i === this.selected) out.round(left + 6, y + 2, width - 18, ROW - 4, 10, '7A3346')
+      if (playing) out.round(left + 8, y + 12, 4, ROW - 24, 2, ACCENT)
       const programme = this.programmes.get(item.id)?.find(p => p.start <= now && p.end > now)
       out.text(left + 22, programme ? y + 17 : y + ROW / 2, 21, playing ? ACCENT : WHITE, item.name, { bold: playing ? 1 : 0, to: right - (item.replay ? 44 : 18) })
       if (item.replay) out.text(right - 18, programme ? y + 17 : y + ROW / 2, 19, ACCENT, '↺', { align: 6, from: left })
