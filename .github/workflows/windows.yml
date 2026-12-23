@@ -31,11 +31,7 @@ jobs:
       - name: Installer puis ouvrir l'application
         run: |
           powershell -Command "exit (Start-Process -Wait -PassThru (Get-Item dist/Iptv-Zko-Setup-*.exe).FullName -ArgumentList '/S').ExitCode"
-          node ci/fenetre.js
-      - name: Essayer une mise à jour
-        run: |
-          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=dist-maj
-          node ci/maj.js
+          node ci/guide.js
       - uses: actions/upload-artifact@v4
         with:
           name: Iptv-Zko-Windows

@@ -519,6 +519,7 @@ const guideText = ({ step, channels, message }) => ({
   none: 'Votre fournisseur n\'envoie aucun programme',
   error: `Impossible à lire. ${message ?? ''}`.trim(),
 })[step] ?? 'Vérification…'
+const freeText = count => (count ? `. Guide gratuit pour ${count} chaîne${count > 1 ? 's françaises' : ' française'}` : '')
 
 function guidePage(catalog) {
   const view = (state.guide ??= { category: catalog.categories[0]?.id ?? '#all' })
@@ -571,7 +572,9 @@ function guidePage(catalog) {
       asked = true
       const list = await api.guide(item.id).catch(() => [])
       track.replaceChildren(...programmes(index, list))
-      if (!list.length) explain()
+      asks.done++
+      if (list.length) asks.found++
+      explain()
     }
     return el
   }
@@ -588,18 +591,19 @@ function guidePage(catalog) {
 
   // Sans aucun programme, dire pourquoi une bonne fois plutôt que sur chaque ligne.
   const notice = h('p.g-notice', { role: 'status', hidden: true })
+  const asks = { done: 0, found: 0 } // chaînes de la catégorie déjà demandées, et celles qui ont un programme
   async function explain() {
+    if (asks.found || asks.done < Math.min(4, items.length)) { notice.hidden = true; return }
     const status = await api.guideStatus().catch(() => ({}))
-    notice.hidden = !['none', 'error'].includes(status.step)
-    if (!notice.hidden) notice.textContent = `${guideText(status)}.`.replace(/\.\.$/, '.')
+    if (asks.found) return
+    notice.hidden = false
+    notice.textContent = status.step === 'error' ? `${guideText(status)}.`.replace(/\.\.$/, '.')
+      : status.step === 'none' ? "Votre fournisseur n'envoie aucun programme." : "Votre fournisseur n'envoie pas de programme pour ces chaînes. Essayez une autre catégorie."
   }
   setTimeout(async () => {
-    if (!grid.isConnected || (await api.guideStatus().catch(() => ({}))).step !== 'checking') return
+    if (!grid.isConnected || asks.done || !items.length) return
     notice.hidden = false
     notice.textContent = 'Recherche du programme TV… La première fois, cela peut prendre une minute.'
-    await api.guideStatus(true).catch(() => {})
-    notice.hidden = true
-    explain()
   }, 2500)
 
   const empty = h('p.muted.g-empty', {}, "Aucune chaîne ici. Ajoutez des favoris avec l'étoile, dans Direct.")
@@ -609,6 +613,8 @@ function guidePage(catalog) {
       ? state.user.favorites.filter(i => i.kind === 'live') : catalog.items.filter(i => i.category === view.category)
     cells.forEach(el => el.remove())
     cells.clear()
+    Object.assign(asks, { done: 0, found: 0 })
+    notice.hidden = true
     rows.style.height = `${items.length * GUIDE.row}px`
     empty.hidden = items.length > 0
     grid.hidden = !items.length
@@ -969,7 +975,7 @@ function accountPage() {
       : 'Aucune chaîne proposée par votre fournisseur'
   }, e => { replay.textContent = e.message })
   const guide = h('dd', {}, 'Vérification…')
-  api.guideStatus(true).then(s => { guide.textContent = guideText(s) }, e => { guide.textContent = e.message })
+  api.guideStatus(true).then(s => { guide.textContent = guideText(s) + freeText(s.free) }, e => { guide.textContent = e.message })
   const formats = h('.row')
   const drawFormats = () => formats.replaceChildren(...[['ts', 'MPEG-TS'], ['m3u8', 'HLS']].map(([value, label]) =>
     h(state.user.format === value ? 'button.pill.primary' : 'button.pill', {
