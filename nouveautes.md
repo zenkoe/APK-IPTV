@@ -1,5 +1,6 @@
-- L'application cherche une mise à jour toutes les heures et vous prévient quand il y en a une.
-- Rien ne s'installe sans votre accord : avec « Plus tard », elle vous le rappelle le lendemain.
-- Android : une notification vous prévient même quand l'application est fermée.
+Nouveautés pour Android. La version PC ne change pas.
 
-**PC :** `Iptv-Zko-Setup-1.14.0.exe` · **Android :** `Iptv-Zko-1.14.apk`
+- Nouveau lecteur, dans le même style que sur PC : barre violette, vitesse, audio et sous-titres à portée de main, au doigt comme à la télécommande.
+- Télé et tablette : à la connexion, scannez le QR code pour taper vos codes sur votre téléphone. Les deux appareils doivent être sur le même Wi-Fi.
+
+**PC :** `Iptv-Zko-Setup-1.14.0.exe` · **Android :** `Iptv-Zko-1.15.apk`
