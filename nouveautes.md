@@ -1,6 +1,6 @@
-Nouveautés pour Android. La version PC ne change pas.
+Correction pour Android. La version PC ne change pas.
 
-- Télé : le bouton Retour ne ferme plus l'application par erreur, elle demande d'abord « Voulez-vous vraiment quitter l'application ? ».
-- Télé et tablette : le menu de gauche (Accueil, Direct, Films, Séries, Compte) est plus grand et occupe toute la hauteur de l'écran.
+- Films, séries et chaînes sans son : l'application décode maintenant elle-même le Dolby (AC3, E-AC3, TrueHD) et le DTS, au lieu de compter sur la télé ou la barre de son.
+- Si un son reste illisible, un message le dit.
 
-**PC :** `Iptv-Zko-Setup-1.14.0.exe` · **Android :** `Iptv-Zko-1.16.apk`
+**PC :** `Iptv-Zko-Setup-1.14.0.exe` · **Android :** `Iptv-Zko-1.17.apk`
