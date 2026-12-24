@@ -1,6 +1,7 @@
 'use strict'
 const fs = require('node:fs')
 const { assignNumber } = require('./ui/numbers')
+const { addWatch } = require('./ui/retro')
 
 /** Comptes, favoris, historique et positions, dans un fichier du profil utilisateur. */
 class Store {
@@ -97,6 +98,14 @@ class Store {
   addRecent(id, item) {
     const u = this.user(id)
     u.recents = [item, ...u.recents.filter(r => r.key !== item.key)].slice(0, 60)
+    this.save()
+  }
+
+  /** Temps regardé, pour la rétro de l'année (voir ui/retro.js). */
+  stats(id) { return this.user(id).stats ?? {} }
+
+  addWatch(id, moment) {
+    addWatch(this.user(id).stats ??= {}, moment)
     this.save()
   }
 

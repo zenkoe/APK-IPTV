@@ -94,4 +94,4 @@ function filterChoices(items) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { matching, find, applyFilters, filterChoices }
+if (typeof module !== 'undefined') module.exports = { plain, matching, find, applyFilters, filterChoices }

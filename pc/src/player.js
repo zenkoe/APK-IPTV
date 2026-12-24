@@ -9,6 +9,7 @@ const { Dial } = require('./ui/numbers')
 const { Controls, trackName } = require('./controls')
 const { NextButton, nearEnd } = require('./next')
 const { channelLists } = require('./library')
+const { WatchTimer } = require('./ui/retro')
 const { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles } = require('./languages')
 
 const RETRY_LIVE = 5
@@ -56,6 +57,7 @@ class Player extends EventEmitter {
       numbers: () => this.numbers(),
     })
     this.badge = new DialBadge({ send })
+    this.timer = new WatchTimer(moment => this.store.addWatch(this.session.accountId, moment))
     this.dial = new Dial({
       numbers: () => this.numbers(),
       show: said => this.badge.show(said, this.panel.opened),
@@ -66,6 +68,7 @@ class Player extends EventEmitter {
   /** @param queue entrées {type:'live'|'movie'|'series', id, ext, title, key, item} */
   open(session, queue, index, restart = false) {
     this.savePosition()
+    this.timer.stop()
     Object.assign(this, { session, queue, index, attempts: 0, chosenFor: null })
     if (restart) this.store.setPosition(session.accountId, this.current.key, 0)
     if (!this.mpv?.alive) this.start()
@@ -97,6 +100,7 @@ class Player extends EventEmitter {
     mpv.on('exit', error => {
       if (this.mpv !== mpv) return
       this.savePosition()
+      this.timer.stop()
       this.stopTimers()
       this.panel.close()
       this.dial.cancel()
@@ -277,6 +281,7 @@ class Player extends EventEmitter {
 
   progress(time) {
     this.time = time
+    this.timer.tick(this.current.item, this.current.key, time)
     this.httpError = null
     this.playedSince ??= Date.now()
     this.controls.set({ time, ...(this.controls.state.loading && { loading: false }) })

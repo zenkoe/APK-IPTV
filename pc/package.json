@@ -58,6 +58,7 @@
   },
   "dependencies": {
     "electron-updater": "6.8.11",
-    "koffi": "3.5.1"
+    "koffi": "3.5.1",
+    "qrcode-generator": "2.0.4"
   }
 }

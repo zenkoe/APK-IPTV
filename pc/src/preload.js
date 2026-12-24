@@ -6,7 +6,8 @@ const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'delete
   'latest', 'setCategories', 'toggleReminder',
   'newEpisodes', 'announced', 'unfollow',
   'version', 'checkUpdate', 'installUpdate', 'versions', 'news', 'newsRead',
-  'setStartLast', 'lastChannel', 'expiryRead', 'trailer']
+  'setStartLast', 'lastChannel', 'expiryRead', 'trailer',
+  'setGrouped', 'setQuality', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']
 
 contextBridge.exposeInMainWorld('iptv', {
   ...Object.fromEntries(names.map(name => [name, async (...args) => {
@@ -18,5 +19,6 @@ contextBridge.exposeInMainWorld('iptv', {
   onState: f => ipcRenderer.on('player-state', (_e, s) => f(s)),
   onReminder: f => ipcRenderer.on('reminder', (_e, r) => f(r)),
   onUpdate: f => ipcRenderer.on('update', (_e, s) => f(s)),
+  onPhone: f => ipcRenderer.on('phone', (_e, m) => f(m)),
   onProblem: f => ipcRenderer.on('player-problem', (_e, m) => f(m)),
 })

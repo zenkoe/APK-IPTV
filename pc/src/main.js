@@ -16,13 +16,14 @@ const { mpvKey } = require('./keys')
 const { canEmbed, raise } = require('./native')
 const { Mini } = require('./mini')
 const { Trailer } = require('./trailer')
+const { PhoneKeyboard, localAddress, qr } = require('./phone')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
 app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
 if (!app.requestSingleInstanceLock()) app.exit()
 app.setAppUserModelId('com.iptvplayer.pc') // sans lui, Windows n'affiche pas les notifications
 
-let window, store, player, session, updates, mini, trailer
+let window, store, player, session, updates, mini, trailer, phone
 let quitting = false
 const versions = forSide(require('./nouveautes.json'), 'pc')
 const KINDS = ['live', 'movie', 'series']
@@ -106,6 +107,7 @@ function overview() {
   const reminders = store.reminders(session.accountId)
   return { name, server, username, info: session.info, favorites, numbers: store.numbers(session.accountId), recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
+    grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
     startLast: Boolean(store.data.startLast), warned: store.data.warned === warning() }
 }
 
@@ -191,6 +193,8 @@ async function checkSeries(current) {
   if (session === current && Object.keys(found).length) store.setFollowed(accountId, found)
 }
 
+function closePhone() { phone?.close(); phone = null }
+
 const kindOf = k => { if (!KINDS.includes(k)) throw new Error('type inconnu'); return k }
 
 const handlers = {
@@ -209,7 +213,7 @@ const handlers = {
     if (!account) throw new XtreamError('Ce compte n\'existe plus.')
     return connect(account)
   },
-  disconnect() { player.close(); session = null; store.set('last', null) },
+  disconnect() { player.close(); closePhone(); session = null; store.set('last', null) },
   async deleteAccount(id) {
     store.deleteAccount(id)
     await Catalogs.forget(app.getPath('userData'), id)
@@ -294,6 +298,25 @@ const handlers = {
   setOriginalSound: on => store.set('originalSound', Boolean(on)),
   /** Sons des icônes du menu et de l'accueil. */
   setMenuSounds: on => store.set('menuSounds', Boolean(on)),
+  /** Une seule affiche par film, ou une par version. */
+  setGrouped: on => store.set('grouped', Boolean(on)),
+  /** Qualité de la dernière version choisie sur une fiche : c'est elle qu'on proposera d'abord. */
+  setQuality: quality => store.set('quality', String(quality)),
+  /** Minutes sans rien toucher avant l'écran de veille ; 0 : jamais. */
+  setRest: minutes => store.set('rest', Number(minutes) || 0),
+  setIntro: choice => store.set('intro', ['mute', 'off'].includes(choice) ? choice : 'sound'),
+  /** L'écran de veille ne cache ni une vidéo, ni une bande-annonce, et ne s'affiche que si l'app est devant. */
+  canRest: () => !player.mpv && !trailer.opened && window.isFocused(),
+  /** Page à ouvrir sur le téléphone pour y taper la recherche ; null si ce PC n'est pas sur un réseau. */
+  async openPhone(value) {
+    closePhone()
+    const address = process.env.IPTV_PHONE_ADDRESS ?? localAddress()
+    if (!address) return null
+    const mine = phone = new PhoneKeyboard({ address, value: String(value), onOpen: () => notify('phone', { opened: true }), onText: (text, done) => notify('phone', { text, done }) })
+    try { await mine.open() } catch { throw new XtreamError("Impossible d'ouvrir la page pour le téléphone. Réessayez.") }
+    return { url: mine.url, qr: qr(mine.url), windows: process.platform === 'win32' }
+  },
+  closePhone,
   /** Rubriques dont la colonne des catégories est masquée. */
   setFolded: kinds => store.set('foldedCategories', kinds.map(kindOf)),
   /** Ce qui s'ouvre au démarrage : la dernière chaîne, ou l'accueil. */
@@ -364,7 +387,8 @@ function createWindow() {
     player?.close()
     if (mini.on && player.mpv && !quitting) e.preventDefault() // la croix de la mini-fenêtre ne ferme que la vidéo
   })
-  window.loadFile(path.join(__dirname, 'ui/index.html'))
+  const intro = store.data.intro ?? 'sound'
+  window.loadFile(path.join(__dirname, 'ui/index.html'), { query: intro === 'off' ? {} : { intro } })
 }
 
 /** Numéro système de la fenêtre, pour y montrer la vidéo ; null si le lecteur doit rester à part. */
