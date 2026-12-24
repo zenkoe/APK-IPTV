@@ -49,11 +49,12 @@ const words = text => plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
 const found = service => `SELECT ?p ?pLabel (SAMPLE(?i) AS ?photo) (MAX(?n) AS ?known) WHERE {
   SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org"; ${service} }
-  ?p wdt:P31 wd:Q5; wikibase:sitelinks ?n. ${PLAYS}
+  ?p wdt:P31 wd:Q5; wikibase:sitelinks ?n. ${PLAYS} FILTER NOT EXISTS { ?p wdt:P106 wd:Q488111 }
   OPTIONAL { ?p wdt:P18 ?i }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "${LANGUAGES.join(',')}". }
 } GROUP BY ?p ?pLabel`
 
+// Acteurs (Q488111) et films (Q185529) pour adultes : écartés, l'app se regarde en famille.
 /** Par le début du nom, ou d'un surnom : « bebel » trouve Jean-Paul Belmondo. */
 const byStart = text => found(`wikibase:api "EntitySearch"; wikibase:limit 50; mwapi:search ${quote(text)}; mwapi:language "fr" . ?p wikibase:apiOutputItem mwapi:item .`)
 /** Dans tout le texte, ce qui trouve aussi un nom de famille. Métiers : acteur, de cinéma, de télévision, de doublage, de théâtre, humoriste. */
@@ -62,7 +63,7 @@ const byText = text => found(`wikibase:api "Generator"; wikibase:limit "once"; m
 
 const worksOf = id => `SELECT ?w (SAMPLE(?f) AS ?fr) (SAMPLE(?e) AS ?en) (SAMPLE(?m) AS ?mul) (SAMPLE(?o) AS ?original) (MIN(YEAR(?d)) AS ?year)
   (SAMPLE(?a) AS ?movie) (SAMPLE(?b) AS ?show) (GROUP_CONCAT(DISTINCT ?t; separator=" ") AS ?types) WHERE {
-  ?w wdt:P161|wdt:P725 wd:${id}; wdt:P31 ?t.
+  ?w wdt:P161|wdt:P725 wd:${id}; wdt:P31 ?t. FILTER NOT EXISTS { ?w wdt:P136 wd:Q185529 }
   OPTIONAL { ?w rdfs:label ?f FILTER(LANG(?f) = "fr") } OPTIONAL { ?w rdfs:label ?e FILTER(LANG(?e) = "en") } OPTIONAL { ?w rdfs:label ?m FILTER(LANG(?m) = "mul") }
   OPTIONAL { ?w wdt:P1476 ?o } OPTIONAL { ?w wdt:P577|wdt:P580 ?d }
   OPTIONAL { ?w wdt:P4947 ?a } OPTIONAL { ?w wdt:P4983 ?b }

@@ -4,6 +4,7 @@
     "changes": [
       "Nouveau sur l'accueil : « Mes acteurs », pour retrouver tout de suite la filmographie de vos acteurs préférés.",
       "Pour ajouter un acteur, ouvrez sa page et choisissez « Ajouter à mes acteurs ».",
+      "La recherche d'acteurs et les filmographies écartent les contenus pour adultes.",
       {
         "android": "Correctif : sur la page d'un acteur, l'application pouvait se fermer en revenant sur la flèche Retour."
       }

@@ -1520,7 +1520,7 @@ async function showPerson(person, { back, focus } = {}) {
   const target = focus && body.querySelector(`[data-key="${CSS.escape(focus)}"] .open`)
   const now = document.activeElement
   if (target) target.focus()
-  else if (now === document.body || now.matches('.retour')) body.querySelector('.open')?.focus({ preventScroll: true })
+  else if (now === document.body || now.matches('.retour')) (body.querySelector('.open') ?? star).focus({ preventScroll: true })
 }
 
 // --- Lecture ---
