@@ -1349,12 +1349,13 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     return place
   }
 
-  render(like) // affiché tout de suite, la fiche complète suivra
-  let shown
+  let shown = detailsCache.get(item.key)
+  render(shown ?? like) // affiché tout de suite, la fiche complète suivra
   // Ouverte depuis les favoris, avant l'arrivée des films : versions et saga s'ajoutent ensuite.
   if (!series && !films()) catalogOf('movie').then(() => { if (token === screen) render(shown) }, () => {})
+  if (shown) return
   try {
-    const details = await (detailsCache.get(item.key) ?? api.details(item.kind, item.id))
+    const details = await api.details(item.kind, item.id)
     detailsCache.set(item.key, details)
     shown = details
     if (token === screen) render(details)
@@ -1422,7 +1423,7 @@ async function ofActor(person, kinds = ['movie', 'series'], sure) {
   // Le titre dont on vient en fait partie, même si la base ne le sait pas.
   const own = sure && catalogs[sure.kind]?.index.of.get(sure.key)
   if (own && !found[sure.kind].includes(own)) found[sure.kind].unshift(own)
-  const one = kind => found[kind].flatMap(film => oneEach(film.items, catalogs[kind].index, { quality: state.user.quality }))
+  const one = kind => found[kind].flatMap(film => (kind === 'movie' && state.user.grouped ? oneEach(film.items, catalogs[kind].index, { quality: state.user.quality }) : film.items))
   return { movie: one('movie'), series: one('series'), missing: found.missing, error: works.reason, waiting: lists.find(l => l.reason)?.reason }
 }
 

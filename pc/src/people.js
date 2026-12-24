@@ -15,8 +15,8 @@ const isId = id => /^Q\d+$/.test(id)
 
 /** Adresse d'une photo de Wikimedia, à la bonne taille. */
 function photoOf(url) {
-  const file = /\/Special:FilePath\/(.+)$/.exec(url ?? '')?.[1]
-  return file && !/\.(?:svg|tiff?|pdf|webm|ogv)$/i.test(file) ? `${process.env.IPTV_PHOTOS || 'https://commons.wikimedia.org'}/wiki/Special:FilePath/${file}?width=${PHOTO}` : null
+  if (!url?.includes('/Special:FilePath/') || /\.(?:svg|tiff?|pdf|webm|ogv)$/i.test(url)) return null
+  return `${url.replace('http://commons.wikimedia.org/', 'https://commons.wikimedia.org/')}?width=${PHOTO}`
 }
 
 const PLAYS = 'FILTER EXISTS { ?w wdt:P161 ?p }' // a joué au moins une fois : écarte les homonymes
@@ -72,7 +72,7 @@ const parseCast = rows => labelled(rows)
 const parseSearch = rows => labelled(rows).sort((a, b) => known(b) - known(a)).slice(0, 8).map(r => person(r, value(r, 'pLabel')))
 
 // Séries, mini-séries, feuilletons, dessins animés, émissions ; un épisode seul n'est pas un titre à montrer.
-const SHOWS = new Set(['Q5398426', 'Q1259759', 'Q526877', 'Q581714', 'Q117467246', 'Q15416', 'Q63952888', 'Q3464665', 'Q1366112', 'Q21664088'])
+const SHOWS = new Set(['Q5398426', 'Q1259759', 'Q526877', 'Q581714', 'Q117467246', 'Q15416', 'Q63952888', 'Q1366112', 'Q21664088'])
 const HIDDEN = new Set(['Q21191270', 'Q3464665', 'Q7889', 'Q7725634', 'Q482994', 'Q134556'])
 
 /** Films et séries d'un acteur, du plus récent au plus ancien : { title, titles, year, series, tmdb }. */
