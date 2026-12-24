@@ -197,14 +197,14 @@ async function openLast({ recents }) {
 
 // --- Sons du menu ---
 
-const SOUNDS = { swoosh: new Audio('sounds/swoosh.wav'), tic: new Audio('sounds/tic.wav') }
+const SOUNDS = { open: new Audio('sounds/ouvrir.wav'), move: new Audio('sounds/passer.wav') }
 const MENU = '.tile, .tool, .home > nav button'
 function ring(name) {
   if (!state?.user.sounds) return
   SOUNDS[name].currentTime = 0
   SOUNDS[name].play().catch(() => {}) // PC sans sortie audio
 }
-addEventListener('click', e => { if (e.target.closest?.(MENU)) ring('swoosh') }, true)
+addEventListener('click', e => { if (e.target.closest?.(MENU)) ring('open') }, true)
 
 // --- Catalogues ---
 
@@ -1135,7 +1135,7 @@ async function showDetails(item, season, drawn) {
     const label = on => { favorite.textContent = on ? '★ Retirer des favoris' : '☆ Ajouter aux favoris' }
     label(state.favorites.has(item.key))
     actions.append(favorite)
-    const preview = details?.trailer && h('button.pill', { 'data-id': 'trailer', title: "S'ouvre dans votre navigateur", onclick: () => api.trailer(details.trailer).catch(e => toast(e.message)) }, 'Bande-annonce')
+    const preview = details?.trailer && h('button.pill', { 'data-id': 'trailer', onclick: () => api.trailer(details.trailer, name.title).catch(e => toast(e.message)) }, 'Bande-annonce')
     if (preview) actions.querySelector('[data-id=main]').after(preview)
     if (drawn?.length > 1) actions.append(h('button.pill.lucky', { 'data-id': 'lucky', onclick: () => {
       const [, ...rest] = drawn
@@ -1323,7 +1323,7 @@ addEventListener('keydown', e => {
   if (!to) return
   e.preventDefault()
   to.focus({ focusVisible: true })
-  if (to.matches(MENU)) ring('tic')
+  if (to.matches(MENU)) ring('move')
 })
 addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches?.('select')) { e.preventDefault(); e.target.showPicker() }
@@ -1368,7 +1368,7 @@ function accountPage() {
   const menuSounds = h('.row')
   const drawMenuSounds = () => menuSounds.replaceChildren(...[[true, 'Activés'], [false, 'Coupés']].map(([value, label]) =>
     h(state.user.sounds === value ? 'button.pill.primary' : 'button.pill', {
-      onclick: async () => { await api.setMenuSounds(value); state.user.sounds = value; drawMenuSounds(); ring('swoosh') },
+      onclick: async () => { await api.setMenuSounds(value); state.user.sounds = value; drawMenuSounds(); ring('open') },
     }, label)))
   drawMenuSounds()
   const starts = h('.row')

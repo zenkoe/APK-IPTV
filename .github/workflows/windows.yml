@@ -55,6 +55,7 @@ jobs:
             pc/liste.jpg
             pc/commandes.jpg
             pc/mini.jpg
+            pc/bande-annonce.jpg
             pc/retour.jpg
           if-no-files-found: warn
   publier:

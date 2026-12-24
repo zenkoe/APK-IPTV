@@ -13,6 +13,7 @@ echo "$(jq -r .sha256 android/android.json)  android/$apk" | sha256sum -c -
 news=pc/src/nouveautes.json
 [ "$(jq -r '.[0].version' $news)" = "${tag%.0}" ]
 unzip -p "android/$apk" assets/nouveautes.json | cmp - $news
+unzip -p "android/$apk" assets/trailer.html | cmp - pc/src/trailer.html
 setup="$1/Iptv-Zko-Setup-$version.exe"
 grep -qx "version: $version" "$1/latest.yml"
 [ -s "$setup" ]

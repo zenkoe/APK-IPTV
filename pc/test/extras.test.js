@@ -60,6 +60,14 @@ test('bande-annonce : identifiant ou adresse', () => {
   for (const bad of ['', null, 'null', [], 'https://www.youtube.com/', 'https://exemple.fr/film.mp4']) assert.equal(trailer(bad), null)
 })
 
+test('page de la bande-annonce : comprise par les vieux boîtiers, et prête à recevoir la vidéo', () => {
+  const page = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/trailer.html'), 'utf8')
+  assert.equal(page.split('/*DATA*/null').length, 2)
+  const script = page.slice(page.lastIndexOf('<script>') + 8, page.lastIndexOf('</script>'))
+  new Function('YT', 'document', 'location', 'window', 'return () => {' + script + '}') // se lit sans erreur
+  assert.doesNotMatch(script, /=>|\b(?:let|const|async)\b|`|\?\./)
+})
+
 test('mini-fenêtre : place retenue si elle est encore à l\'écran', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1040 }, size = { width: 496, height: 309 }
   assert.deepEqual(spot(undefined, area, size), { x: 1408, y: 715, ...size })
