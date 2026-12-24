@@ -1182,7 +1182,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     const poster = item.image ?? details?.image
     const rating = details?.rating ?? item.rating
     // Plusieurs versions : le titre est celui du film, et leurs boutons disent le reste.
-    const film = !series && films()?.of.get(item.key)
+    const film = series ? null : films()?.of.get(item.key)
     const several = film?.items.length > 1
     const chips = [details?.date?.slice(0, 4) || (several && film.year), details?.duration && readableDuration(details.duration), rating && `★ ${rating}`]
     const actions = h('.row')

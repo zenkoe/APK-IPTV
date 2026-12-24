@@ -66,7 +66,17 @@ async function main() {
   if (!result.value.includes('Ça commence sur Chaîne test')) throw new Error("le rappel ne s'est pas affiché")
   await channelPanel(expression => call('Runtime.evaluate', { expression }))
   await trailer(expression => call('Runtime.evaluate', { expression }))
+  await sheets(expression => call('Runtime.evaluate', { expression, awaitPromise: true }))
   if (errors.includes('notification refusée')) throw new Error('Windows a refusé la notification')
+}
+
+/** Les fiches d'un film et d'une série s'ouvrent. */
+async function sheets(evaluate) {
+  for (const kind of ['movie', 'series']) {
+    const { result, exceptionDetails } = await evaluate(`showDetails({ kind: '${kind}', id: '1', key: '${kind}:1', name: 'Essai de fiche', image: null }).then(() => document.querySelector('.fiche h1').innerText)`)
+    if (result.value !== 'Essai de fiche') throw new Error(`la fiche ${kind} ne s'ouvre pas : ${exceptionDetails?.exception?.description ?? result.value}`)
+    console.log(`ok : fiche ${kind}`)
+  }
 }
 
 /** Bande-annonce : le lecteur de YouTube s'ouvre dans l'app et Échap le ferme. La lecture dépend de YouTube : elle est notée, sans bloquer. */

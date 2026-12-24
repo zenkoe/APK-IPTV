@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.29",
+    "changes": [
+      {
+        "pc": "Correctif : les fiches des séries s'ouvrent à nouveau."
+      },
+      {
+        "android": "Même numéro que la version PC, qui reçoit un correctif : rien ne change ici."
+      }
+    ]
+  },
+  {
     "version": "1.28",
     "changes": [
       "Des affiches de films et de séries plus petites : on en voit bien plus d'un coup à l'écran.",
