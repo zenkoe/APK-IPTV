@@ -319,8 +319,11 @@ let left = null
 function land(place) {
   const cells = [...place.querySelectorAll('.cell')]
   const shown = cells.filter(c => c.offsetTop >= place.scrollTop)
-  const cell = cells.find(c => c.dataset.key === left) ?? shown.sort((a, b) => a.offsetTop - b.offsetTop || a.offsetLeft - b.offsetLeft)[0]
-  cell?.querySelector('.open').focus({ preventScroll: cell.dataset.key !== left })
+  // Une autre version choisie sur la fiche peut avoir pris la place de l'affiche ouverte.
+  const film = left && state.user.grouped && films()?.of.get(left)
+  const back = cells.find(c => c.dataset.key === left) ?? (film && cells.find(c => films().of.get(c.dataset.key) === film))
+  const cell = back || shown.sort((a, b) => a.offsetTop - b.offsetTop || a.offsetLeft - b.offsetLeft)[0]
+  cell?.querySelector('.open').focus({ preventScroll: !back })
   left = null
   return Boolean(cell)
 }

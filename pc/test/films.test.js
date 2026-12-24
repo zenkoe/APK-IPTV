@@ -72,4 +72,7 @@ test('toute la saga, du plus ancien au plus récent', () => {
   assert.deepEqual(of('Moi, moche et méchant'), ['Moi, moche et méchant 2'])
   assert.deepEqual(of('New York 1997'), [])
   assert.deepEqual(of('Spider-Man 2'), ['Spider-Man : No Way Home'])
+  // Sans toutes les années, l'ordre des numéros.
+  const taxis = [film('Taxi 10'), film('Taxi 2', 2000), film('Taxi'), film('Taxi 3')]
+  assert.deepEqual(saga(taxis[2], filmIndex(taxis)).map(i => i.name), ['Taxi 2', 'Taxi 3', 'Taxi 10'])
 })

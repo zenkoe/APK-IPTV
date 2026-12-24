@@ -141,9 +141,9 @@
     const same = new Set([...index.films.filter(f => f.saga.base === base), ...(named.length > 2 ? named : [])])
     same.delete(film)
     const abroad = foreign(item.name, film.names[item.category])
-    return [...same].map(f => ({ film: f, item: best(f.items, f.names, quality) }))
-      .filter(({ film: f, item: i }) => abroad || !foreign(i.name, f.names[i.category]))
-      .sort((a, b) => (a.film.year && b.film.year ? a.film.year - b.film.year : 0) || a.film.title.localeCompare(b.film.title, 'fr', { numeric: true, sensitivity: 'base' }))
+    const list = [...same].map(f => ({ film: f, item: best(f.items, f.names, quality) })).filter(({ film: f, item: i }) => abroad || !foreign(i.name, f.names[i.category]))
+    const dated = list.every(s => s.film.year)
+    return list.sort((a, b) => (dated ? a.film.year - b.film.year : 0) || a.film.title.localeCompare(b.film.title, 'fr', { numeric: true, sensitivity: 'base' }))
       .slice(0, 24).map(s => s.item)
   }
 
