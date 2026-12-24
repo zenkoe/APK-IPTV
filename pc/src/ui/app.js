@@ -490,13 +490,13 @@ function catalogPage(kind, catalog, place) {
       if (!found?.length || items().length) return
       // Aucun titre de ce nom : les films ou les séries de cet acteur.
       const query = view.query
-      const his = await ofActor(found[0], [kind]).catch(() => null)
-      if (query !== view.query || !list.isConnected || !his?.[kind].length || items().length) return
+      const his = await firstOf(found, [kind])
+      if (query !== view.query || !list.isConnected || !his || items().length) return
       const { sort, year, genre, rating } = view.filters
       const kept = applyFilters(his[kind], { sort, year, genre, rating })
       if (!kept.length) return
       filters.count(kept.length)
-      faces.append(h('p.muted', {}, `${NAV[kind]} avec ${found[0].name}`))
+      faces.append(h('p.muted', {}, `${NAV[kind]} avec ${his.actor.name}`))
       virtualList(list, kept, kind, view)
       if (document.activeElement === document.body) land(list)
     })
@@ -1145,10 +1145,9 @@ function searchPage() {
       ...(found.length ? found : [h('p.muted', {}, `Aucun résultat pour « ${query} ».`)]))
     if (back) { back = false; land(results) }
     if (found.length) return
-    const [actor] = await actors ?? []
-    const his = actor && await ofActor(actor).catch(() => null)
-    if (token !== screen || query !== state.query.trim() || !his || !(his.movie.length + his.series.length)) return
-    results.replaceChildren(h('p.muted', {}, `Films et séries avec ${actor.name}`), ...shelves([...his.movie, ...his.series]))
+    const his = await firstOf(await actors ?? [])
+    if (token !== screen || query !== state.query.trim() || !his) return
+    results.replaceChildren(h('p.muted', {}, `Films et séries avec ${his.actor.name}`), ...shelves([...his.movie, ...his.series]))
     if (document.activeElement === document.body) land(results)
   }
 
@@ -1372,11 +1371,29 @@ const detailsCache = new Map()
 function portrait({ name, photo }) {
   const box = h('.portrait', {}, h('span', {}, initials(name)))
   if (photo) {
-    const img = h('img', { alt: '', onerror: () => img.remove() })
-    img.src = photo
+    const img = h('img', { alt: '' })
     box.append(img)
+    loadPhoto(img, photo)
   }
   return box
+}
+
+const photos = { busy: 0, waiting: [] }
+/** Quatre photos à la fois, et avec patience : Wikimedia refuse un moment ceux qui demandent trop vite. */
+function loadPhoto(img, url) {
+  const next = () => { while (photos.busy < 4 && photos.waiting.length) { photos.busy++; photos.waiting.shift()() } }
+  const addresses = [url, url, url, otherPhoto(url)]
+  let tried = 0
+  const go = () => { img.src = addresses[tried] }
+  const over = () => { photos.busy--; next() }
+  img.onload = over
+  img.onerror = () => {
+    over()
+    if (++tried === addresses.length) return img.remove()
+    setTimeout(() => { photos.waiting.push(go); next() }, 1200 * tried)
+  }
+  photos.waiting.push(go)
+  next()
 }
 
 const castCache = new Map()
@@ -1425,6 +1442,15 @@ async function ofActor(person, kinds = ['movie', 'series'], sure) {
   if (own && !found[sure.kind].includes(own)) found[sure.kind].unshift(own)
   const one = kind => found[kind].flatMap(film => (kind === 'movie' && state.user.grouped ? oneEach(film.items, catalogs[kind].index, { quality: state.user.quality }) : film.items))
   return { movie: one('movie'), series: one('series'), missing: found.missing, error: works.reason, waiting: lists.find(l => l.reason)?.reason }
+}
+
+/** Titres du premier de ces acteurs que le catalogue connaisse ; null s'il n'y en a pas parmi les plus connus. */
+async function firstOf(actors, kinds) {
+  for (const actor of actors.slice(0, 3)) {
+    const his = await ofActor(actor, kinds).catch(() => null)
+    if (his && his.movie.length + his.series.length) return { ...his, actor }
+  }
+  return null
 }
 
 /** Page d'un acteur : ses titres dans le catalogue, puis le reste de sa filmographie. */

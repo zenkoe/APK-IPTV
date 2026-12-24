@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.30",
+    "changes": [
+      "Les acteurs s'affichent sous chaque film et chaque série, avec leur photo.",
+      "Choisissez un acteur pour voir toute sa filmographie : d'abord ses titres dans votre catalogue, puis les autres.",
+      "La recherche trouve aussi les acteurs, dans Films, Séries et Recherche."
+    ]
+  },
+  {
     "version": "1.29",
     "changes": [
       {

@@ -1,9 +1,9 @@
 'use strict'
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { People, photoOf, parseNames, parseCast, parseWorks } = require('../src/people')
+const { People, photoOf, parseNames, parseCast, parseSearch, parseWorks } = require('../src/people')
 const { filmIndex } = require('../src/ui/films')
-const { titleTable, filmography, castNames, initials } = require('../src/ui/actors')
+const { titleTable, filmography, castNames, initials, otherPhoto } = require('../src/ui/actors')
 
 const row = values => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { value: String(v) }]))
 const entity = id => `http://www.wikidata.org/entity/${id}`
@@ -15,7 +15,10 @@ test('noms des acteurs donnés par le fournisseur', () => {
 })
 
 test('photo de Wikimedia, à la bonne taille', () => {
-  assert.equal(photoOf('http://commons.wikimedia.org/wiki/Special:FilePath/Vin%20Diesel.jpg'), 'https://commons.wikimedia.org/wiki/Special:FilePath/Vin%20Diesel.jpg?width=250')
+  // Adresses relevées sur Wikimedia.
+  const direct = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Vin_Diesel_2013.jpg/250px-Vin_Diesel_2013.jpg'
+  assert.equal(photoOf('http://commons.wikimedia.org/wiki/Special:FilePath/Vin%20Diesel%202013.jpg'), direct)
+  assert.equal(otherPhoto(direct), 'https://commons.wikimedia.org/wiki/Special:FilePath/Vin_Diesel_2013.jpg?width=250')
   assert.equal(photoOf('http://commons.wikimedia.org/wiki/Special:FilePath/Signature.svg'), null)
   assert.equal(photoOf(undefined), null)
 })
@@ -26,6 +29,16 @@ test('chaque nom retrouve la personne la plus connue, dans l\'ordre du fournisse
   assert.deepEqual(parseCast([row({ p: entity('Q3'), pLabel: 'Q3', known: 9 }), row({ p: entity('Q4'), pLabel: 'B', known: 5 }), row({ p: entity('Q5'), pLabel: 'A', known: 1, rank: 1 })]).map(p => p.name), ['A', 'B'])
 })
 
+test('recherche : les plus connus d\'abord, par le nom, le surnom ou le nom de famille', async () => {
+  const start = [row({ p: entity('Q1'), pLabel: 'Bebel Gilberto', known: 20 }), row({ p: entity('Q2'), pLabel: 'Jean-Paul Belmondo', known: 70 })]
+  assert.deepEqual(parseSearch(start, [], 'bebel').map(p => p.name), ['Jean-Paul Belmondo', 'Bebel Gilberto'])
+  const text = [row({ p: entity('Q3'), pLabel: 'Georges Méliès', known: 90 }), row({ p: entity('Q2'), pLabel: 'Jean-Paul Belmondo', known: 70 })]
+  assert.deepEqual(parseSearch(start.slice(1), text, 'belmon').map(p => p.name), ['Jean-Paul Belmondo'])
+  // L'une des deux questions peut échouer.
+  const people = new People(async (url, { body }) => { const start = body.includes('EntitySearch'); return { ok: start, status: 500, json: async () => ({ results: { bindings: [row({ p: entity('Q2'), pLabel: 'Omar Sy', known: 9 })] } }) } })
+  assert.deepEqual((await people.search('Omar  SY')).map(p => p.id), ['Q2'])
+})
+
 test('filmographie, du plus récent au plus ancien, sans les épisodes seuls', () => {
   const works = parseWorks([
     row({ w: entity('Q10'), fr: 'Riddick', year: 2013, types: entity('Q11424') }),
@@ -33,8 +46,12 @@ test('filmographie, du plus récent au plus ancien, sans les épisodes seuls', (
     row({ w: entity('Q12'), en: 'Une série', year: 2016, show: 5, types: `${entity('Q5398426')} ${entity('Q1')}` }),
     row({ w: entity('Q13'), fr: 'Un épisode', year: 2020, types: entity('Q21191270') }),
     row({ w: entity('Q14'), types: entity('Q11424') }),
+    row({ w: entity('Q15'), fr: 'Un sketch', year: 2011, types: entity('Q110039749') }),
+    row({ w: entity('Q16'), fr: 'Projet sans date', types: entity('Q11424') }),
+    row({ w: entity('Q17'), fr: 'Riddick', year: 2013, movie: 87421, types: entity('Q11424') }),
+    row({ w: entity('Q18'), fr: 'Projet annoncé', movie: 9, types: entity('Q18011172') }),
   ])
-  assert.deepEqual(works.map(w => [w.title, w.year, w.series, w.tmdb]), [['Fast & Furious X', 2023, false, '385687'], ['Une série', 2016, true, '5'], ['Riddick', 2013, false, null]])
+  assert.deepEqual(works.map(w => [w.title, w.year, w.series, w.tmdb]), [['Fast & Furious X', 2023, false, '385687'], ['Une série', 2016, true, '5'], ['Riddick', 2013, false, null], ['Projet annoncé', 0, false, '9']])
   assert.deepEqual(works[0].titles, ['Fast & Furious X', 'Fast X'])
 })
 

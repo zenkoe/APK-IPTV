@@ -3,6 +3,7 @@
 
 const SERVICE = 'https://query.wikidata.org/sparql'
 const USER_AGENT = 'IPTVPlayer/1.0 (Windows)'
+const { createHash } = require('node:crypto')
 const { castNames } = require('./ui/actors')
 const LANGUAGES = ['fr', 'mul', 'en']
 const PHOTO = 250 // une des largeurs que Wikimedia garde prêtes
@@ -13,10 +14,19 @@ const plain = s => s.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase().trim
 const idOf = uri => /Q\d+$/.exec(uri ?? '')?.[0] ?? null
 const isId = id => /^Q\d+$/.test(id)
 
-/** Adresse d'une photo de Wikimedia, à la bonne taille. */
+/**
+ * Adresse directe de la petite version d'une photo de Wikimedia. Son rangement suit l'empreinte du nom du fichier ;
+ * l'adresse donnée par Wikidata y mène aussi, mais en trois demandes, et le site en refuse vite trop à la fois.
+ */
 function photoOf(url) {
-  if (!url?.includes('/Special:FilePath/') || /\.(?:svg|tiff?|pdf|webm|ogv)$/i.test(url)) return null
-  return `${url.replace('http://commons.wikimedia.org/', 'https://commons.wikimedia.org/')}?width=${PHOTO}`
+  const at = url?.indexOf('/Special:FilePath/') ?? -1
+  if (at < 0 || /\.(?:svg|tiff?|pdf|webm|ogv)$/i.test(url)) return null
+  if (!url.includes('//commons.wikimedia.org/')) return url // pour les essais
+  let name = decodeURIComponent(url.slice(at + 18)).replace(/ /g, '_')
+  name = name[0].toUpperCase() + name.slice(1)
+  const sum = createHash('md5').update(name).digest('hex')
+  const file = encodeURIComponent(name)
+  return `https://thumb.wikimedia.org/wikipedia/commons/thumb/${sum[0]}/${sum.slice(0, 2)}/${file}/${PHOTO}px-${file}`
 }
 
 const PLAYS = 'FILTER EXISTS { ?w wdt:P161 ?p }' // a joué au moins une fois : écarte les homonymes
@@ -34,19 +44,24 @@ const byTitle = (tmdb, series) => `SELECT ?p ?pLabel (SAMPLE(?i) AS ?photo) (MAX
   SERVICE wikibase:label { bd:serviceParam wikibase:language "${LANGUAGES.join(',')}". }
 } GROUP BY ?p ?pLabel`
 
-const bySearch = text => `SELECT ?p ?pLabel (SAMPLE(?i) AS ?photo) (MAX(?n) AS ?known) WHERE {
-  SERVICE wikibase:mwapi {
-    bd:serviceParam wikibase:endpoint "www.wikidata.org"; wikibase:api "EntitySearch"; wikibase:limit 30.
-    bd:serviceParam mwapi:search ${quote(text)}; mwapi:language "fr". ?p wikibase:apiOutputItem mwapi:item.
-  }
+const words = text => plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
+const found = service => `SELECT ?p ?pLabel (SAMPLE(?i) AS ?photo) (MAX(?n) AS ?known) WHERE {
+  SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org"; ${service} }
   ?p wdt:P31 wd:Q5; wikibase:sitelinks ?n. ${PLAYS}
   OPTIONAL { ?p wdt:P18 ?i }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "${LANGUAGES.join(',')}". }
 } GROUP BY ?p ?pLabel`
 
+/** Par le début du nom, ou d'un surnom : « bebel » trouve Jean-Paul Belmondo. */
+const byStart = text => found(`wikibase:api "EntitySearch"; wikibase:limit 50; mwapi:search ${quote(text)}; mwapi:language "fr" . ?p wikibase:apiOutputItem mwapi:item .`)
+/** Dans tout le texte, ce qui trouve aussi un nom de famille. Métiers : acteur, de cinéma, de télévision, de doublage, de théâtre, humoriste. */
+const byText = text => found(`wikibase:api "Generator"; wikibase:limit "once"; mwapi:generator "search"; mwapi:gsrlimit "50";
+    mwapi:gsrsearch "${words(text).join(' ')}* haswbstatement:P106=Q33999|P106=Q10800557|P106=Q10798782|P106=Q2405480|P106=Q2259451|P106=Q245068" . ?p wikibase:apiOutputItem mwapi:title .`)
+
 const worksOf = id => `SELECT ?w (SAMPLE(?f) AS ?fr) (SAMPLE(?e) AS ?en) (SAMPLE(?m) AS ?mul) (SAMPLE(?o) AS ?original) (MIN(YEAR(?d)) AS ?year)
   (SAMPLE(?a) AS ?movie) (SAMPLE(?b) AS ?show) (GROUP_CONCAT(DISTINCT ?t; separator=" ") AS ?types) WHERE {
-  ?w wdt:P161 wd:${id}; wdt:P31 ?t.
+  ?w wdt:P161|wdt:P725 wd:${id}; wdt:P31 ?t.
   OPTIONAL { ?w rdfs:label ?f FILTER(LANG(?f) = "fr") } OPTIONAL { ?w rdfs:label ?e FILTER(LANG(?e) = "en") } OPTIONAL { ?w rdfs:label ?m FILTER(LANG(?m) = "mul") }
   OPTIONAL { ?w wdt:P1476 ?o } OPTIONAL { ?w wdt:P577|wdt:P580 ?d }
   OPTIONAL { ?w wdt:P4947 ?a } OPTIONAL { ?w wdt:P4983 ?b }
@@ -69,21 +84,38 @@ function parseNames(rows, names) {
 const labelled = rows => rows.filter(r => idOf(value(r, 'p')) && value(r, 'pLabel') && !isId(value(r, 'pLabel')))
 const parseCast = rows => labelled(rows)
   .sort((a, b) => (Number(value(a, 'rank')) || 999) - (Number(value(b, 'rank')) || 999) || known(b) - known(a)).slice(0, 20).map(r => person(r, value(r, 'pLabel')))
-const parseSearch = rows => labelled(rows).sort((a, b) => known(b) - known(a)).slice(0, 8).map(r => person(r, value(r, 'pLabel')))
 
-// Séries, mini-séries, feuilletons, dessins animés, émissions ; un épisode seul n'est pas un titre à montrer.
-const SHOWS = new Set(['Q5398426', 'Q1259759', 'Q526877', 'Q581714', 'Q117467246', 'Q15416', 'Q63952888', 'Q1366112', 'Q21664088'])
-const HIDDEN = new Set(['Q21191270', 'Q3464665', 'Q7889', 'Q7725634', 'Q482994', 'Q134556'])
+/** Les plus connus d'abord. La recherche dans tout le texte ramène aussi des gens d'un autre nom : écartés. */
+function parseSearch(start, text, wanted) {
+  const all = words(wanted)
+  const named = name => { const own = words(name); return all.every(w => own.some(o => o.startsWith(w))) }
+  const rows = [...labelled(start), ...labelled(text).filter(r => named(value(r, 'pLabel')))]
+  return rows.filter((r, i) => rows.findIndex(o => value(o, 'p') === value(r, 'p')) === i)
+    .sort((a, b) => known(b) - known(a)).slice(0, 8).map(r => person(r, value(r, 'pLabel')))
+}
 
-/** Films et séries d'un acteur, du plus récent au plus ancien : { title, titles, year, series, tmdb }. */
+// Genres de Wikidata. Séries, mini-séries, séries d'animation, web-séries, émissions…
+const SHOWS = new Set(['Q5398426', 'Q1259759', 'Q117467246', 'Q581714', 'Q526877', 'Q15416', 'Q63952888', 'Q1186399', 'Q113791292'])
+// Films, films d'animation, téléfilms, courts métrages, éditions spéciales, documentaires.
+const FILMS = new Set(['Q11424', 'Q24869', 'Q202866', 'Q29168811', 'Q20650540', 'Q506240', 'Q24862', 'Q17517379', 'Q1261214', 'Q93204'])
+// Épisodes, saisons et pilotes : ce ne sont pas des titres à part.
+const PARTS = new Set(['Q21191270', 'Q116048824', 'Q3464665', 'Q29197', 'Q653916'])
+
+/**
+ * Films et séries d'un acteur, du plus récent au plus ancien : { title, titles, year, series, tmdb }.
+ * Le reste est écarté : sketchs, clips, jeux, personnages, sagas entières, projets sans date.
+ */
 function parseWorks(rows) {
-  const works = rows.map(row => {
-    const titles = [...new Set(['fr', 'mul', 'original', 'en'].map(n => value(row, n)).filter(Boolean))]
+  const seen = new Set()
+  return rows.map(row => {
+    const titles = [...new Set(['fr', 'mul', 'en', 'original'].map(n => value(row, n)).filter(Boolean))]
     const types = (value(row, 'types') ?? '').split(' ').map(idOf)
-    const series = types.some(t => SHOWS.has(t)) || Boolean(value(row, 'show') && !value(row, 'movie'))
-    return { title: titles[0], titles, year: Number(value(row, 'year')) || 0, series, tmdb: value(row, series ? 'show' : 'movie'), hidden: types.some(t => HIDDEN.has(t)) }
-  })
-  return works.filter(w => w.title && !w.hidden).map(({ hidden, ...work }) => work).sort((a, b) => (b.year || 9999) - (a.year || 9999) || a.title.localeCompare(b.title, 'fr'))
+    const is = kinds => types.some(t => kinds.has(t))
+    const series = is(SHOWS) || Boolean(value(row, 'show') && !value(row, 'movie'))
+    const work = { title: titles[0], titles, year: Number(value(row, 'year')) || 0, series, tmdb: value(row, series ? 'show' : 'movie') }
+    return work.title && !is(PARTS) && (work.tmdb || work.year && (series || is(FILMS))) ? work : null
+  }).filter(Boolean).sort((a, b) => b.year - a.year || a.title.localeCompare(b.title, 'fr'))
+    .filter(w => { const same = `${w.title} ${w.year} ${w.series}`; return !seen.has(same) && seen.add(same) })
 }
 
 class People {
@@ -120,8 +152,11 @@ class People {
   }
 
   async search(text) {
-    const wanted = String(text).replace(/\s+/g, ' ').trim().slice(0, 60)
-    return wanted.length > 2 && /\p{L}/u.test(wanted) ? parseSearch(await this.ask(bySearch(wanted.toLowerCase()))) : []
+    const wanted = String(text).replace(/\s+/g, ' ').trim().slice(0, 60).toLowerCase()
+    if (wanted.length < 3 || !/\p{L}/u.test(wanted)) return []
+    const [start, all] = await Promise.allSettled([this.ask(byStart(wanted)), this.ask(byText(wanted))])
+    if (!start.value && !all.value) throw start.reason
+    return parseSearch(start.value ?? [], all.value ?? [], wanted)
   }
 
   async works(id) { return isId(id) ? parseWorks(await this.ask(worksOf(id))) : [] }

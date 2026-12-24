@@ -61,7 +61,13 @@
   /** « Vin Diesel » donne « VD », à la place d'une photo. */
   const initials = name => name.split(/[\s-]+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0].toUpperCase()).filter((_, i, all) => i === 0 || i === all.length - 1).join('')
 
-  const actors = { titleTable, filmography, castNames, initials }
+  /** Autre adresse d'une photo de Wikimedia, plus lente mais sûre : si l'adresse directe ne marche pas. */
+  const otherPhoto = url => {
+    const [, width, file] = /\/thumb\/.*\/(\d+)px-([^/]+)$/.exec(url) ?? []
+    return file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=${width}` : url
+  }
+
+  const actors = { otherPhoto, titleTable, filmography, castNames, initials }
   if (typeof module !== 'undefined') module.exports = actors
   else Object.assign(globalThis, actors)
 }
