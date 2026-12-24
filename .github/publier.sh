@@ -9,6 +9,10 @@ apk=$(jq -r .file android/android.json)
 tag=$(printf '%s\n' "$name.0" "$version" | sort -V | tail -1)
 echo "$(jq -r .sha256 android/android.json)  android/$apk" | sha256sum -c -
 [ "$(stat -c%s "android/$apk")" = "$(jq -r .size android/android.json)" ]
+# Les deux applications et la page de la version donnent le même résumé.
+news=pc/src/nouveautes.json
+[ "$(jq -r '.[0].version' $news)" = "${tag%.0}" ]
+unzip -p "android/$apk" assets/nouveautes.json | cmp - $news
 setup="$1/Iptv-Zko-Setup-$version.exe"
 grep -qx "version: $version" "$1/latest.yml"
 [ -s "$setup" ]
@@ -16,6 +20,11 @@ if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$tag" >/dev/null 2>&1; then
   echo "::notice::La version $tag est déjà en ligne : rien à faire."
   exit 0
 fi
+notes=$(mktemp)
+{
+  jq -r '.[0].changes[] | if type == "string" then "- " + . else to_entries[] | "- **" + {pc: "PC", android: "Télé et Android"}[.key] + " :** " + .value end' $news
+  printf '\n**PC :** `%s` · **Android :** `%s`\n' "$(basename "$setup")" "$apk"
+} > "$notes"
 # Créée en brouillon, puis visible quand tous les fichiers y sont.
-gh release create "v$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Iptv-Zko ${tag%.0}" --notes-file nouveautes.md \
+gh release create "v$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Iptv-Zko ${tag%.0}" --notes-file "$notes" \
   "$setup" "$1/latest.yml" "android/$apk" android/android.json

@@ -52,6 +52,13 @@ async function main() {
   }
   await sleep(2000)
   console.log(result.value)
+  // Compte venu d'une ancienne version : l'app résume ce qui a changé, une fois.
+  const news = expression => call('Runtime.evaluate', { expression }).then(r => r.result.value)
+  if (!(await news("document.querySelector('.whats-new')?.innerText ?? ''")).includes(`Version ${require('../src/nouveautes.json')[0].version}`)) throw new Error("le résumé de la mise à jour ne s'affiche pas")
+  const summary = await call('Page.captureScreenshot')
+  fs.writeFileSync('resume.png', Buffer.from(summary.data, 'base64'))
+  await news("document.querySelector('.whats-new button').click()")
+  await sleep(500)
   const shot = await call('Page.captureScreenshot')
   fs.writeFileSync('fenetre.png', Buffer.from(shot.data, 'base64'))
   if (!result.value.includes('Compte de test')) throw new Error('le compte enregistré est introuvable')

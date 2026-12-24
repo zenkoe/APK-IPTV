@@ -50,6 +50,7 @@ jobs:
           name: capture-fenetre
           path: |
             pc/fenetre.png
+            pc/resume.png
             pc/lecteur.jpg
             pc/liste.jpg
             pc/commandes.jpg

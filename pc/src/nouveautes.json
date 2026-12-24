@@ -1,0 +1,42 @@
+[
+  {
+    "version": "1.24",
+    "changes": [
+      "Après une mise à jour, l'application résume ce qui a changé depuis la version que vous aviez, même si vous en avez sauté plusieurs.",
+      "Pour relire ce résumé : Compte, puis « Quoi de neuf »."
+    ]
+  },
+  {
+    "version": "1.23",
+    "changes": [
+      {
+        "pc": "Mettez vos chaînes sur les numéros que vous voulez, par exemple M6 sur le 1 : cliquez sur « N° » à côté d'une chaîne. Tapez ensuite le numéro pour la regarder.",
+        "android": "Mettez vos chaînes sur les numéros que vous voulez, par exemple M6 sur le 1 : appuyez longuement sur une chaîne, puis « Donner un numéro ». Tapez ensuite le numéro pour la regarder."
+      },
+      "« Mes chaînes » commence par vos chaînes numérotées, dans l'ordre.",
+      "Lecteur : en direct, le titre et les heures de l'émission s'affichent, avec celle qui suit.",
+      { "android": "Corrigé : à la télécommande, l'appui long sur OK marche dans les listes, aussi pour ajouter un favori." }
+    ]
+  },
+  {
+    "version": "1.22",
+    "changes": [
+      "Films, Séries et Direct s'ouvrent presque tout de suite, car vos listes sont gardées sur l'appareil.",
+      "Des petits sons dans le menu et sur l'accueil. Ils se coupent dans Compte, « Sons du menu »."
+    ]
+  },
+  {
+    "version": "1.21.1",
+    "changes": [
+      { "pc": "Nouvelle fiche des films et des séries, en largeur, avec les épisodes en vignettes." },
+      { "pc": "Menu de gauche plus grand, et un bouton pour masquer les catégories." },
+      { "pc": "Son en français choisi tout seul quand il existe, sinon sous-titres français." }
+    ]
+  },
+  {
+    "version": "1.21",
+    "changes": [
+      { "android": "Corrigé : des films et des séries refusés avec l'erreur 503. L'application attend que le serveur libère la place." }
+    ]
+  }
+]

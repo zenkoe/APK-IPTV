@@ -7,6 +7,7 @@ const { Store } = require('./store')
 const { Player, liveEntry } = require('./player')
 const { arrange, latest, sortReminders } = require('./library')
 const { Catalogs } = require('./catalogs')
+const { forSide, unseen } = require('./changes')
 const { MAX_NUMBER, myChannels } = require('./ui/numbers')
 const followed = require('./followed')
 const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
@@ -20,6 +21,7 @@ if (!app.requestSingleInstanceLock()) app.exit()
 app.setAppUserModelId('com.iptvplayer.pc') // sans lui, Windows n'affiche pas les notifications
 
 let window, store, player, session, updates
+const versions = forSide(require('./nouveautes.json'), 'pc')
 const KINDS = ['live', 'movie', 'series']
 
 const crypt = {
@@ -212,6 +214,14 @@ const handlers = {
     try { return await updates.check() } catch { throw new XtreamError('Vérification impossible pour le moment. Réessayez plus tard.') }
   },
   installUpdate() { updates?.install() },
+  versions: () => versions,
+  /** Ce qui a changé depuis la dernière version ouverte sur ce PC. */
+  news() {
+    const list = unseen(versions, app.getVersion(), store.data.seen, store.accounts().length > 0)
+    if (!list.length) store.set('seen', app.getVersion())
+    return { list, since: store.data.seen }
+  },
+  newsRead() { store.set('seen', app.getVersion()) },
   overview,
   /** `known` : numéro du catalogue que la page a déjà ; inutile de lui renvoyer des dizaines de milliers de titres. */
   async catalog(kind, refresh, known) {

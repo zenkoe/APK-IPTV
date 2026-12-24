@@ -898,6 +898,28 @@ function updateLine() {
   return line
 }
 
+/** Ce qui a changé, version par version. */
+function showNews(title, list, onRead) {
+  const versions = h('.versions', {}, list.map(v => [h('h2', {}, `Version ${v.version}`), h('ul', {}, v.changes.map(c => h('li', {}, c)))]).flat())
+  const box = h('dialog.programme.whats-new', {
+    onclose: () => { box.remove(); onRead?.() },
+    // Un seul bouton : les flèches font défiler le texte.
+    onkeydown: e => {
+      const step = { ArrowDown: 90, ArrowUp: -90 }[e.key]
+      if (step) { e.preventDefault(); versions.scrollBy({ top: step, behavior: 'smooth' }) }
+    },
+  }, h('div', {}, h('h1', {}, title), versions, h('button.pill.primary', { autofocus: true, onclick: () => box.close() }, 'Compris')))
+  document.body.append(box)
+  box.showModal()
+}
+
+/** Après une mise à jour, une seule fois : le résumé depuis la version d'avant. */
+async function welcomeNews() {
+  const { list, since } = await api.news()
+  if (!list.length) return
+  showNews(since ? `Ce qui a changé depuis la version ${since.replace(/\.0$/, '')}` : 'Quoi de neuf', list, api.newsRead)
+}
+
 /** Mise à jour prête : elle ne s'installe que si on le demande. */
 function announceUpdate({ version }) {
   document.querySelector('.announce.new-version')?.remove()
@@ -1291,7 +1313,7 @@ function accountPage() {
   const keys = [
     ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['Échap', "Quitter le plein écran, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
     ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
-    ['Tab ou clic droit', 'Liste des chaînes'], ['Entrée', "Épisode suivant, quand le bouton s'affiche"],
+    ['Tab ou clic droit', 'Liste des chaînes'], ['0 à 9', 'Chaîne par son numéro'], ['Entrée', "Épisode suivant, quand le bouton s'affiche"],
     ['Espace', 'Pause'], ['M', 'Couper le son'], ['A / S', 'Piste audio, sous-titres'], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
   ]
   return h('.page', {},
@@ -1314,7 +1336,8 @@ function accountPage() {
     h('.row', {},
       h('button.pill', { onclick: e => refreshCatalogs(e.currentTarget) }, 'Actualiser les catalogues'),
       h('button.pill', { onclick: switchAccount }, 'Changer de compte')),
-    h('b', {}, 'Version'), updateLine())
+    h('b', {}, 'Version'), updateLine(),
+    h('.row', {}, h('button.pill', { onclick: async () => showNews('Quoi de neuf', await api.versions()) }, 'Quoi de neuf')))
 }
 
 async function refreshCatalogs(button) {
@@ -1340,3 +1363,4 @@ async function switchAccount() {
 }
 
 start()
+welcomeNews()
