@@ -1491,7 +1491,8 @@ async function showPerson(person, { back, focus } = {}) {
   body.replaceChildren(...shelf('Films', movie), ...shelf('Séries', series),
     ...(missing.length ? [h('h2', {}, 'Le reste de sa filmographie', h('small', {}, missing.length)), h('p.muted', {}, 'Ces titres ne sont pas chez votre fournisseur, ou sous un autre nom.'),
       h('ul.absent', {}, missing.map(w => h('li', {}, h('b', {}, w.title), h('small.muted', {}, [w.year || '', w.series && 'série'].filter(Boolean).join(' · ')))))] : []),
-    ...(error || lost ? [h('.row', {}, h('span.muted', {}, 'Sa filmographie complète est indisponible pour le moment.'), h('button.pill', { onclick: () => showPerson(person, here) }, 'Réessayer'))] : []))
+    ...(error || lost ? [h('.row', {}, h('span.muted', {}, 'Sa filmographie complète est indisponible pour le moment.'), h('button.pill', { onclick: () => showPerson(person, here) }, 'Réessayer'))] : []),
+    ...(person.id ? [h('p.source', {}, 'Filmographie : Wikidata. Photos : Wikimedia Commons.')] : []))
   const target = focus && body.querySelector(`[data-key="${CSS.escape(focus)}"] .open`)
   const now = document.activeElement
   if (target) target.focus()
