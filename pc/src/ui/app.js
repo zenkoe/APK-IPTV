@@ -789,8 +789,8 @@ function posterCell(item) {
     else if (ratio) image.append(progressBar(ratio))
   }
   if (all.length > 1) {
-    const marks = posterTags(all)
-    image.append(h('.mark', {}, marks.length > 1 || marks.includes('VOSTFR') ? `${marks.join(' · ')} ×${all.length}` : [...marks, `${all.length} versions`].join(' · ')))
+    const marks = posterTags(all).join(' · ')
+    image.append(h('.mark', {}, marks ? `${marks} ×${all.length}` : `${all.length} versions`))
   }
   return h('.cell.poster', { 'data-key': item.key },
     h('button.open', { onclick: () => openPoster(item) }, image, h('.name', {}, name)), star(item))
