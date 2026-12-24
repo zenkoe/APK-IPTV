@@ -1,0 +1,14 @@
+name: Annoncer sur Telegram
+# À la main : envoie l'annonce de la version actuelle, pour essayer le canal ou refaire un envoi raté.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  annoncer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/telegram.sh
+        env:
+          TELEGRAM_JETON: ${{ secrets.TELEGRAM_JETON }}
+          TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}

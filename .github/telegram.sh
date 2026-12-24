@@ -3,8 +3,9 @@
 # TELEGRAM_JETON (jeton du robot) et TELEGRAM_CANAL (@nom ou identifiant) viennent des secrets du dépôt ; sans eux, rien n'est envoyé.
 set -euo pipefail
 if [ -z "${TELEGRAM_JETON:-}" ] || [ -z "${TELEGRAM_CANAL:-}" ]; then
-  echo "::notice::Canal Telegram non réglé : pas d'annonce."
-  exit 0
+  echo "::notice::Canal Telegram non réglé (secrets TELEGRAM_JETON et TELEGRAM_CANAL) : pas d'annonce."
+  [ "${GITHUB_EVENT_NAME:-}" != workflow_dispatch ] # lancé à la main, le manque doit se voir
+  exit
 fi
 version=$(jq -r .version pc/package.json)
 name=$(jq -r .versionName android/android.json)
@@ -33,4 +34,5 @@ if [ "$(jq -r '.ok // false' <<<"$answer" 2>/dev/null)" = true ]; then
   echo "Annonce envoyée sur Telegram."
 else
   echo "::warning::Annonce Telegram refusée : $(jq -r '.description // "pas de réponse"' <<<"$answer" 2>/dev/null || echo "réponse illisible")"
+  exit 1 # la mise en ligne, elle, continue : voir continue-on-error dans windows.yml
 fi
