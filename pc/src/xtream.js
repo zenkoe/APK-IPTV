@@ -53,6 +53,9 @@ function parseAccount(root) {
   }
 }
 
+/** Numéro du titre chez TMDB, quand le fournisseur le donne. */
+const tmdb = r => /^[1-9]\d*$/.exec(text(r.tmdb_id) ?? text(r.tmdb) ?? '')?.[0] ?? null
+
 const parseCategories = root => list(root).filter(c => text(c.category_id))
   .map(c => ({ id: text(c.category_id), name: text(c.category_name) ?? `Catégorie ${text(c.category_id)}` }))
 
@@ -73,6 +76,7 @@ function parseItems(root, kind) {
       ...(kind !== 'live' && {
         year: yearOf(r, text(r.name) ?? ''), genre: text(r.genre),
         people: [r.cast, r.actors, r.director].map(text).filter(Boolean).join(', ') || null,
+        tmdb: tmdb(r),
       }),
       // Jours d'enregistrements gardés par le serveur, 0 sans replay.
       ...(kind === 'live' && { epg: text(r.epg_channel_id), replay: text(r.tv_archive) === '1' ? Number(text(r.tv_archive_duration)) || 1 : 0 }),
@@ -107,6 +111,7 @@ function parseDetails(root) {
     genre: text(info.genre),
     cast: text(info.cast) ?? text(info.actors),
     director: text(info.director),
+    tmdb: tmdb(info),
     date: text(info.releasedate) ?? text(info.releaseDate) ?? text(info.release_date),
     duration: text(info.duration) === '00:00:00' ? null : text(info.duration),
     rating: rating(info.rating),

@@ -7,7 +7,7 @@ const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'delete
   'newEpisodes', 'announced', 'unfollow',
   'version', 'checkUpdate', 'installUpdate', 'versions', 'news', 'newsRead',
   'setStartLast', 'lastChannel', 'expiryRead', 'trailer',
-  'setGrouped', 'setQuality', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']
+  'cast', 'people', 'works', 'setGrouped', 'setQuality', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']
 
 contextBridge.exposeInMainWorld('iptv', {
   ...Object.fromEntries(names.map(name => [name, async (...args) => {

@@ -253,7 +253,15 @@ function filmProgress(item) {
   return all.find(p => p.position > 0) ?? all.find(p => p.watched) ?? all[0]
 }
 /** Ouvre la fiche d'une affiche, sur la version déjà commencée s'il y en a une. */
-const openPoster = item => showDetails(allOf(item).find(i => progressOf(i.key).position > 0) ?? item, { from: item.key })
+const openPoster = (item, back) => showDetails(allOf(item).find(i => progressOf(i.key).position > 0) ?? item, { from: item.key, back })
+
+/** De quoi retrouver un titre dans un catalogue de films ou de séries (voir actors.js). */
+function titles(catalog) {
+  const known = sorted(catalog)
+  known.index ??= known.films ?? filmIndex(catalog.items, Object.fromEntries(catalog.all.map(c => [c.id, c.name])))
+  known.table ??= titleTable(known.index)
+  return known
+}
 
 /** Une version plus récente vient d'arriver : la liste affichée se complète sans bouger sous les yeux. */
 api.onCatalog(async kind => {
@@ -451,7 +459,7 @@ function catalogPage(kind, catalog, place) {
       h('small.clip', {}, on ? categories.find(c => c.id === view.category)?.name ?? 'Tout' : 'les catégories')))
     page.classList.toggle('folded', on)
   }
-  const what = { live: 'une chaîne', movie: 'un film', series: 'une série' }[kind]
+  const what = { live: 'une chaîne', movie: 'un film ou un acteur', series: 'une série ou un acteur' }[kind]
   const search = h('input', { type: 'search', value: view.query, placeholder: `Rechercher ${what}`, 'aria-label': `Rechercher ${what}` })
 
   const buttons = categories.map(c => h('button.category', {
@@ -463,6 +471,7 @@ function catalogPage(kind, catalog, place) {
     const everywhere = view.query.trim() ? false : view.category === '#all'
     surprise(items(), everywhere, Object.fromEntries(catalog.all.map(c => [c.id, c.name])))
   }))
+  const faces = kind !== 'live' && h('.faces')
   const items = () => (filters ? grouped(applyFilters(chosen(), view.filters), view.category.startsWith('#') && view.category !== '#all' && !view.query.trim()) : chosen())
 
   function chosen() {
@@ -477,6 +486,20 @@ function catalogPage(kind, catalog, place) {
     buttons.forEach((b, i) => b.setAttribute('aria-current', String(!view.query.trim() && categories[i].id === view.category)))
     const shown = items()
     filters?.count(shown.length)
+    if (faces) findActors(faces, view.query).then(async found => {
+      if (!found?.length || items().length) return
+      // Aucun titre de ce nom : les films ou les séries de cet acteur.
+      const query = view.query
+      const his = await ofActor(found[0], [kind]).catch(() => null)
+      if (query !== view.query || !list.isConnected || !his?.[kind].length || items().length) return
+      const { sort, year, genre, rating } = view.filters
+      const kept = applyFilters(his[kind], { sort, year, genre, rating })
+      if (!kept.length) return
+      filters.count(kept.length)
+      faces.append(h('p.muted', {}, `${NAV[kind]} avec ${found[0].name}`))
+      virtualList(list, kept, kind, view)
+      if (document.activeElement === document.body) land(list)
+    })
     if (shown.length) return virtualList(list, shown, kind, view)
     list.onscroll = null
     list.replaceChildren(h('.center.muted', {}, view.query.trim() ? `Aucun résultat pour « ${view.query} ».${filters?.active() ? ' Essayez sans les filtres.' : ''}`
@@ -505,7 +528,7 @@ function catalogPage(kind, catalog, place) {
     refresh()
     if (done) land(list)
   }
-  const page = h('.catalog', {}, side, h('.content', {}, h('.search', {}, h('.search-line', {}, fold, search, phoneButton(search, typed)), filters && filters.bar), list))
+  const page = h('.catalog', {}, side, h('.content', {}, h('.search', {}, h('.search-line', {}, fold, search, phoneButton(search, typed)), filters && filters.bar), faces, list))
   drawFold()
   requestAnimationFrame(() => {
     if (!page.isConnected) return
@@ -778,7 +801,7 @@ function progressOf(key) {
 }
 const progressBar = ratio => ratio > 0 && h('.progress', { role: 'img', 'aria-label': `Vu à ${Math.round(ratio * 100)} %` }, h('i', { style: `width:${ratio * 100}%` }))
 
-function posterCell(item) {
+function posterCell(item, open = openPoster) {
   const all = allOf(item)
   // Plusieurs versions derrière cette affiche : son nom n'est plus celui d'une seule d'entre elles.
   const name = all.length > 1 ? films().of.get(item.key).title : item.name
@@ -793,7 +816,7 @@ function posterCell(item) {
     image.append(h('.mark', {}, marks ? `${marks} ×${all.length}` : `${all.length} versions`))
   }
   return h('.cell.poster', { 'data-key': item.key },
-    h('button.open', { onclick: () => openPoster(item) }, image, h('.name', {}, name)), star(item))
+    h('button.open', { onclick: () => open(item) }, image, h('.name', {}, name)), star(item))
 }
 
 // --- Guide des programmes (EPG) ---
@@ -1099,14 +1122,16 @@ function newsPage() {
 
 function searchPage() {
   const token = screen
-  const input = h('input', { type: 'search', value: state.query, placeholder: 'Rechercher une chaîne, un film ou une série', 'aria-label': 'Rechercher partout' })
+  const input = h('input', { type: 'search', value: state.query, placeholder: 'Rechercher une chaîne, un film, une série ou un acteur', 'aria-label': 'Rechercher partout' })
   const results = h('.results')
+  const faces = h('.faces')
   let catalogs
   let back = left !== null // retour d'une fiche : la sélection va sur son titre, pas dans le champ
 
   async function run() {
     const query = state.query.trim()
-    if (!query) return results.replaceChildren(h('p.muted', {}, 'Tapez un nom pour chercher dans tout le catalogue.'))
+    const actors = findActors(faces, query)
+    if (!query) return results.replaceChildren(h('p.muted', {}, 'Tapez un titre, une chaîne ou un acteur pour chercher dans tout le catalogue.'))
     if (!catalogs) {
       results.replaceChildren(h('.spinner'))
       catalogs = Promise.allSettled(Object.keys(KINDS).map(kind => catalogOf(kind)))
@@ -1119,6 +1144,12 @@ function searchPage() {
       ...(failed ? [h('p.error', {}, `Recherche incomplète. ${failed.reason.message}`)] : []),
       ...(found.length ? found : [h('p.muted', {}, `Aucun résultat pour « ${query} ».`)]))
     if (back) { back = false; land(results) }
+    if (found.length) return
+    const [actor] = await actors ?? []
+    const his = actor && await ofActor(actor).catch(() => null)
+    if (token !== screen || query !== state.query.trim() || !his || !(his.movie.length + his.series.length)) return
+    results.replaceChildren(h('p.muted', {}, `Films et séries avec ${actor.name}`), ...shelves([...his.movie, ...his.series]))
+    if (document.activeElement === document.body) land(results)
   }
 
   const typed = async (text, done) => {
@@ -1132,7 +1163,7 @@ function searchPage() {
   input.addEventListener('input', () => { state.query = input.value; clearTimeout(timer); timer = setTimeout(run, 250) })
   run()
   if (!back) requestAnimationFrame(() => input.focus())
-  return h('.page', {}, h('.search-line', {}, input, phoneButton(input, typed)), results)
+  return h('.page', {}, h('.search-line', {}, input, phoneButton(input, typed)), faces, results)
 }
 
 // --- Fiche film / série ---
@@ -1141,10 +1172,12 @@ let detailsItem = null
 
 /** Quitte la fiche : on revient sur celle d'avant si on était dans une saga, sinon la sélection revient sur son affiche. */
 function leaveDetails() {
-  const { item, from, back } = detailsItem
-  if (back) showDetails(back.item, { ...back, focus: `saga:${item.key}` })
-  else showTab(state.tab, from ?? item.key)
+  const { item, person, from, back } = detailsItem
+  if (back) reopen(back, back.person ? from ?? item.key : person ? `person:${person.name}` : `saga:${item.key}`)
+  else showTab(state.tab, from ?? item?.key ?? null)
 }
+/** Rouvre une fiche ou la page d'un acteur, telle qu'on l'avait laissée. */
+const reopen = (place, focus) => (place.person ? showPerson(place.person, { ...place, focus }) : showDetails(place.item, { ...place, focus }))
 
 /**
  * @param season saison à montrer ; @param drawn films tirés au hasard par « Surprends-moi », celui-ci en tête
@@ -1212,17 +1245,17 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
       !series && viewing(item), !series && versionBar(details), !series && actions,
       details?.plot && plot(details.plot),
       !series && details?.director && h('p.muted.clip', {}, `Réalisation : ${details.director}`),
-      !series && details?.cast && h('p.muted.clip', { title: details.cast }, `Avec : ${details.cast}`),
       series && actions,
       // Un film reste lisible même si sa fiche ne se charge pas.
       error ? h('.row', {}, h('span.muted', {}, `Fiche indisponible. ${error}`), h('button.pill', { onclick: () => showDetails(item, detailsItem) }, 'Réessayer')) : !details && h('.spinner'),
     ]
     const focused = page.contains(document.activeElement) ? document.activeElement.dataset.id : keep
     const others = !series && sagaRow()
-    page.classList.toggle('with-saga', Boolean(others))
+    const cast = castRow(details, item)
+    page.classList.toggle('with-saga', Boolean(others || (cast && !cast.hidden)))
     page.replaceChildren(background(poster, details?.backdrop),
       h('button.retour', { 'aria-label': 'Retour', onclick: leaveDetails }, icon('back')),
-      h('.corps', {}, h('.presentation', {}, art(poster, name.title), h('.about', {}, about)), series ? details && episodes(details, poster) : others))
+      h('.corps', {}, h('.presentation', {}, art(poster, name.title), h('.about', {}, about)), series ? details && episodes(details, poster) : null, cast, others))
     ;(page.querySelector(`[data-id="${focused}"]`) ?? page.querySelector('[data-id=main]')).focus()
   }
 
@@ -1332,6 +1365,100 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
 
 const detailsCache = new Map()
 
+// --- Acteurs (voir actors.js) ---
+
+/** Photo ronde d'un acteur ; ses initiales en attendant, ou s'il n'en a pas. */
+function portrait({ name, photo }) {
+  const box = h('.portrait', {}, h('span', {}, initials(name)))
+  if (photo) {
+    const img = h('img', { alt: '', onerror: () => img.remove() })
+    img.src = photo
+    box.append(img)
+  }
+  return box
+}
+
+const castCache = new Map()
+/** Les acteurs, sous la fiche d'un titre : leurs noms tout de suite, leurs photos ensuite. */
+function castRow(details, item) {
+  if (!details) return null
+  const token = screen
+  const list = h('.cast-list')
+  const row = h('.cast', {}, h('h2', {}, 'Acteurs'), list)
+  const face = person => h('button.face', { 'data-id': `person:${person.name}`, onclick: () => showPerson(person, { back: detailsItem }) }, portrait(person), h('b', {}, person.name))
+  const draw = people => {
+    const id = list.contains(document.activeElement) && document.activeElement.dataset.id
+    row.hidden = !people.length
+    list.replaceChildren(...people.map(face))
+    if (id) list.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+  }
+  const kept = castCache.get(item.key)
+  draw(kept ?? castNames(details.cast).map(name => ({ id: null, name, photo: null })))
+  if (!kept) api.cast({ cast: details.cast, tmdb: details.tmdb ?? item.tmdb, series: item.kind === 'series' }).then(people => {
+    castCache.set(item.key, people)
+    if (token === screen && row.isConnected) draw(people)
+  }, () => {}) // sans Internet hors du fournisseur, les noms suffisent
+  return row
+}
+
+/** Acteurs trouvés pour une recherche, au-dessus des titres ; null si la recherche a changé entre-temps. */
+async function findActors(row, query) {
+  const asked = row.asked = query.trim()
+  if (asked.length < 3) { row.replaceChildren(); return [] }
+  row.querySelector('p')?.remove()
+  await new Promise(done => setTimeout(done, 350))
+  if (row.asked !== asked) return null
+  const found = await api.people(asked).catch(() => [])
+  if (row.asked !== asked) return null
+  row.replaceChildren(...found.map(p => h('button.pill.found', { onclick: () => showPerson(p) }, portrait(p), p.name)))
+  return found
+}
+
+/** Titres d'un acteur dans le catalogue, une version de chacun, et ceux qui n'y sont pas. `sure` : un titre où il joue. */
+async function ofActor(person, kinds = ['movie', 'series'], sure) {
+  const [works, ...lists] = await Promise.allSettled([person.id ? api.works(person.id) : [], ...kinds.map(k => catalogOf(k))])
+  const catalogs = Object.fromEntries(kinds.flatMap((k, i) => (lists[i].value ? [[k, titles(lists[i].value)]] : [])))
+  const found = filmography(works.value ?? [], person.name, catalogs)
+  // Le titre dont on vient en fait partie, même si la base ne le sait pas.
+  const own = sure && catalogs[sure.kind]?.index.of.get(sure.key)
+  if (own && !found[sure.kind].includes(own)) found[sure.kind].unshift(own)
+  const one = kind => found[kind].flatMap(film => oneEach(film.items, catalogs[kind].index, { quality: state.user.quality }))
+  return { movie: one('movie'), series: one('series'), missing: found.missing, error: works.reason, waiting: lists.find(l => l.reason)?.reason }
+}
+
+/** Page d'un acteur : ses titres dans le catalogue, puis le reste de sa filmographie. */
+async function showPerson(person, { back, focus } = {}) {
+  const token = ++screen
+  detailsItem = { person, back }
+  const here = detailsItem
+  const head = h('.identity')
+  const body = h('.results', {}, h('.spinner'))
+  const draw = text => head.replaceChildren(portrait(person), h('div', {}, h('h1', {}, person.name), h('p.muted', {}, text)))
+  draw('Recherche de sa filmographie…')
+  root.replaceChildren(h('.fiche.person', {}, h('button.retour', { 'aria-label': 'Retour', onclick: leaveDetails }, icon('back')), h('.filmo', {}, head, body)))
+  root.querySelector('.retour').focus({ focusVisible: false })
+  // Nom donné par le fournisseur seul : on cherche de qui il s'agit.
+  if (!person.id) {
+    const found = (await api.people(person.name).catch(() => [])).find(p => plain(p.name) === plain(person.name))
+    if (token !== screen) return
+    if (found) person = here.person = { ...found, name: person.name }
+  }
+  const { movie, series, missing, error } = await ofActor(person, undefined, back?.item)
+  if (token !== screen) return
+  const count = (n, one, many) => n > 0 && `${n} ${n > 1 ? many : one}`
+  const mine = [count(movie.length, 'film', 'films'), count(series.length, 'série', 'séries')].filter(Boolean).join(' et ')
+  draw(mine ? `${mine} dans votre catalogue` : 'Aucun titre dans votre catalogue')
+  const shelf = (label, items) => (items.length ? [h('h2', {}, label, h('small', {}, items.length)), h('.shelf', {}, items.map(i => posterCell(i, item => openPoster(item, here))))] : [])
+  body.replaceChildren(...shelf('Films', movie), ...shelf('Séries', series),
+    ...(missing.length ? [h('h2', {}, 'Le reste de sa filmographie', h('small', {}, missing.length)), h('p.muted', {}, 'Ces titres ne sont pas chez votre fournisseur, ou sous un autre nom.'),
+      h('ul.absent', {}, missing.map(w => h('li', {}, h('b', {}, w.title), h('small.muted', {}, [w.year || '', w.series && 'série'].filter(Boolean).join(' · ')))))] : []),
+    ...(error ? [h('.row', {}, h('span.muted', {}, 'Sa filmographie complète est indisponible pour le moment.'), h('button.pill', { onclick: () => showPerson(person, here) }, 'Réessayer'))] : []))
+  const target = focus && body.querySelector(`[data-key="${CSS.escape(focus)}"] .open`)
+  const now = document.activeElement
+  if (target) target.focus()
+  else if (now === document.body || now.matches('.retour')) body.querySelector('.open')?.focus({ preventScroll: true })
+}
+
 // --- Lecture ---
 
 const bare = ({ plain: _, ...item }) => item
@@ -1389,7 +1516,7 @@ api.onState(async playing => {
   const user = await api.overview()
   if (!user) return
   Object.assign(state.user, user)
-  if (detailsItem) showDetails(detailsItem.item, detailsItem)
+  if (detailsItem) reopen(detailsItem)
   else if (state.tab === 'recents') showTab('recents')
 })
 
