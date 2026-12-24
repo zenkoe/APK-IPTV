@@ -1,0 +1,72 @@
+'use strict'
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { People, photoOf, parseNames, parseCast, parseWorks } = require('../src/people')
+const { filmIndex } = require('../src/ui/films')
+const { titleTable, filmography, castNames, initials } = require('../src/ui/actors')
+
+const row = values => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { value: String(v) }]))
+const entity = id => `http://www.wikidata.org/entity/${id}`
+
+test('noms des acteurs donnés par le fournisseur', () => {
+  assert.deepEqual(castNames('Vin Diesel, Jason Momoa (Dante) ,  vin diesel, , 12'), ['Vin Diesel', 'Jason Momoa'])
+  assert.deepEqual(castNames(null), [])
+  assert.deepEqual(castNames('Omar Sy / Ludivine Sagnier'), ['Omar Sy', 'Ludivine Sagnier'])
+})
+
+test('photo de Wikimedia, à la bonne taille', () => {
+  assert.equal(photoOf('http://commons.wikimedia.org/wiki/Special:FilePath/Vin%20Diesel.jpg'), 'https://commons.wikimedia.org/wiki/Special:FilePath/Vin%20Diesel.jpg?width=250')
+  assert.equal(photoOf('http://commons.wikimedia.org/wiki/Special:FilePath/Signature.svg'), null)
+  assert.equal(photoOf(undefined), null)
+})
+
+test('chaque nom retrouve la personne la plus connue, dans l\'ordre du fournisseur', () => {
+  const rows = [row({ name: 'Chris Evans', p: entity('Q1'), known: 12 }), row({ name: 'Chris Evans', p: entity('Q2'), known: 90, photo: 'http://commons.wikimedia.org/wiki/Special:FilePath/C.jpg' })]
+  assert.deepEqual(parseNames(rows, ['Inconnu Total', 'Chris Evans']).map(p => [p.id, p.name, Boolean(p.photo)]), [[null, 'Inconnu Total', false], ['Q2', 'Chris Evans', true]])
+  assert.deepEqual(parseCast([row({ p: entity('Q3'), pLabel: 'Q3', known: 9 }), row({ p: entity('Q4'), pLabel: 'B', known: 5 }), row({ p: entity('Q5'), pLabel: 'A', known: 1, rank: 1 })]).map(p => p.name), ['A', 'B'])
+})
+
+test('filmographie, du plus récent au plus ancien, sans les épisodes seuls', () => {
+  const works = parseWorks([
+    row({ w: entity('Q10'), fr: 'Riddick', year: 2013, types: entity('Q11424') }),
+    row({ w: entity('Q11'), fr: 'Fast & Furious X', en: 'Fast X', year: 2023, movie: 385687, types: entity('Q11424') }),
+    row({ w: entity('Q12'), en: 'Une série', year: 2016, show: 5, types: `${entity('Q5398426')} ${entity('Q1')}` }),
+    row({ w: entity('Q13'), fr: 'Un épisode', year: 2020, types: entity('Q21191270') }),
+    row({ w: entity('Q14'), types: entity('Q11424') }),
+  ])
+  assert.deepEqual(works.map(w => [w.title, w.year, w.series, w.tmdb]), [['Fast & Furious X', 2023, false, '385687'], ['Une série', 2016, true, '5'], ['Riddick', 2013, false, null]])
+  assert.deepEqual(works[0].titles, ['Fast & Furious X', 'Fast X'])
+})
+
+test('une question n\'est posée qu\'une fois, sauf après une panne', async () => {
+  let asked = 0, down = true
+  const people = new People(async (url, { body }) => { asked++; assert.match(new URLSearchParams(body).get('query'), /wd:Q42/); return { ok: !down, status: 500, json: async () => ({ results: { bindings: [] } }) } })
+  await assert.rejects(people.works('Q42'))
+  down = false
+  assert.deepEqual(await people.works('Q42'), [])
+  await people.works('Q42')
+  assert.equal(asked, 2)
+  assert.deepEqual(await people.works('Q42 } DROP'), [])
+  assert.deepEqual(await people.search('ab'), [])
+})
+
+let n = 0
+const item = (kind, name, more = {}) => ({ kind, key: `${kind}:${++n}`, name, year: 0, category: 'a', ...more })
+const catalog = items => { const index = filmIndex(items); return { index, table: titleTable(index) } }
+
+test('les titres d\'un acteur sont retrouvés dans le catalogue', () => {
+  const movies = [item('movie', '|FR| 4K Fast & Furious X (2023)'), item('movie', '|FR| HD Fast & Furious X'), item('movie', '|FR| Dune : Première partie (2021)'), item('movie', '|FR| Dune (1984)'),
+    item('movie', 'Autre titre', { tmdb: '77' }), item('movie', '|FR| Petit film', { people: 'Jean Dupont, Vin Diesel' }), item('movie', '|FR| Rien à voir', { people: 'Gavin Dieselin' })]
+  const series = [item('series', '|FR| Fast & Furious : Les Espions (2019)'), item('series', '|FR| Dune (2021)')]
+  const work = (title, year, more = {}) => ({ title, titles: [title], year, series: false, tmdb: null, ...more })
+  const found = filmography([work('Fast X', 2023, { titles: ['Fast X', 'Fast and Furious X'] }), work('Dune', 2021), work('Exact', 2001, { tmdb: '77' }), work('Absent', 1999)], 'Vin Diesel', { movie: catalog(movies), series: catalog(series) })
+  assert.deepEqual(found.movie.map(f => f.title), ['Fast & Furious X', 'Dune : Première partie', 'Autre titre', 'Petit film'])
+  assert.deepEqual(found.series, [])
+  assert.deepEqual(found.missing.map(w => w.title), ['Absent'])
+})
+
+test('initiales à la place d\'une photo', () => {
+  assert.equal(initials('Vin Diesel'), 'VD')
+  assert.equal(initials('Louis de Funès'), 'LF')
+  assert.equal(initials('Zendaya'), 'Z')
+})

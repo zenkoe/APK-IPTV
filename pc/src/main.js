@@ -16,6 +16,7 @@ const { mpvKey } = require('./keys')
 const { canEmbed, raise } = require('./native')
 const { Mini } = require('./mini')
 const { Trailer } = require('./trailer')
+const { People } = require('./people')
 const { PhoneKeyboard, localAddress, qr } = require('./phone')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
@@ -25,6 +26,7 @@ app.setAppUserModelId('com.iptvplayer.pc') // sans lui, Windows n'affiche pas le
 
 let window, store, player, session, updates, mini, trailer, phone
 let quitting = false
+const people = new People((url, options) => net.fetch(url, options))
 const versions = forSide(require('./nouveautes.json'), 'pc')
 const KINDS = ['live', 'movie', 'series']
 
@@ -280,6 +282,11 @@ const handlers = {
     const { accountId } = need()
     store.setFollowed(accountId, { [id]: { ...store.followed(accountId)[id], off: true, pending: [], fresh: [] } })
   },
+  /** Acteurs d'un titre : { cast, tmdb, series }, d'après sa fiche. */
+  cast: title => people.cast(title),
+  /** Acteurs dont le nom commence comme la recherche. */
+  people: text => people.search(text),
+  works: id => people.works(id),
   epg: id => need().epg(id),
   guide: id => need().epg(id, 60),
   /** Où en est la recherche du programme TV ; [wait] : attendre sa fin. */

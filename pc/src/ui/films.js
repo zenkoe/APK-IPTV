@@ -45,6 +45,8 @@
   }
 
   const words = title => flat(title).split(/[^\p{L}\p{N}]+/u).filter(w => w && w !== 'et' && w !== 'and')
+  /** Le même pour tous les noms d'un titre : « Fast & Furious » et « Fast and Furious ». */
+  const titleKey = title => words(title).join(' ')
 
   /**
    * Regroupe les films d'un catalogue. Deux films du même titre mais d'années différentes restent séparés.
@@ -55,7 +57,7 @@
     const byTitle = new Map()
     for (const item of movies) {
       const read = readFilm(item.name, item.year || 0)
-      const key = words(read.title).join(' ') || item.key
+      const key = titleKey(read.title) || item.key
       const list = byTitle.get(key)
       list ? list.push([item, read]) : byTitle.set(key, [[item, read]])
     }
@@ -147,7 +149,7 @@
       .slice(0, 24).map(s => s.item)
   }
 
-  const films = { readFilm, filmIndex, oneEach, versions, posterTags, sagaOf, saga }
+  const films = { readFilm, titleKey, filmIndex, oneEach, versions, posterTags, sagaOf, saga }
   if (typeof module !== 'undefined') module.exports = films
   else Object.assign(globalThis, films)
 }
