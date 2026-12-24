@@ -54,6 +54,7 @@ async function main() {
   console.log(result.value)
   // Compte venu d'une ancienne version : l'app résume ce qui a changé, une fois.
   const news = expression => call('Runtime.evaluate', { expression }).then(r => r.result.value)
+  for (let i = 0; i < 15 && !(await news("Boolean(document.querySelector('.whats-new'))")); i++) await sleep(1000) // l'intro d'abord
   if (!(await news("document.querySelector('.whats-new')?.innerText ?? ''")).includes(`Version ${require('../src/nouveautes.json')[0].version}`)) throw new Error("le résumé de la mise à jour ne s'affiche pas")
   const summary = await call('Page.captureScreenshot')
   fs.writeFileSync('resume.png', Buffer.from(summary.data, 'base64'))
