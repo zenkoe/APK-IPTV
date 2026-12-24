@@ -590,11 +590,10 @@ function virtualList(list, items, kind, view) {
 
   function measure() {
     const room = spacer.clientWidth
-    // Sans la colonne des catégories, les affiches s'agrandissent.
-    const size = list.closest('.folded') ? 230 : 172
+    const size = Math.max(142, innerWidth / 12) // marge comprise ; un peu plus grand sur un grand écran
     columns = live ? 1 : Math.max(2, Math.floor((room + 14) / size))
     width = live ? room : (room - 14 * (columns - 1)) / columns
-    height = live ? 66 : width * 1.5 + 60
+    height = live ? 66 : width * 1.5 + 58
     spacer.style.height = `${Math.ceil(items.length / columns) * height + 12}px`
     cells.forEach(c => c.remove())
     cells.clear()
@@ -789,7 +788,10 @@ function posterCell(item) {
     if (watched) image.append(h('.seen', {}, '✓ Vu'))
     else if (ratio) image.append(progressBar(ratio))
   }
-  if (all.length > 1) image.append(h('.mark', {}, [...posterTags(all), `${all.length} versions`].join(' · ')))
+  if (all.length > 1) {
+    const marks = posterTags(all)
+    image.append(h('.mark', {}, marks.length > 1 || marks.includes('VOSTFR') ? `${marks.join(' · ')} ×${all.length}` : [...marks, `${all.length} versions`].join(' · ')))
+  }
   return h('.cell.poster', { 'data-key': item.key },
     h('button.open', { onclick: () => openPoster(item) }, image, h('.name', {}, name)), star(item))
 }

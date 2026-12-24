@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.28",
+    "changes": [
+      "Des affiches de films et de séries plus petites : on en voit bien plus d'un coup à l'écran.",
+      {
+        "android": "À la télécommande, les rangées d'affiches s'affichent entières au lieu d'être coupées en haut de l'écran."
+      }
+    ]
+  },
+  {
     "version": "1.27",
     "changes": [
       "Une courte intro animée, avec son, à l'ouverture. Une touche la passe, et elle se règle ou se coupe dans Compte.",
