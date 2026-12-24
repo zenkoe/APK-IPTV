@@ -487,14 +487,14 @@ function catalogPage(kind, catalog, place) {
     const shown = items()
     filters?.count(shown.length)
     if (faces) findActors(faces, view.query).then(async found => {
-      if (!found?.length || items().length) return
+      if (!found || items().length) return
       // Aucun titre de ce nom : les films ou les séries de cet acteur.
       const query = view.query
       const his = await firstOf(found, [kind])
-      if (query !== view.query || !list.isConnected || !his || items().length) return
+      if (query !== view.query || !list.isConnected || items().length) return
       const { sort, year, genre, rating } = view.filters
-      const kept = applyFilters(his[kind], { sort, year, genre, rating })
-      if (!kept.length) return
+      const kept = his ? applyFilters(his[kind], { sort, year, genre, rating }) : []
+      if (!kept.length) return list.replaceChildren(nothing({ actors: found }))
       filters.count(kept.length)
       faces.append(h('p.muted', {}, `${NAV[kind]} avec ${his.actor.name}`))
       virtualList(list, kept, kind, view)
@@ -502,10 +502,13 @@ function catalogPage(kind, catalog, place) {
     })
     if (shown.length) return virtualList(list, shown, kind, view)
     list.onscroll = null
-    list.replaceChildren(h('.center.muted', {}, view.query.trim() ? `Aucun résultat pour « ${view.query} ».${filters?.active() ? ' Essayez sans les filtres.' : ''}`
+    list.replaceChildren(nothing({ looking: faces && mayBeActor(view.query) }))
+  }
+  function nothing(state) {
+    return h('.center.muted', {}, view.query.trim() ? nothingFor(view.query, state) + (filters?.active() && !state.looking ? ' Essayez sans les filtres.' : '')
       : filters?.active() ? 'Aucun titre avec ces filtres.'
       : view.category === '#fav' ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter."
-        : view.category === '#recent' ? 'Rien de vu récemment.' : 'Cette catégorie est vide.'))
+        : view.category === '#recent' ? 'Rien de vu récemment.' : 'Cette catégorie est vide.')
   }
 
   let timer
@@ -1140,13 +1143,16 @@ function searchPage() {
     if (token !== screen || query !== state.query.trim()) return
     const found = shelves(loaded.flatMap(c => (!c.value ? [] : c.value.items[0]?.kind === 'live' ? matching(c.value.items, query) : find(c.value.items, query))))
     const failed = loaded.find(c => c.reason)
+    const nothing = h('p.muted', {}, nothingFor(query, { looking: mayBeActor(query) }))
     results.replaceChildren(
       ...(failed ? [h('p.error', {}, `Recherche incomplète. ${failed.reason.message}`)] : []),
-      ...(found.length ? found : [h('p.muted', {}, `Aucun résultat pour « ${query} ».`)]))
+      ...(found.length ? found : [nothing]))
     if (back) { back = false; land(results) }
     if (found.length) return
-    const his = await firstOf(await actors ?? [])
-    if (token !== screen || query !== state.query.trim() || !his) return
+    const people = await actors ?? []
+    const his = await firstOf(people)
+    if (token !== screen || query !== state.query.trim()) return
+    if (!his) { nothing.textContent = nothingFor(query, { actors: people }); return }
     results.replaceChildren(h('p.muted', {}, `Films et séries avec ${his.actor.name}`), ...shelves([...his.movie, ...his.series]))
     if (document.activeElement === document.body) land(results)
   }
@@ -1419,10 +1425,15 @@ function castRow(details, item) {
   return row
 }
 
+const mayBeActor = query => query.trim().length > 2
+/** Rien de ce nom ; `looking` : reste à voir si c'est un acteur ; `actors` : c'en est un, sans titre dans le catalogue. */
+const nothingFor = (query, { looking, actors } = {}) => (looking ? `Aucun titre pour « ${query} ». Recherche parmi les acteurs…`
+  : actors?.length ? 'Aucun de ses titres dans votre catalogue. Choisissez l\'acteur pour voir toute sa filmographie.' : `Aucun résultat pour « ${query} ».`)
+
 /** Acteurs trouvés pour une recherche, au-dessus des titres ; null si la recherche a changé entre-temps. */
 async function findActors(row, query) {
   const asked = row.asked = query.trim()
-  if (asked.length < 3) { row.replaceChildren(); return [] }
+  if (!mayBeActor(asked)) { row.replaceChildren(); return [] }
   row.querySelector('p')?.remove()
   await new Promise(done => setTimeout(done, 350))
   if (row.asked !== asked) return null

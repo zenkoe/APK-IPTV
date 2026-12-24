@@ -29,6 +29,7 @@ function photoOf(url) {
   return `https://thumb.wikimedia.org/wikipedia/commons/thumb/${sum[0]}/${sum.slice(0, 2)}/${file}/${PHOTO}px-${file}`
 }
 
+const PATIENCE = 1500
 const PLAYS = 'FILTER EXISTS { ?w wdt:P161 ?p }' // a joué au moins une fois : écarte les homonymes
 
 const byNames = names => `SELECT ?name ?p (SAMPLE(?i) AS ?photo) (MAX(?n) AS ?known) WHERE {
@@ -154,7 +155,10 @@ class People {
   async search(text) {
     const wanted = String(text).replace(/\s+/g, ' ').trim().slice(0, 60).toLowerCase()
     if (wanted.length < 3 || !/\p{L}/u.test(wanted)) return []
-    const [start, all] = await Promise.allSettled([this.ask(byStart(wanted)), this.ask(byText(wanted))])
+    // Le début du nom suffit souvent et l'autre recherche traîne parfois : elle n'a alors qu'un moment de plus.
+    const first = this.ask(byStart(wanted)), second = this.ask(byText(wanted))
+    const enough = first.then(rows => (rows.length ? new Promise(done => setTimeout(done, PATIENCE, [])) : second), () => second)
+    const [start, all] = await Promise.allSettled([first, Promise.race([second, enough])])
     if (!start.value && !all.value) throw start.reason
     return parseSearch(start.value ?? [], all.value ?? [], wanted)
   }

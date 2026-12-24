@@ -37,6 +37,9 @@ test('recherche : les plus connus d\'abord, par le nom, le surnom ou le nom de f
   // L'une des deux questions peut échouer.
   const people = new People(async (url, { body }) => { const start = body.includes('EntitySearch'); return { ok: start, status: 500, json: async () => ({ results: { bindings: [row({ p: entity('Q2'), pLabel: 'Omar Sy', known: 9 })] } }) } })
   assert.deepEqual((await people.search('Omar  SY')).map(p => p.id), ['Q2'])
+  // Et l'une peut traîner : on n'attend pas sans fin.
+  const slow = new People((url, options) => (options.body.includes('EntitySearch') ? people.fetch(url, options) : new Promise(() => {})))
+  assert.deepEqual((await slow.search('omar sy')).map(p => p.id), ['Q2'])
 })
 
 test('filmographie, du plus récent au plus ancien, sans les épisodes seuls', () => {
