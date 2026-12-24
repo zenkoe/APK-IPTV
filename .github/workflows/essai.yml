@@ -5,12 +5,9 @@ on:
 permissions:
   contents: read
 jobs:
-  reponse:
+  sonde:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: |
-          for v in aqz-KE-bpKQ EXeTwQWrcwY YoHD9XEInc0; do
-            curl -s -m 15 -H "Referer: https://com.iptvplayer.app/" "https://www.youtube.com/embed/$v" -o p.html
-            echo "STATUT $v $(grep -oE 'previewPlayabilityStatus[^}]{0,260}' p.html | head -1)"
-          done
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright-core && node .github/sonde.js pc/src/trailer.html
