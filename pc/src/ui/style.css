@@ -109,7 +109,8 @@ kbd { font: inherit; font-size: 13px; background: var(--high); border-radius: 5p
 .tile svg { width: clamp(56px, 9vw, 116px); min-height: 0; color: var(--accent); }
 .tile.live { grid-row: span 2; }
 .tile.live svg { width: clamp(80px, 13vw, 170px); }
-.small { grid-column: span 2; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 14px; min-height: 0; }
+.small { grid-column: span 2; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(12, minmax(0, 1fr)); gap: 14px; min-height: 0; }
+.small .tile { grid-column: span 3; } .small .tile:nth-child(-n+3) { grid-column: span 4; }
 .small .tile { flex-direction: row; font-size: 18px; }
 .small .tile { gap: 12px; } .small .tile svg { width: 30px; flex: none; }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
@@ -275,4 +276,9 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .faces { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .faces:empty { display: none; } .faces p { margin: 0 4px; } .content > .faces { padding: 0 14px 12px; }
 .found { display: flex; align-items: center; gap: 9px; padding: 5px 16px 5px 5px; } .found .portrait { width: 36px; height: 36px; font-size: 13px; }
 .filmo { padding: 28px 40px 40px 80px; display: grid; gap: 24px; align-content: start; } .identity { display: flex; align-items: center; gap: 24px; } .identity .portrait { width: 132px; height: 132px; font-size: 40px; } .identity h1 { margin: 0 0 6px; }
+.identity .pill { margin-top: 14px; }
+.troupe { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 14px; } .troupe .face { width: auto; gap: 12px; padding: 8px; } .troupe .portrait { width: 116px; height: 116px; font-size: 34px; } .troupe .face b { font-size: 15px; }
+.troupe .more .portrait { background: none; border: 2px dashed #57516b; font-size: 42px; font-weight: 400; } .troupe .more b { color: var(--muted); }
+.trio { display: flex; flex: none; } .trio .portrait { width: 38px; height: 38px; font-size: 13px; box-shadow: 0 0 0 2px #2a292f; } .trio .portrait + .portrait { margin-left: -14px; }
+@media (max-width: 1000px) { .trio .portrait { width: 30px; height: 30px; font-size: 11px; } }
 .absent { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; } .absent li { padding: 9px 13px; border-radius: 10px; background: #24232999; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; } .absent b { font-weight: 500; font-size: 14px; } .absent small { flex: none; } .source { margin: 22px 0 0; font-size: 12px; opacity: .55; }

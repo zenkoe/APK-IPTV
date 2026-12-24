@@ -66,6 +66,15 @@ class Store {
     return u.favorites
   }
 
+  /** Acteurs préférés : { id, name, photo } (voir ui/actors.js). */
+  actors(id) { return this.user(id).actors ?? [] }
+
+  setActors(id, actors) {
+    this.user(id).actors = actors
+    this.save()
+    return actors
+  }
+
   /** Numéros donnés aux chaînes (voir ui/numbers.js). */
   numbers(id) { return this.user(id).numbers ?? [] }
 

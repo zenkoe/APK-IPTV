@@ -67,7 +67,15 @@
     return file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=${width}` : url
   }
 
-  const actors = { otherPhoto, titleTable, filmography, castNames, initials }
+  /** La même personne : par son numéro, ou par son nom quand l'un des deux n'en a pas. */
+  const samePerson = (a, b) => (a.id && b.id ? a.id === b.id : people(a.name) === people(b.name))
+  const kept = ({ id, name, photo }) => ({ id: id ?? null, name, photo: photo ?? null })
+  /** Acteurs préférés avec celui-ci en plus, ou en moins s'il y était. */
+  const toggleActor = (mine, person) => (mine.some(a => samePerson(a, person)) ? mine.filter(a => !samePerson(a, person)) : [...mine, kept(person)])
+  /** Un préféré dont on n'avait que le nom : on garde ce qu'on sait maintenant de lui. */
+  const renewActor = (mine, person) => (person.id ? mine.map(a => (samePerson(a, person) && (!a.id || !a.photo) ? { ...kept(person), name: a.name } : a)) : mine)
+
+  const actors = { otherPhoto, titleTable, filmography, castNames, initials, samePerson, toggleActor, renewActor }
   if (typeof module !== 'undefined') module.exports = actors
   else Object.assign(globalThis, actors)
 }

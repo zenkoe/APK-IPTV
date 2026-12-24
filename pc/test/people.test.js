@@ -3,7 +3,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { People, photoOf, parseNames, parseCast, parseSearch, parseWorks } = require('../src/people')
 const { filmIndex } = require('../src/ui/films')
-const { titleTable, filmography, castNames, initials, otherPhoto } = require('../src/ui/actors')
+const { titleTable, filmography, castNames, initials, otherPhoto, samePerson, toggleActor, renewActor } = require('../src/ui/actors')
 
 const row = values => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { value: String(v) }]))
 const entity = id => `http://www.wikidata.org/entity/${id}`
@@ -89,4 +89,16 @@ test('initiales à la place d\'une photo', () => {
   assert.equal(initials('Vin Diesel'), 'VD')
   assert.equal(initials('Louis de Funès'), 'LF')
   assert.equal(initials('Zendaya'), 'Z')
+})
+
+test('acteurs préférés : ajouter, retirer, et compléter celui dont on n\'avait que le nom', () => {
+  const vin = { id: 'Q178166', name: 'Vin Diesel', photo: 'v.jpg' }, omar = { id: null, name: 'Omar Sy', photo: null }
+  let mine = toggleActor(toggleActor([], vin), omar)
+  assert.deepEqual(mine, [vin, omar])
+  assert.ok(samePerson({ id: null, name: 'VIN DIESEL' }, vin))
+  assert.ok(!samePerson({ id: 'Q1', name: 'Vin Diesel' }, vin)) // un homonyme
+  mine = renewActor(mine, { id: 'Q357387', name: 'Omar Sy', photo: 'o.jpg', autre: 1 })
+  assert.deepEqual(mine[1], { id: 'Q357387', name: 'Omar Sy', photo: 'o.jpg' })
+  assert.deepEqual(renewActor(mine, omar), mine) // une panne n'efface rien
+  assert.deepEqual(toggleActor(mine, { id: null, name: 'Vin Diesel' }).map(a => a.name), ['Omar Sy'])
 })

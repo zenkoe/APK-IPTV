@@ -28,6 +28,7 @@ const ICONS = {
   bell: ['M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z', 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4', ''],
   channels: ['M4.500 8h15A2.500 2.500 0 0 1 22 10.500v7a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-7A2.500 2.500 0 0 1 4.500 8z', 'M4.500 8h15A2.500 2.500 0 0 1 22 10.500v7a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-7A2.500 2.500 0 0 1 4.500 8zM8 3.500L12 8l4-4.500', 'M12 17.800l-3.400-3.200a2.100 2.100 0 0 1 3.400-2.400 2.100 2.100 0 0 1 3.400 2.400z'],
   news: ['M10.500 3.500l2 5.500 5.500 2-5.500 2-2 5.500-2-5.500-5.500-2 5.500-2z', 'M10.500 3.500l2 5.500 5.500 2-5.500 2-2 5.500-2-5.500-5.500-2 5.500-2zM18.500 15.500v5M16 18h5', ''],
+  actors: ['M9.500 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M9.500 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.500 20.500c.5-3.500 3.200-5.200 7-5.200s6.500 1.700 7 5.200', 'M18.500 3.600l1.250 2.550 2.750.4-2 1.950.5 2.750-2.500-1.300-2.500 1.300.5-2.750-2-1.950 2.750-.4z'],
   star: ['M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', ''],
   history: ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17z', 'M3.700 13.500A8.500 8.500 0 1 0 5.800 6.200M5 2.800v4.200h4.200M12 7.800V12l3 2', ''],
   search: ['M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.600 15.600L20.500 20.500', ''],
@@ -276,7 +277,7 @@ api.onCatalog(async kind => {
 })
 
 const NAV = { home: 'Accueil', live: 'Direct', guide: 'EPG', movie: 'Films', series: 'Séries', account: 'Compte' }
-const PAGES = { home: homePage, account: accountPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage, channels: channelsPage, news: newsPage, retro: () => retroPage() }
+const PAGES = { home: homePage, account: accountPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage, channels: channelsPage, actors: actorsPage, news: newsPage, retro: () => retroPage() }
 
 /** Chaque affichage reçoit un jeton : une réponse arrivée trop tard ne remplace pas l'écran courant. */
 let screen = 0
@@ -303,6 +304,10 @@ function homePage() {
   tick()
   const timer = setInterval(() => (time.isConnected ? tick() : clearInterval(timer)), 5000)
   const tile = (id, label) => h(`button.tile.${id}`, { onclick: () => showTab(id) }, icon(TILE_ICONS[id] ?? id), h('span', {}, label))
+  // Les derniers acteurs ajoutés donnent leur visage à la tuile.
+  const actors = tile('actors', 'Mes acteurs')
+  const faces = state.user.actors.slice(-3).reverse()
+  if (faces.length) actors.querySelector('svg').replaceWith(h('.trio', { 'aria-hidden': 'true' }, faces.map(portrait)))
   const tool = (id, label, onclick) => h('button.tool', { title: label, 'aria-label': label, onclick }, icon(id))
   return h('.menu', {},
     h('header', {},
@@ -315,7 +320,7 @@ function homePage() {
         tool('switch', 'Changer de compte', switchAccount))),
     h('.tiles', {},
       tile('live', 'Direct'), tile('movie', 'Films'), tile('series', 'Séries'),
-      h('.small', {}, tile('guide', 'EPG'), tile('channels', 'Mes chaînes'), tile('news', 'Nouveautés'), tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
+      h('.small', {}, tile('guide', 'EPG'), tile('channels', 'Mes chaînes'), actors, tile('news', 'Nouveautés'), tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
     h('footer', {}, h('span', {}, 'Expiration : ', h(ending(info) === null ? 'b' : 'b.soon', {}, expiration(info) + (ending(info) === null ? '' : ` (${inDays(ending(info))})`))), h('span.clip', {}, 'Compte : ', h('b', {}, name))))
 }
 
@@ -349,6 +354,7 @@ async function showTab(tab, from = null) {
   if (PAGES[tab]) {
     const page = PAGES[tab]()
     layout(page)
+    if (tab === 'actors') return ((from && page.querySelector(`[data-id="${CSS.escape(from)}"]`)) || page.querySelector('.face')).focus({ focusVisible: Boolean(from) })
     return page.querySelector('.cell') ? land(page) : page.querySelector('.pill')?.focus({ preventScroll: true })
   }
   const kind = tab === 'guide' ? 'live' : tab
@@ -681,7 +687,7 @@ function star(item) {
 /** Le catalogue chargé a pu mettre à jour les favoris et l'historique enregistrés. */
 async function refreshSaved() {
   const user = await api.overview()
-  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents, numbers: user.numbers })
+  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents, numbers: user.numbers, actors: user.actors })
 }
 
 const isFavorite = item => allOf(item).some(i => state.favorites.has(i.key))
@@ -1110,6 +1116,15 @@ function channelsPage() {
     : h('p.muted', {}, "Aucune chaîne préférée. Dans Direct, cliquez sur l'étoile d'une chaîne pour l'ajouter ici, ou sur « N° » pour lui donner un numéro."))
 }
 
+/** Acteurs préférés : un clic donne leur filmographie. */
+function actorsPage() {
+  const { actors } = state.user
+  return h('.page', {}, h('h1', {}, 'Mes acteurs'),
+    !actors.length && h('p.muted', {}, "Aucun acteur préféré. Ouvrez la page d'un acteur, depuis la fiche d'un film ou la recherche, puis cliquez sur « ☆ Ajouter à mes acteurs »."),
+    h('.troupe', {}, actors.map(person => face(person, () => showPerson(person))),
+      h('button.face.more', { onclick: () => showTab('search') }, h('.portrait', {}, '+'), h('b', {}, 'Chercher un acteur'))))
+}
+
 /** Derniers films et séries ajoutés par le fournisseur. */
 function newsPage() {
   const token = screen
@@ -1179,7 +1194,7 @@ let detailsItem = null
 function leaveDetails() {
   const { item, person, from, back } = detailsItem
   if (back) reopen(back, back.person ? from ?? item.key : person ? `person:${person.name}` : `saga:${item.key}`)
-  else showTab(state.tab, from ?? item?.key ?? null)
+  else showTab(state.tab, from ?? item?.key ?? (state.tab === 'actors' ? `person:${person.name}` : null))
 }
 /** Rouvre une fiche ou la page d'un acteur, telle qu'on l'avait laissée. */
 const reopen = (place, focus) => (place.person ? showPerson(place.person, { ...place, focus }) : showDetails(place.item, { ...place, focus }))
@@ -1402,6 +1417,9 @@ function loadPhoto(img, url) {
   next()
 }
 
+/** Bouton d'un acteur : sa photo et son nom. */
+const face = (person, onclick) => h('button.face', { 'data-id': `person:${person.name}`, onclick }, portrait(person), h('b', {}, person.name))
+
 const castCache = new Map()
 /** Les acteurs, sous la fiche d'un titre : leurs noms tout de suite, leurs photos ensuite. */
 function castRow(details, item) {
@@ -1409,11 +1427,10 @@ function castRow(details, item) {
   const token = screen
   const list = h('.cast-list')
   const row = h('.cast', {}, h('h2', {}, 'Acteurs'), list)
-  const face = person => h('button.face', { 'data-id': `person:${person.name}`, onclick: () => showPerson(person, { back: detailsItem }) }, portrait(person), h('b', {}, person.name))
   const draw = people => {
     const id = list.contains(document.activeElement) && document.activeElement.dataset.id
     row.hidden = !people.length
-    list.replaceChildren(...people.map(face))
+    list.replaceChildren(...people.map(person => face(person, () => showPerson(person, { back: detailsItem }))))
     if (id) list.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
   }
   const kept = castCache.get(item.key)
@@ -1469,10 +1486,13 @@ async function showPerson(person, { back, focus } = {}) {
   const token = ++screen
   detailsItem = { person, back }
   const here = detailsItem
-  const head = h('.identity')
+  const note = h('p.muted', {}, 'Recherche de sa filmographie…')
+  const star = h('button.pill', { onclick: async () => { state.user.actors = await api.toggleActor(person); label() } })
+  const loved = () => state.user.actors.some(a => samePerson(a, person))
+  const label = () => { star.textContent = loved() ? '★ Retirer de mes acteurs' : '☆ Ajouter à mes acteurs' }
+  label()
+  const head = h('.identity', {}, portrait(person), h('div', {}, h('h1', {}, person.name), note, star))
   const body = h('.results', {}, h('.spinner'))
-  const draw = text => head.replaceChildren(portrait(person), h('div', {}, h('h1', {}, person.name), h('p.muted', {}, text)))
-  draw('Recherche de sa filmographie…')
   root.replaceChildren(h('.fiche.person', {}, h('button.retour', { 'aria-label': 'Retour', onclick: leaveDetails }, icon('back')), h('.filmo', {}, head, body)))
   root.querySelector('.retour').focus({ focusVisible: false })
   // Nom donné par le fournisseur seul : on cherche de qui il s'agit.
@@ -1480,13 +1500,17 @@ async function showPerson(person, { back, focus } = {}) {
   if (!person.id) {
     const found = (await api.people(person.name).catch(() => { lost = true; return [] })).find(p => plain(p.name) === plain(person.name))
     if (token !== screen) return
-    if (found) person = here.person = { ...found, name: person.name }
+    if (found) {
+      person = here.person = { ...found, name: person.name }
+      head.firstChild.replaceWith(portrait(person))
+    }
   }
+  if (loved()) api.renewActor(person).then(actors => { state.user.actors = actors; label() }, () => {})
   const { movie, series, missing, error } = await ofActor(person, undefined, back?.item)
   if (token !== screen) return
   const count = (n, one, many) => n > 0 && `${n} ${n > 1 ? many : one}`
   const mine = [count(movie.length, 'film', 'films'), count(series.length, 'série', 'séries')].filter(Boolean).join(' et ')
-  draw(mine ? `${mine} dans votre catalogue` : 'Aucun titre dans votre catalogue')
+  note.textContent = mine ? `${mine} dans votre catalogue` : 'Aucun titre dans votre catalogue'
   const shelf = (label, items) => (items.length ? [h('h2', {}, label, h('small', {}, items.length)), h('.shelf', {}, items.map(i => posterCell(i, item => openPoster(item, here))))] : [])
   body.replaceChildren(...shelf('Films', movie), ...shelf('Séries', series),
     ...(missing.length ? [h('h2', {}, 'Le reste de sa filmographie', h('small', {}, missing.length)), h('p.muted', {}, 'Ces titres ne sont pas chez votre fournisseur, ou sous un autre nom.'),

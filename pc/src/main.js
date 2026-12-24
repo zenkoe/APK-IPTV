@@ -9,6 +9,7 @@ const { arrange, latest, sortReminders, neighbours } = require('./library')
 const { Catalogs } = require('./catalogs')
 const { forSide, unseen } = require('./changes')
 const { MAX_NUMBER, myChannels } = require('./ui/numbers')
+const { toggleActor, renewActor } = require('./ui/actors')
 const followed = require('./followed')
 const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
 const { Updates } = require('./update')
@@ -107,7 +108,7 @@ function overview() {
   const { name, server, username } = session.api.account
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, numbers: store.numbers(session.accountId), recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
+  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
     grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
     startLast: Boolean(store.data.startLast), warned: store.data.warned === warning() }
@@ -292,6 +293,9 @@ const handlers = {
   /** Où en est la recherche du programme TV ; [wait] : attendre sa fin. */
   guideStatus: wait => (wait ? need().guide.summary() : need().guide.status),
   toggleFavorite: item => store.toggleFavorite(need().accountId, item),
+  /** Ajoute ou retire un acteur préféré, ou complète ce qu'on sait de lui ; renvoie tous les préférés. */
+  toggleActor: person => store.setActors(need().accountId, toggleActor(store.actors(session.accountId), person)),
+  renewActor: person => store.setActors(need().accountId, renewActor(store.actors(session.accountId), person)),
   /** Numéro d'une chaîne, ou rien pour le retirer ; renvoie tous les numéros. */
   setNumber(item, number) {
     if (item.kind !== 'live' || (number && !(Number.isInteger(number) && number <= MAX_NUMBER && number > 0))) throw new Error('numéro')
