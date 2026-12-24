@@ -54,6 +54,7 @@ jobs:
             pc/lecteur.jpg
             pc/liste.jpg
             pc/commandes.jpg
+            pc/mini.jpg
             pc/retour.jpg
           if-no-files-found: warn
   publier:

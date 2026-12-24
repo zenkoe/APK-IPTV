@@ -101,7 +101,7 @@ kbd { font: inherit; font-size: 13px; background: var(--high); border-radius: 5p
 .tool { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; }
 .tool:hover { background: var(--high); } .tool:disabled { opacity: .4; }
 .tool svg { width: 26px; height: 26px; }
-.menu footer { color: var(--muted); } .menu footer b { color: var(--text); }
+.menu footer { color: var(--muted); } .menu footer b { color: var(--text); } .menu footer b.soon { color: #ffd166; }
 .tiles { display: grid; grid-template: minmax(0, 1.35fr) minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 18px; width: 100%; max-width: 1280px; max-height: 660px; margin: auto; height: 100%; }
 .tile { border-radius: 14px; color: #fff; background: #2a292f; border: 1px solid #403d49; font-size: 24px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 0; transition: transform .15s, filter .15s; }
 .tile:hover, .tile:focus-visible { transform: scale(1.025); filter: brightness(1.1); }
@@ -214,7 +214,7 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .replay { flex: none; color: var(--accent); font-size: 19px; line-height: 1; } .g-chan .replay { margin-left: auto; font-size: 16px; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .filters select[data-on=true] { border-color: var(--accent); color: var(--accent); }
-.filters .pill { padding-block: 7px; } .filters > span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.filters .pill { padding-block: 7px; } .lucky { display: inline-flex; align-items: center; gap: 8px; } .lucky .icon { width: 21px; height: 21px; color: var(--accent); } .filters > span { margin-left: auto; font-variant-numeric: tabular-nums; }
 .badge { margin-left: 10px; color: #cbb9ff; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .badge::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 7px var(--accent); vertical-align: 1px; }
 .news-box { width: min(410px, 92vw); } .news-box > div { padding: 14px; gap: 8px; } .news-box::backdrop { background: #0008; }

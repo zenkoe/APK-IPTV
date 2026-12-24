@@ -1,11 +1,11 @@
 'use strict'
-const { app, BrowserWindow, ipcMain, net, Notification, safeStorage, shell, Menu } = require('electron')
+const { app, BrowserWindow, ipcMain, net, Notification, safeStorage, screen, shell, Menu } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs/promises')
 const { XtreamApi, XtreamError, parseServer } = require('./xtream')
 const { Store } = require('./store')
 const { Player, liveEntry } = require('./player')
-const { arrange, latest, sortReminders } = require('./library')
+const { arrange, latest, sortReminders, neighbours } = require('./library')
 const { Catalogs } = require('./catalogs')
 const { forSide, unseen } = require('./changes')
 const { MAX_NUMBER, myChannels } = require('./ui/numbers')
@@ -14,13 +14,15 @@ const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
 const { Updates } = require('./update')
 const { mpvKey } = require('./keys')
 const { canEmbed, raise } = require('./native')
+const { Mini } = require('./mini')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
 app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
 if (!app.requestSingleInstanceLock()) app.exit()
 app.setAppUserModelId('com.iptvplayer.pc') // sans lui, Windows n'affiche pas les notifications
 
-let window, store, player, session, updates
+let window, store, player, session, updates, mini
+let quitting = false
 const versions = forSide(require('./nouveautes.json'), 'pc')
 const KINDS = ['live', 'movie', 'series']
 
@@ -93,13 +95,17 @@ async function connect(account) {
   return overview()
 }
 
+/** Fin d'abonnement : on prévient une fois par jour. */
+const warning = () => `${session.accountId} ${new Date().toLocaleDateString('sv')}`
+
 function overview() {
   if (!session) return null
   const { name, server, username } = session.api.account
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
   return { name, server, username, info: session.info, favorites, numbers: store.numbers(session.accountId), recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
-    original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [] }
+    original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
+    startLast: Boolean(store.data.startLast), warned: store.data.warned === warning() }
 }
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
@@ -289,6 +295,23 @@ const handlers = {
   setMenuSounds: on => store.set('menuSounds', Boolean(on)),
   /** Rubriques dont la colonne des catégories est masquée. */
   setFolded: kinds => store.set('foldedCategories', kinds.map(kindOf)),
+  /** Ce qui s'ouvre au démarrage : la dernière chaîne, ou l'accueil. */
+  setStartLast: on => store.set('startLast', Boolean(on)),
+  /** Dernière chaîne regardée, parmi ses voisines ; rien si on n'a encore regardé aucune chaîne. */
+  async lastChannel() {
+    const { accountId } = need()
+    const { recents, favorites } = store.user(accountId)
+    const last = recents.find(i => i.kind === 'live')
+    if (!last) return null
+    const known = neighbours(last, myChannels(store.numbers(accountId), favorites), [])
+    if (known.items.length > 1) return known
+    // Un premier chargement peut être long : la chaîne s'ouvre alors sans attendre les autres.
+    const catalog = await Promise.race([arranged('live').catch(() => null), new Promise(done => setTimeout(done, 6000))])
+    return neighbours(last, [], catalog?.items ?? [])
+  },
+  expiryRead() { store.set('warned', warning()) },
+  /** Bande-annonce, dans le navigateur. */
+  trailer(id) { if (/^[\w-]{11}$/.test(id)) return shell.openExternal(`https://www.youtube.com/watch?v=${id}`) },
   quit() { window.close() },
   setSeparate: on => store.set('separate', Boolean(on)),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
@@ -308,9 +331,10 @@ for (const [name, handler] of Object.entries(handlers)) {
   })
 }
 
+const MINIMUM = [820, 520]
 function createWindow() {
   window = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 820, minHeight: 520, backgroundColor: '#0B0A0F', title: 'Iptv-Zko',
+    width: 1280, height: 800, minWidth: MINIMUM[0], minHeight: MINIMUM[1], backgroundColor: '#0B0A0F', title: 'Iptv-Zko',
     icon: process.platform === 'win32' ? undefined : path.join(__dirname, '../build/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false },
   })
@@ -325,7 +349,15 @@ function createWindow() {
   })
   for (const name of ['enter-full-screen', 'leave-full-screen']) window.on(name, () => player?.controls.set({ fullscreen: window.isFullScreen() }))
   for (const name of ['resize', 'show', 'restore', 'focus']) window.on(name, () => { if (player?.mpv) bringForward(10) })
-  window.on('close', () => { player?.savePosition(); player?.close() })
+  mini = new Mini({
+    window, minimum: MINIMUM, area: bounds => screen.getDisplayMatching(bounds).workArea,
+    saved: () => store.data.mini, keep: bounds => store.set('mini', bounds),
+  })
+  window.on('close', e => {
+    player?.savePosition()
+    player?.close()
+    if (mini.on && player.mpv && !quitting) e.preventDefault() // la croix de la mini-fenêtre ne ferme que la vidéo
+  })
   window.loadFile(path.join(__dirname, 'ui/index.html'))
 }
 
@@ -350,8 +382,13 @@ function follows(playing) {
   if (!window || window.isDestroyed() || !player.embedded) return
   window.setTitle(playing ? `${playing.title} – Iptv-Zko` : 'Iptv-Zko')
   if (playing) {
-    player.controls.set({ fullscreen: window.isFullScreen() })
+    player.controls.set({ fullscreen: window.isFullScreen(), mini: mini.on })
     return bringForward()
+  }
+  if (mini.on) {
+    // La vidéo est finie ou fermée : l'app ne vient pas recouvrir ce qu'on faisait à côté.
+    mini.leave()
+    return window.minimize()
   }
   if (window.isFullScreen()) window.setFullScreen(false)
   window.webContents.focus()
@@ -361,7 +398,7 @@ const notify = (channel, data) => { if (window && !window.isDestroyed()) window.
 
 app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.focus() })
 app.on('window-all-closed', () => app.quit())
-app.on('before-quit', () => { player?.savePosition(); player?.close() })
+app.on('before-quit', () => { quitting = true; player?.savePosition(); player?.close() })
 
 app.whenReady().then(() => {
   if (app.isPackaged) Menu.setApplicationMenu(null)
@@ -377,7 +414,16 @@ app.whenReady().then(() => {
     extraArgs: process.env.IPTV_MPV_ARGS?.split(' '),
   })
   player.on('state', s => { follows(s); notify('player-state', s) })
-  player.on('fullscreen', on => window.setFullScreen(on ?? !window.isFullScreen()))
+  player.on('fullscreen', on => {
+    if (mini.on) { mini.leave(); player.controls.set({ mini: false }) }
+    window.setFullScreen(on ?? !window.isFullScreen())
+  })
+  player.on('mini', async on => {
+    if (on) await mini.enter()
+    else mini.leave()
+    player.controls.set({ mini: mini.on })
+    if (player.mpv) bringForward(10)
+  })
   player.on('problem', m => notify('player-problem', m))
   createWindow()
   setInterval(checkReminders, 5000)

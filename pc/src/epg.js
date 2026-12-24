@@ -2,6 +2,7 @@
 // Programme TV. Selon les fournisseurs, il arrive chaîne par chaîne ou dans un seul gros fichier XMLTV.
 const { createGunzip } = require('node:zlib')
 const { Readable } = require('node:stream')
+const { isForeign } = require('./ui/titles')
 
 const HOUR = 3600_000
 const KEEP = 6 * HOUR // durée de vie du fichier complet
@@ -67,23 +68,6 @@ function shortName(name) {
     .replace(/[^a-z0-9]/g, '')
   for (const [from, to] of SAME) if (from.test(plain)) return plain.replace(from, to)
   return plain
-}
-
-// Pays francophones, plus les étiquettes de qualité qui ressemblent à un pays.
-const FRENCH = new Set(['fr', 'be', 'ch', 'lu', 'mc', 're', 'gp', 'mq', 'gf', 'nc', 'pf', 'hd', 'sd', 'tv'])
-const FOREIGN = /^(?:usa|ger|deu|ita|esp|spa|por|prt|pol|tur|ara|arb|alb|rom|rou|ned|nld|swe|nor|dan|dnk|gre|grc|rus|ukr|bul|cro|hrv|srb|exy|mex|bra|arg|can|qcf|ind|pak|afr|kur|irn|isr|lat|eng|gbr)$/
-const ABROAD = /\b(?:german|deutsch|allemagne|poland|polska|pologne|spain|espagne|espana|ital|portug|turk|turquie|arab|maroc|morocco|alger|tunis|roman|roumanie|netherlands|pays[- ]bas|canad|quebec|united|english|sweden|russia|bulgari|greece|grece|albani|brazil|bresil|africa|afrique|latin|india)/
-/** Pays annoncé au début : « |PL| », « DE: », « [IT] » ; null sans étiquette. */
-const country = name => /^[\s|[(]*([a-z]{2,3})\s*[|\])=:]|^\s*([a-z]{2,3})\s+-\s/i.exec(name ?? '')?.slice(1).find(Boolean).toLowerCase() ?? null
-
-/** Chaîne d'un autre pays : « |PL| Canal+ » n'a pas le programme de Canal+ en France. */
-function isForeign(name, category) {
-  for (const text of [name, category]) {
-    const code = country(text)
-    if (code === 'fr') return false
-    if (code && (FOREIGN.test(code) || (code.length === 2 && !FRENCH.has(code)))) return true
-  }
-  return ABROAD.test((category ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
 }
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }

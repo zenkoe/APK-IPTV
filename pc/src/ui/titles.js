@@ -1,5 +1,5 @@
 'use strict'
-// Titres, durées et épisode à proposer sur la fiche, et déplacement aux flèches. Chargé par la page, et par les tests.
+// Titres, pays, durées et épisode à proposer sur la fiche, et déplacement aux flèches. Chargé par la page, par le guide TV et par les tests.
 
 /** « |FR| », « FHD| », « [VF] », ou une qualité seule comme « 4k » ; puis les séparateurs qui suivent. */
 const TAG = /^\s*(?:\|?\s*(?=[A-Z0-9+]*[A-Z])([A-Z0-9+]{2,8})\s*\||\[([A-Z0-9+]{2,8})\]|(4[kK]|[uUfF][hH][dD]|[hH][dD][rR])(?=\s+\S))[\s=:|-]*/
@@ -51,4 +51,21 @@ function nextSpot(from, spots, key) {
   return best
 }
 
-if (typeof module !== 'undefined') module.exports = { cleanName, readableDuration, episodeTitle, nextEpisode, nextSpot }
+// Pays francophones, plus les étiquettes de qualité qui ressemblent à un pays.
+const FRENCH = new Set(['fr', 'be', 'ch', 'lu', 'mc', 're', 'gp', 'mq', 'gf', 'nc', 'pf', 'hd', 'sd', 'tv', 'vf'])
+const FOREIGN = /^(?:usa|ger|deu|ita|esp|spa|por|prt|pol|tur|ara|arb|alb|rom|rou|ned|nld|swe|nor|dan|dnk|gre|grc|rus|ukr|bul|cro|hrv|srb|exy|mex|bra|arg|can|qcf|ind|pak|afr|kur|irn|isr|lat|eng|gbr)$/
+const ABROAD = /\b(?:german|deutsch|allemagne|poland|polska|pologne|spain|espagne|espana|ital|portug|turk|turquie|arab|maroc|morocco|alger|tunis|roman|roumanie|netherlands|pays[- ]bas|canad|quebec|united|english|sweden|russia|bulgari|greece|grece|albani|brazil|bresil|africa|afrique|latin|india)/
+/** Pays annoncé au début : « |PL| », « DE: », « [IT] » ; null sans étiquette. */
+const country = name => /^[\s|[(]*([a-z]{2,3})\s*[|\])=:]|^\s*([a-z]{2,3})\s+-\s/i.exec(name ?? '')?.slice(1).find(Boolean).toLowerCase() ?? null
+
+/** Chaîne ou film d'un autre pays : « |PL| Canal+ » n'a pas le programme de Canal+ en France. */
+function isForeign(name, category) {
+  for (const text of [name, category]) {
+    const code = country(text)
+    if (code === 'fr') return false
+    if (code && (FOREIGN.test(code) || (code.length === 2 && !FRENCH.has(code)))) return true
+  }
+  return ABROAD.test((category ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
+}
+
+if (typeof module !== 'undefined') module.exports = { cleanName, readableDuration, episodeTitle, nextEpisode, nextSpot, isForeign }

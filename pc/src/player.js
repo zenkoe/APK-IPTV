@@ -281,7 +281,7 @@ class Player extends EventEmitter {
     this.playedSince ??= Date.now()
     this.controls.set({ time, ...(this.controls.state.loading && { loading: false }) })
     const following = this.live ? null : this.queue[this.index + 1]
-    this.next.show(following && nearEnd(time, this.duration) ? following.label ?? following.title : null)
+    this.next.show(following && !this.controls.state.mini && nearEnd(time, this.duration) ? following.label ?? following.title : null)
     if (Date.now() - this.playedSince > 10_000) this.attempts = 0
     if (Date.now() - (this.savedAt ?? 0) > 10_000) { this.savedAt = Date.now(); this.savePosition() }
   }
@@ -299,7 +299,8 @@ class Player extends EventEmitter {
     else if (action === 'double') this.controls.doubleClick()
     else if (action === 'echap') {
       if (this.dial.cancel()) return
-      if (this.controls.state.fullscreen) this.fullscreen(false)
+      if (this.controls.state.mini) this.shrink(false)
+      else if (this.controls.state.fullscreen) this.fullscreen(false)
       else if (this.embedded) this.close()
     } else this.act(action)
   }
@@ -320,6 +321,7 @@ class Player extends EventEmitter {
       case 'audio': case 'sub': return this.chooseTrack(name, value)
       case 'liste': return this.openPanel()
       case 'plein': return this.fullscreen()
+      case 'mini': return this.shrink()
       case 'retry': this.savePosition(); this.attempts = 0; return this.load()
     }
   }
@@ -339,10 +341,25 @@ class Player extends EventEmitter {
     else this.mpv.send('set_property', 'fullscreen', on ?? !this.controls.state.fullscreen)
   }
 
+  /** Petite image toujours visible, ou retour à la taille normale. */
+  shrink(on = !this.controls.state.mini) {
+    if (on) { this.panel.close(); this.next.show(null) }
+    if (this.embedded) return this.emit('mini', on)
+    // Fenêtre à part : mpv s'en occupe lui-même.
+    const set = (name, value) => this.mpv.send('set_property', name, value)
+    if (on) { this.fullscreen(false); this.widthBefore = this.controls.size?.w }
+    set('ontop', on)
+    set('auto-window-resize', !on) // la chaîne suivante garde cette taille
+    const width = on ? 480 : this.widthBefore
+    if (width) this.mpv.command('get_property', 'dwidth').then(video => set('current-window-scale', width / video), () => {})
+    this.controls.set({ mini: on })
+  }
+
   /** Ouvre la liste des chaînes tout de suite, puis la complète avec les autres listes du compte. */
   async openPanel() {
     if (!this.live) return this.message('La liste des chaînes s\'ouvre pendant une chaîne en direct.')
     if (this.panel.opened) return this.panel.close()
+    if (this.controls.state.mini) return
     const { session, queue } = this
     const playing = queue.map(e => e.item)
     const first = [{ title: 'Liste en cours', items: playing }]

@@ -31,6 +31,7 @@ const ICONS = {
   star: ['M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', 'M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z', ''],
   history: ['M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17z', 'M3.700 13.500A8.500 8.500 0 1 0 5.800 6.200M5 2.800v4.200h4.200M12 7.800V12l3 2', ''],
   search: ['M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.600 15.600L20.500 20.500', ''],
+  dice: ['M6.500 4h11A2.500 2.500 0 0 1 20 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 17.500v-11A2.500 2.500 0 0 1 6.500 4z', 'M6.500 4h11A2.500 2.500 0 0 1 20 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 17.500v-11A2.500 2.500 0 0 1 6.500 4z', [[8.4, 8.4], [15.6, 8.4], [12, 12], [8.4, 15.6], [15.6, 15.6]].map(([x, y]) => `M${x - 1.3} ${y}a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0z`).join('')],
   refresh: ['', 'M20 12a8 8 0 1 1-2.400-5.700M20 3.500V8h-4.500', ''],
   menu: ['', 'M4 7h16M4 12h16M4 17h16', ''],
   fold: ['', 'M4 7h11M4 12h8M4 17h11M20 8l-4 4 4 4', ''],
@@ -80,14 +81,15 @@ function toast(message) {
 
 async function start() {
   const { accounts, last } = await api.start()
-  if (last && accounts.some(a => a.id === last)) open(accounts, () => api.connect(last), accounts.find(a => a.id === last).name)
+  if (last && accounts.some(a => a.id === last)) open(accounts, () => api.connect(last), accounts.find(a => a.id === last).name, true)
   else if (accounts.length) showAccounts(accounts)
   else showForm(accounts)
 }
 
-async function open(accounts, connect, name) {
+/** @param first l'application vient de démarrer */
+async function open(accounts, connect, name, first) {
   root.replaceChildren(spinner(`Connexion à ${name}…`))
-  try { home(await connect()) } catch (e) { showAccounts(accounts, e.message) }
+  try { home(await connect(), first) } catch (e) { showAccounts(accounts, e.message) }
 }
 
 function showAccounts(accounts, error) {
@@ -147,11 +149,50 @@ function showForm(accounts) {
 
 let state // {user, tab, query, views:{kind:{category, query, scroll}}, favorites:Set}
 
-function home(user) {
+function home(user, first) {
   catalogs = {}
   state = { user, query: '', views: {}, favorites: new Set(user.favorites.map(f => f.key)) }
   showTab('home')
   prepare(state)
+  greet(state, first)
+}
+
+/** À la connexion, l'un après l'autre : nouveautés de la version, fin d'abonnement, puis dernière chaîne si on l'a demandé. */
+async function greet(user, first) {
+  await newsRead
+  if (state !== user) return
+  await warnExpiry(user.user)
+  if (first && state === user && user.user.startLast) openLast(user.user)
+}
+
+const ending = info => { const days = daysLeft(info.expiresAt, Date.now()); return days !== null && days <= EXPIRY_WARNING ? days : null }
+
+/** Une fois par jour, la dernière semaine. */
+function warnExpiry({ info, warned }) {
+  const days = ending(info)
+  if (days === null || warned) return
+  const what = /^trial$/i.test(info.status) ? 'essai' : 'abonnement'
+  return new Promise(done => {
+    const box = h('dialog.programme.resume', { onclose: () => { box.remove(); api.expiryRead(); done() }, onclick: e => { if (e.target === box) box.close() } },
+      h('div', {}, h('h1', {}, days < 0 ? `Votre ${what} est terminé` : `Votre ${what} se termine ${inDays(days)}`),
+        h('p.muted', {}, `Date de fin : ${expiration(info)}. Pour continuer à regarder, renouvelez-le auprès de votre fournisseur.`),
+        h('button.pill.primary', { autofocus: true, onclick: () => box.close() }, 'Compris')))
+    document.body.append(box)
+    box.showModal()
+  })
+}
+
+/** Reprend la dernière chaîne regardée, sauf si on a commencé à naviguer entre-temps. */
+async function openLast({ recents }) {
+  const token = screen
+  const last = recents.find(i => i.kind === 'live')
+  const free = () => token === screen && state?.tab === 'home' && !document.querySelector('dialog[open]')
+  if (!last || !free()) return
+  toast(`Ouverture de ${last.name}…`)
+  const found = await api.lastChannel().catch(() => null)
+  if (found && free()) await play(found.items.map(i => entry(i, 'live')), found.index)
+  const shown = document.getElementById('toast')
+  if (shown.textContent.startsWith('Ouverture de ')) shown.hidden = true
 }
 
 // --- Sons du menu ---
@@ -242,7 +283,7 @@ function homePage() {
     h('.tiles', {},
       tile('live', 'Direct'), tile('movie', 'Films'), tile('series', 'Séries'),
       h('.small', {}, tile('guide', 'EPG'), tile('channels', 'Mes chaînes'), tile('news', 'Nouveautés'), tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
-    h('footer', {}, h('span', {}, 'Expiration : ', h('b', {}, expiration(info))), h('span.clip', {}, 'Compte : ', h('b', {}, name))))
+    h('footer', {}, h('span', {}, 'Expiration : ', h(ending(info) === null ? 'b' : 'b.soon', {}, expiration(info) + (ending(info) === null ? '' : ` (${inDays(ending(info))})`))), h('span.clip', {}, 'Compte : ', h('b', {}, name))))
 }
 
 const TILE_ICONS = { favorites: 'star', recents: 'history' }
@@ -389,7 +430,10 @@ function catalogPage(kind, catalog, place) {
   }, h('span', {}, c.name), byCategory.has(c.id) && h('small', {}, byCategory.get(c.id).length)))
   side.append(h('button.category.organize', { onclick: () => organize(kind, catalog.all) }, '⚙ Organiser'), ...buttons)
 
-  const filters = kind === 'live' ? null : filterBar(kind, choices, view, () => { view.scroll = 0; refresh() })
+  const filters = kind === 'live' ? null : filterBar(kind, choices, view, () => { view.scroll = 0; refresh() }, kind === 'movie' && (() => {
+    const everywhere = view.query.trim() ? false : view.category === '#all'
+    surprise(items(), everywhere, Object.fromEntries(catalog.all.map(c => [c.id, c.name])))
+  }))
   const items = () => (filters ? applyFilters(chosen(), view.filters) : chosen())
 
   function chosen() {
@@ -437,8 +481,16 @@ function catalogPage(kind, catalog, place) {
   return page
 }
 
+/** « Surprends-moi » : un film au hasard dans la liste affichée ; « Un autre film » passe au suivant. */
+function surprise(movies, everywhere, names) {
+  const started = m => { const { position, watched } = progressOf(m.key); return watched || position > 0 }
+  const picked = draw(surprises(movies, { names, started, foreign: isForeign, everywhere }), 200)
+  if (!picked.length) return toast(movies.length ? 'Vous avez déjà vu ou commencé tous les films de cette liste.' : 'Aucun film dans cette liste.')
+  showDetails(picked[0], undefined, picked)
+}
+
 /** Tri, genre, année et note ; un choix que le serveur ne permet pas n'apparaît pas. */
-function filterBar(kind, choices, view, onchange) {
+function filterBar(kind, choices, view, onchange, onsurprise) {
   const active = () => Object.values(view.filters).some(Boolean)
   const count = h('span.muted')
   const reset = h('button.pill', { onclick: () => { view.filters = {}; selects.forEach(s => { s.value = '' }); changed() } }, '✕ Effacer')
@@ -453,7 +505,8 @@ function filterBar(kind, choices, view, onchange) {
     })
   reset.hidden = !active()
   const [one, many] = kind === 'movie' ? ['film', 'films'] : ['série', 'séries']
-  return { active, bar: h('.filters', {}, selects, reset, count), count: n => { count.textContent = `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}` } }
+  const lucky = onsurprise && h('button.pill.lucky', { title: 'Un film au hasard, bien noté et pas encore vu', onclick: onsurprise }, icon('dice'), 'Surprends-moi')
+  return { active, bar: h('.filters', {}, lucky, selects, reset, count), count: n => { count.textContent = `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}` } }
 }
 
 /** À l'ouverture des séries : annonce les nouveaux épisodes de celles qu'on a commencées. */
@@ -917,7 +970,7 @@ function showNews(title, list, onRead) {
 async function welcomeNews() {
   const { list, since } = await api.news()
   if (!list.length) return
-  showNews(since ? `Ce qui a changé depuis la version ${since.replace(/\.0$/, '')}` : 'Quoi de neuf', list, api.newsRead)
+  await new Promise(done => showNews(since ? `Ce qui a changé depuis la version ${since.replace(/\.0$/, '')}` : 'Quoi de neuf', list, () => { api.newsRead(); done() }))
 }
 
 /** Mise à jour prête : elle ne s'installe que si on le demande. */
@@ -1038,12 +1091,14 @@ let detailsItem = null
 /** Quitte la fiche : la sélection revient sur son titre. */
 function leaveDetails() { showTab(state.tab, detailsItem.item.key) }
 
-async function showDetails(item, season) {
+/** @param drawn films tirés au hasard par « Surprends-moi », celui-ci en tête */
+async function showDetails(item, season, drawn) {
   const token = ++screen
-  detailsItem = { item, season }
+  detailsItem = { item, season, drawn }
   const series = item.kind === 'series'
   const name = cleanName(item.name)
   const page = h(series ? '.fiche.series' : '.fiche')
+  const keep = document.activeElement.dataset.id === 'lucky' ? 'lucky' : 'main' // on peut enchaîner les films sans bouger
   root.replaceChildren(page)
 
   /** Grande image du titre, fondue vers la gauche où se trouve le texte ; à défaut, l'affiche rendue floue. */
@@ -1080,6 +1135,12 @@ async function showDetails(item, season) {
     const label = on => { favorite.textContent = on ? '★ Retirer des favoris' : '☆ Ajouter aux favoris' }
     label(state.favorites.has(item.key))
     actions.append(favorite)
+    const preview = details?.trailer && h('button.pill', { 'data-id': 'trailer', title: "S'ouvre dans votre navigateur", onclick: () => api.trailer(details.trailer).catch(e => toast(e.message)) }, 'Bande-annonce')
+    if (preview) actions.querySelector('[data-id=main]').after(preview)
+    if (drawn?.length > 1) actions.append(h('button.pill.lucky', { 'data-id': 'lucky', onclick: () => {
+      const [, ...rest] = drawn
+      showDetails(rest[0], undefined, [...rest, item])
+    } }, icon('dice'), 'Un autre film'))
     const about = [
       h('h1', {}, name.title),
       h('.chips', {}, name.tags.map(t => h('b.chip.strong', {}, t)), chips.filter(Boolean).map(t => h('b.chip', {}, t)), details?.genre && h('span', {}, details.genre)),
@@ -1089,9 +1150,9 @@ async function showDetails(item, season) {
       !series && details?.cast && h('p.muted.clip', { title: details.cast }, `Avec : ${details.cast}`),
       series && actions,
       // Un film reste lisible même si sa fiche ne se charge pas.
-      error ? h('.row', {}, h('span.muted', {}, `Fiche indisponible. ${error}`), h('button.pill', { onclick: () => showDetails(item, season) }, 'Réessayer')) : !details && h('.spinner'),
+      error ? h('.row', {}, h('span.muted', {}, `Fiche indisponible. ${error}`), h('button.pill', { onclick: () => showDetails(item, season, drawn) }, 'Réessayer')) : !details && h('.spinner'),
     ]
-    const focused = page.contains(document.activeElement) ? document.activeElement.dataset.id : 'main'
+    const focused = page.contains(document.activeElement) ? document.activeElement.dataset.id : keep
     page.replaceChildren(background(poster, details?.backdrop),
       h('button.retour', { 'aria-label': 'Retour', onclick: leaveDetails }, icon('back')),
       h('.corps', {}, h('.presentation', {}, art(poster, name.title), h('.about', {}, about)), series && details && episodes(details, poster)))
@@ -1227,7 +1288,7 @@ api.onState(async playing => {
   const user = await api.overview()
   if (!user) return
   Object.assign(state.user, user)
-  if (detailsItem) showDetails(detailsItem.item, detailsItem.season)
+  if (detailsItem) showDetails(detailsItem.item, detailsItem.season, detailsItem.drawn)
   else if (state.tab === 'recents') showTab('recents')
 })
 
@@ -1310,8 +1371,14 @@ function accountPage() {
       onclick: async () => { await api.setMenuSounds(value); state.user.sounds = value; drawMenuSounds(); ring('swoosh') },
     }, label)))
   drawMenuSounds()
+  const starts = h('.row')
+  const drawStarts = () => starts.replaceChildren(...[[false, "L'accueil"], [true, 'La dernière chaîne']].map(([value, label]) =>
+    h(state.user.startLast === value ? 'button.pill.primary' : 'button.pill', {
+      onclick: async () => { await api.setStartLast(value); state.user.startLast = value; drawStarts() },
+    }, label)))
+  drawStarts()
   const keys = [
-    ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['Échap', "Quitter le plein écran, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
+    ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['I', 'Mini-fenêtre, qui reste visible par-dessus les autres'], ['Échap', "Quitter le plein écran ou la mini-fenêtre, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
     ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
     ['Tab ou clic droit', 'Liste des chaînes'], ['0 à 9', 'Chaîne par son numéro'], ['Entrée', "Épisode suivant, quand le bouton s'affiche"],
     ['Espace', 'Pause'], ['M', 'Couper le son'], ['A / S', 'Piste audio, sous-titres'], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
@@ -1328,6 +1395,9 @@ function accountPage() {
     h('b', {}, 'Sons du menu'),
     h('p.muted', {}, "Un petit son quand on choisit une icône du menu ou de l'accueil."),
     menuSounds,
+    h('b', {}, "À l'ouverture de l'application"),
+    h('p.muted', {}, 'Afficher l\'accueil, ou relancer tout de suite la dernière chaîne regardée.'),
+    starts,
     h('b', {}, 'Lecteur vidéo'),
     h('p.muted', {}, 'Le changement compte à partir de la prochaine vidéo.'),
     places,
@@ -1362,5 +1432,5 @@ async function switchAccount() {
   accounts.length ? showAccounts(accounts) : showForm(accounts)
 }
 
+const newsRead = welcomeNews().catch(() => {})
 start()
-welcomeNews()

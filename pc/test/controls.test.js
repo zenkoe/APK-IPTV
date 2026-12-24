@@ -18,8 +18,8 @@ function setup(state) {
 test('les boutons font leur travail et ne se recouvrent pas', () => {
   const tracks = [{ id: 1, type: 'audio', lang: 'fre', selected: true }, { id: 2, type: 'audio', lang: 'eng' }, { id: 1, type: 'sub', lang: 'fr' }]
   const { c, acts, click } = setup({ prev: true, next: true, tracks })
-  for (const id of ['retour', 'prev', 'reculer', 'pause', 'avancer', 'next', 'muet', 'plein']) click(id)
-  assert.deepEqual(acts.map(a => a[0]), ['retour', 'prev', 'reculer', 'pause', 'avancer', 'next', 'muet', 'plein'])
+  for (const id of ['retour', 'prev', 'reculer', 'pause', 'avancer', 'next', 'muet', 'mini', 'plein']) click(id)
+  assert.deepEqual(acts.map(a => a[0]), ['retour', 'prev', 'reculer', 'pause', 'avancer', 'next', 'muet', 'mini', 'plein'])
   const row = c.areas().filter(a => a.id !== 'retour' && a.id !== 'barre').sort((a, b) => a.x - b.x)
   row.reduce((a, b) => { assert.ok(a.x + a.w <= b.x, `${a.id} et ${b.id}`); return b })
   click('audio')
@@ -30,6 +30,26 @@ test('les boutons font leur travail et ne se recouvrent pas', () => {
   assert.deepEqual(acts.at(-1), ['sub', 'no'])
   assert.equal(c.menu, null)
   c.reset()
+})
+
+test('mini-fenêtre : grands boutons, dans l\'image, et double-clic pour agrandir', () => {
+  for (const state of [{ live: true, prev: true, next: true }, {}, { failed: 'Lecture impossible : flux interrompu.' }]) {
+    const { c, acts } = setup(state)
+    c.set({ mini: true })
+    c.resize({ w: 480, h: 270 })
+    c.wake()
+    const all = c.areas()
+    for (const a of all) assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= 480 && a.y + a.h <= 270, a.id)
+    all.forEach((a, i) => all.slice(i + 1).forEach(b => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${a.id} et ${b.id}`)))
+    for (const id of ['mini', 'retour']) { const a = all.find(b => b.id === id); c.move({ x: a.x + 20, y: a.y + 20, hover: true }); c.press('p') }
+    assert.deepEqual(acts.map(a => a[0]), ['mini', 'retour'])
+    c.move({ x: 100, y: 80, hover: true })
+    c.doubleClick()
+    assert.equal(acts.at(-1)[0], 'mini')
+    c.set({ mini: false })
+    assert.ok(c.areas().some(a => a.id === (state.failed ? 'retry' : 'plein')))
+    c.reset()
+  }
 })
 
 test('la barre se glisse et ne saute qu’au relâchement', () => {

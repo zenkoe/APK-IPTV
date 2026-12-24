@@ -8,6 +8,8 @@ const BAR = 634
 const ROW = 677
 const MENU_ROW = 38
 const HIDE = 2800
+/** Mini-fenêtre : les boutons y gardent leur taille, l'image a donc moins de hauteur dans le repère du dessin. */
+const MINI_H = 270
 
 const clamp = (v, min, max) => Math.max(min, Math.min(v, max))
 const time = s => {
@@ -67,6 +69,7 @@ class Controls {
   set(changes) {
     const before = this.state
     this.state = { ...before, ...changes }
+    if (Boolean(before.mini) !== Boolean(this.state.mini)) { this.menu = null; this.resize(this.size ?? {}) }
     if ('loading' in changes || 'buffering' in changes || 'failed' in changes) this.wait()
     if ('paused' in changes && changes.paused !== before.paused || changes.failed && !before.failed) return this.wake()
     if (!this.visible) return
@@ -79,6 +82,10 @@ class Controls {
 
   /** Vrai en direct quand on sait ce qui passe. */
   get guided() { return Boolean(this.state.live && (this.state.programme || this.state.after)) }
+
+  /** Hauteur du repère où l'on dessine. */
+  get h() { return this.state?.mini ? MINI_H : H }
+  get barY() { return this.state.mini ? MINI_H - 16 : BAR }
 
   get held() { return this.state.paused || this.state.failed || this.menu || this.drag }
 
@@ -121,8 +128,9 @@ class Controls {
 
   resize({ w, h }) {
     if (!w || !h) return
-    this.width = H * w / h
-    this.scale = H / h
+    this.size = { w, h }
+    this.width = this.h * w / h
+    this.scale = this.h / h
     if (this.visible) this.draw(true)
     this.wait(true)
   }
@@ -144,6 +152,18 @@ class Controls {
     const { state: s, width: w } = this
     const list = []
     const add = (id, x, y, width, height, more) => list.push({ id, x, y, w: width, h: height, ...more })
+    if (s.mini) {
+      add('mini', 8, 8, 40, 40)
+      add('retour', w - 48, 8, 40, 40)
+      if (s.failed) { add('retry', w / 2 - 62, 178, 124, 40); return list }
+      const [before, after] = s.live ? ['prev', 'next'] : ['reculer', 'avancer']
+      if (!s.live || s.prev) add(before, w / 2 - 96, MINI_H / 2 - 22, 44, 44)
+      add('pause', w / 2 - 28, MINI_H / 2 - 28, 56, 56)
+      if (!s.live || s.next) add(after, w / 2 + 52, MINI_H / 2 - 22, 44, 44)
+      add('muet', w - 48, 200, 40, 40)
+      if (!s.live && s.duration > 0) add('barre', 16, this.barY - 10, w - 32, 20)
+      return list
+    }
     if (this.menu) {
       const { rows, x, y, width } = this.menuBox()
       rows.forEach((row, i) => add(`piste:${row.id}`, x, y + 8 + i * MENU_ROW, width, MENU_ROW))
@@ -170,6 +190,7 @@ class Controls {
     x = w - 24
     const right = (id, width, more) => { x -= width; add(id, x, ROW - 20, width, 40, more); x -= 8 }
     right('plein', 44)
+    right('mini', 44)
     const audio = s.tracks.filter(t => t.type === 'audio'), subs = s.tracks.filter(t => t.type === 'sub')
     if (subs.length) right('sub', 116, { label: 'Sous-titres' })
     if (audio.length > 1) right('audio', 74, { label: 'Audio' })
@@ -213,7 +234,7 @@ class Controls {
   doubleClick() {
     clearTimeout(this.clicking)
     this.double = true
-    if (!this.blocked && !(this.visible && this.at(this.mouse))) this.act('plein')
+    if (!this.blocked && !(this.visible && this.at(this.mouse))) this.act(this.state.mini ? 'mini' : 'plein')
   }
 
   slide() {
@@ -255,9 +276,10 @@ class Controls {
     const turn = () => {
       const out = new Drawing()
       const angle = Date.now() / 1000 % 1
-      out.shape(arc(this.width / 2, H / 2, 26, 5, 0, 1), WHITE, { alpha: 'C8' })
-      out.shape(arc(this.width / 2, H / 2, 26, 5, angle, angle + 0.28), ACCENT)
-      this.send('osd-overlay', WAIT, 'ass-events', String(out), Math.round(this.width), H, 400)
+      const radius = this.state.mini ? 36 : 26 // autour du bouton pause de la mini-fenêtre
+      out.shape(arc(this.width / 2, this.h / 2, radius, 5, 0, 1), WHITE, { alpha: 'C8' })
+      out.shape(arc(this.width / 2, this.h / 2, radius, 5, angle, angle + 0.28), ACCENT)
+      this.send('osd-overlay', WAIT, 'ass-events', String(out), Math.round(this.width), this.h, 400)
     }
     this.turning = setInterval(turn, 70)
     turn()
@@ -271,11 +293,14 @@ class Controls {
       const out = new Drawing(this.opacity)
       const w = this.width
       const top = H - (this.guided ? 138 : 104)
-      out.shape(line([[-120, top], [w + 120, top], [w + 120, H + 120], [-120, H + 120]]), '0A0608', { alpha: '1C', blur: 46 })
-      out.shape(line([[-120, -120], [w + 120, -120], [w + 120, 72], [-120, 72]]), '0A0608', { alpha: '30', blur: 40 })
-      this.send('osd-overlay', SHADE, 'ass-events', String(out), Math.round(w), H, 100)
+      if (this.state.mini) out.box(0, 0, w, MINI_H, '0A0608', '66')
+      else {
+        out.shape(line([[-120, top], [w + 120, top], [w + 120, H + 120], [-120, H + 120]]), '0A0608', { alpha: '1C', blur: 46 })
+        out.shape(line([[-120, -120], [w + 120, -120], [w + 120, 72], [-120, 72]]), '0A0608', { alpha: '30', blur: 40 })
+      }
+      this.send('osd-overlay', SHADE, 'ass-events', String(out), Math.round(w), this.h, 100)
     }
-    this.send('osd-overlay', ID, 'ass-events', this.render(Date.now()), Math.round(this.width), H, 500)
+    this.send('osd-overlay', ID, 'ass-events', this.render(Date.now()), Math.round(this.width), this.h, 500)
   }
 
   render(now) {
@@ -283,6 +308,7 @@ class Controls {
     const out = new Drawing(this.opacity)
     const areas = this.areas()
     const find = id => areas.find(a => a.id === id)
+    if (s.mini) return this.renderMini(out, areas, now)
 
     this.icon(out, find('retour'), hover)
     out.text(78, s.subtitle ? 29 : 38, 24, WHITE, s.title, { bold: 1, to: w - 24 })
@@ -304,7 +330,7 @@ class Controls {
 
     this.bar(out, find('barre'), now)
     for (const a of areas) {
-      if (['prev', 'reculer', 'pause', 'avancer', 'next', 'muet', 'plein'].includes(a.id)) this.icon(out, a, hover)
+      if (['prev', 'reculer', 'pause', 'avancer', 'next', 'muet', 'mini', 'plein'].includes(a.id)) this.icon(out, a, hover)
       if (!a.label) continue
       const on = this.menu?.type === a.id
       out.round(a.x, a.y + 2, a.w, 36, 18, on ? ACCENT : hover === a.id ? HIGH : PANEL, on ? '00' : '30')
@@ -323,6 +349,31 @@ class Controls {
     return String(out)
   }
 
+  /** Mini-fenêtre : agrandir, fermer, pause, zapper ou avancer, et ce qui passe. */
+  renderMini(out, areas, now) {
+    const { state: s, width: w, hover } = this
+    out.text(56, 28, 15, WHITE, short(s.title, Math.floor((w - 116) / 7.5)), { bold: 1, to: w - 56 })
+    for (const a of areas) if (a.id !== 'retry' && a.id !== 'barre') this.icon(out, a, hover)
+    if (s.failed) {
+      const lines = wrap(s.failed.replace(/^Lecture impossible : (.)/, (_, c) => c.toUpperCase()), Math.floor(w / 7.5))
+      lines.slice(0, 5).forEach((text, i) => out.text(w / 2, 74 + 20 * i, 14, WHITE, text, { align: 5, from: 0 }))
+      const a = areas.find(b => b.id === 'retry')
+      out.round(a.x, a.y, a.w, a.h, 11, ACCENT)
+      out.text(a.x + a.w / 2, a.y + a.h / 2, 15, DARK, 'Réessayer', { align: 5, bold: 1, from: a.x })
+      return String(out)
+    }
+    const area = areas.find(a => a.id === 'barre')
+    if (area) {
+      this.bar(out, area, now)
+      out.text(16, 226, 14, WHITE, `${time(this.drag?.id === 'barre' ? this.drag.value : s.time)}  /  ${time(s.duration)}`)
+    } else if (s.live && s.programme) {
+      const { title, start, end } = s.programme
+      out.text(16, 226, 14, MUTED, short(title, Math.floor((w - 80) / 7)), { to: w - 56 })
+      this.track(out, 16, this.barY, w - 32, [[1, 'FFFFFF', 'B8'], [clamp((now - start) / (end - start), 0, 1), ACCENT]], false)
+    }
+    return String(out)
+  }
+
   /** Avancement du film, ou de l'émission en cours. */
   bar(out, area, now) {
     const { state: s, width: w } = this
@@ -330,14 +381,15 @@ class Controls {
     if (!area) return
     const active = this.hover === 'barre' || this.drag?.id === 'barre'
     const at = this.drag?.id === 'barre' ? this.drag.value : s.time
-    this.track(out, area.x, BAR, area.w, [
+    const y = this.barY
+    this.track(out, area.x, y, area.w, [
       [1, 'FFFFFF', 'B8'], [clamp(s.cached / s.duration, 0, 1), 'FFFFFF', '90'], [clamp(at / s.duration, 0, 1), ACCENT],
     ], active, true)
     if (!active) return
     const ratio = clamp((this.mouse.x - area.x) / area.w, 0, 1)
     const x = clamp(area.x + ratio * area.w, 64, w - 64)
-    out.round(x - 36, BAR - 46, 72, 28, 8, PANEL)
-    out.text(x, BAR - 32, 16, WHITE, time(ratio * s.duration), { align: 5, from: 0 })
+    out.round(x - 36, y - 46, 72, 28, 8, PANEL)
+    out.text(x, y - 32, 16, WHITE, time(ratio * s.duration), { align: 5, from: 0 })
   }
 
   /** L'émission en cours et la suivante sur une ligne, puis l'avancement entre l'heure de début et celle de fin. */
@@ -387,6 +439,7 @@ class Controls {
     const curve = (px, py, r, from, to, thickness = 2.4) => out.shape(arc(cx + px, cy + py, r, thickness, from, to), color)
     switch (id) {
       case 'retour':
+        if (s.mini) { poly([[-7.5, -6.3], [-6.3, -7.5], [7.5, 6.3], [6.3, 7.5]], 0.4); return poly([[7.5, -6.3], [6.3, -7.5], [-7.5, 6.3], [-6.3, 7.5]], 0.4) }
         poly([[-8, 0], [-1, -7], [0.5, -5.5], [-5, 0], [0.5, 5.5], [-1, 7]], 0.6)
         return rect(-7, -1.3, 16, 2.6)
       case 'pause':
@@ -409,6 +462,12 @@ class Controls {
         curve(0, 0, 5, 0.12, 0.38)
         if (s.volume >= 50) curve(0, 0, 10, 0.12, 0.38)
         return
+      case 'mini':
+        if (!s.mini) {
+          for (const [px, py, pw, ph] of [[-11, -8.5, 22, 2.2], [-11, -8.5, 2.2, 17], [-11, 6.3, 9, 2.2], [8.8, -8.5, 2.2, 7]]) rect(px, py, pw, ph)
+          return out.round(cx + 1, cy + 1, 11, 8, 2, color)
+        }
+        // en petit, le même bouton agrandit
       case 'plein': {
         const d = s.fullscreen ? -1 : 1 // coins tournés vers l'intérieur pour quitter le plein écran
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {

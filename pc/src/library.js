@@ -42,4 +42,13 @@ function channelLists(playing, current, mine, { categories, items }) {
   return index >= 0 ? { lists: filled, index } : { lists: [{ title: 'Liste en cours', items: playing }, ...filled], index: 0 }
 }
 
-module.exports = { arrange, latest, sortReminders, channelLists }
+/** Une chaîne et ses voisines, pour zapper : mes chaînes si elle en fait partie, sinon sa catégorie. */
+function neighbours(channel, mine, items) {
+  for (const list of [mine, items.filter(i => i.category === channel.category)]) {
+    const index = list.findIndex(i => i.key === channel.key)
+    if (index >= 0 && list.length > 1) return { items: list, index }
+  }
+  return { items: [channel], index: 0 }
+}
+
+module.exports = { arrange, latest, sortReminders, channelLists, neighbours }

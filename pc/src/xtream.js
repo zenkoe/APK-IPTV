@@ -11,6 +11,8 @@ const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null)
 const list = v => (Array.isArray(v) ? v : obj(v) ? Object.values(v) : []).filter(obj)
 const image = v => (/^https?:/.test(text(v) ?? '') ? text(v) : null)
 const rating = v => (parseFloat(text(v)) > 0 ? parseFloat(text(v)).toFixed(1) : null)
+/** Identifiant YouTube de la bande-annonce, donné seul ou dans une adresse. */
+const trailer = v => (/^[\w-]{11}$/.exec(text(v) ?? '')?.[0] ?? /(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})(?![\w-])/.exec(text(v) ?? '')?.[1] ?? null)
 /** Année donnée par le serveur, sinon celle du titre : « Film (2024) » ou « Film - 2024 ». */
 function yearOf(r, name) {
   const given = [r.year, r.releaseDate, r.release_date, r.releasedate].map(v => text(v)?.match(/(?:19|20)\d\d/)?.[0]).find(Boolean)
@@ -109,6 +111,7 @@ function parseDetails(root) {
     duration: text(info.duration) === '00:00:00' ? null : text(info.duration),
     rating: rating(info.rating),
     image: image(info.movie_image) ?? image(info.cover_big) ?? image(info.cover),
+    trailer: trailer(info.youtube_trailer) ?? trailer(info.trailer),
     // Grande image horizontale : une liste ou une seule adresse.
     backdrop: [info.backdrop_path].flat().map(image).find(Boolean) ?? null,
     ext: text(obj(obj(root)?.movie_data)?.container_extension),

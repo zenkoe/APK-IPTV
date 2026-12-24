@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.25",
+    "changes": [
+      "Une semaine avant la fin de votre abonnement, l'application vous prévient, une fois par jour, avec la date.",
+      "Nouveau réglage dans Compte : à l'ouverture, relancer tout de suite la dernière chaîne regardée.",
+      {
+        "pc": "Mini-fenêtre : la vidéo reste dans un coin de l'écran pendant que vous faites autre chose (bouton à côté du plein écran, ou touche I)."
+      },
+      "Bouton « Bande-annonce » sur la fiche d'un film ou d'une série, quand le fournisseur la donne.",
+      "« Surprends-moi » dans Films : un film au hasard, bien noté et que vous n'avez pas encore vu."
+    ]
+  },
+  {
     "version": "1.24",
     "changes": [
       "Après une mise à jour, l'application résume ce qui a changé depuis la version que vous aviez, même si vous en avez sauté plusieurs.",

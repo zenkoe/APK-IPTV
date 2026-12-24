@@ -117,7 +117,7 @@ async function channelPanel(evaluate) {
 }
 
 const powershell = script => execFileSync('powershell', ['-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(System.Drawing.Point p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);' -ReferencedAssemblies System.Drawing
+Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e); [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(System.Drawing.Point p); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int n);' -ReferencedAssemblies System.Drawing
 ${script}`]).toString().trim()
 const key = k => powershell(`[System.Windows.Forms.SendKeys]::SendWait('${k}')`)
 const click = (x, y) => powershell(`[System.Windows.Forms.Cursor]::Position = New-Object Drawing.Point ${x - 9}, ${y}; Start-Sleep -Milliseconds 300
@@ -148,7 +148,7 @@ async function realInput(send, get) {
   key(' ')
   await sleep(1200)
   check(await get('pause') === false, 'espace après un clic : lecture')
-  click(Math.round(w - 124 * k), Math.round(677 * k))
+  click(Math.round(w - 176 * k), Math.round(677 * k))
   await sleep(2000)
   desktop('liste.jpg')
   const before = asked.length
@@ -162,6 +162,17 @@ async function realInput(send, get) {
   await sleep(2000)
   const back = await get('osd-dimensions')
   check(back.w < sw, `Échap : plein écran quitté (${back.w}x${back.h})`)
+  key('i')
+  await sleep(2000)
+  const small = await get('osd-dimensions')
+  desktop('mini.jpg')
+  check(small.w < back.w / 2 && small.h > 100, `I : mini-fenêtre (${small.w}x${small.h})`)
+  const above = powershell('$h = (Get-Process -Id ' + app.pid + ').MainWindowHandle; [W.U]::GetWindowLong($h, -20) -band 8')
+  check(above === '8', 'la mini-fenêtre reste au-dessus des autres')
+  key('i')
+  await sleep(2000)
+  const again = await get('osd-dimensions')
+  check(again.w === back.w && again.h === back.h, `I : taille d'avant (${again.w}x${again.h})`)
   key('{ESC}')
   await sleep(2500)
   desktop('retour.jpg')
