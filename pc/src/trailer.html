@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bande-annonce</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://www.youtube.com; frame-src https://www.youtube.com; style-src 'unsafe-inline'">
+<!-- Lecteur officiel de YouTube, le même sur PC et sur Android. Écrit pour les vieux navigateurs des boîtiers TV.
+     L'app remplace DATA par { id, title, bar } ; la page lui parle par des adresses « iptv-zko:… » qu'elle n'ouvre pas. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #000; color: #f3f1f8; font: 16px/1.45 "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  header { display: none; align-items: center; height: 52px; padding: 0 8px; background: #0b0a0f; flex: none; }
+  .bar header { display: flex; }
+  .full header { display: none; }
+  h1 { flex: 1; min-width: 0; margin: 0 8px; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { font: inherit; font-weight: 600; color: inherit; background: #35333d; border: 0; border-radius: 10px; padding: 11px 20px; margin: 5px; cursor: pointer; }
+  button:focus { outline: 3px solid #fff; outline-offset: 0; }
+  .main { background: #6d45d8; color: #fff; }
+  header button { width: 44px; height: 44px; margin: 0; padding: 10px; background: none; }
+  header button:hover { background: #35333d; }
+  header button:focus { outline-width: 2px; outline-offset: -2px; }
+  svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  main { position: relative; flex: 1; min-height: 0; }
+  iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+  #wait, #failed { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: #000; }
+  #wait { pointer-events: none; }
+  #wait div { width: 40px; height: 40px; border: 4px solid #35333d; border-top-color: #a98bff; border-radius: 50%; animation: turn 1s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  p { margin: 0 0 14px; max-width: 34em; font-size: 18px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <button id="back" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7l-7 7 7 7"/></svg></button>
+  <h1 id="title"></h1>
+  <button id="full" aria-label="Plein écran" title="Plein écran (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+</header>
+<main>
+  <div id="player"></div>
+  <div id="wait"><div></div></div>
+  <div id="failed" hidden><p id="why"></p><div><button id="youtube" class="main">Ouvrir YouTube</button><button id="close">Retour</button></div></div>
+</main>
+<script>
+var data = /*DATA*/null
+var $ = function (id) { return document.getElementById(id) }
+var player, started = false, over = false
+function tell(what) { location.href = 'iptv-zko:' + what }
+
+$('title').textContent = data.title || 'Bande-annonce'
+document.body.className = data.bar ? 'bar' : ''
+$('full').hidden = !data.full
+$('back').onclick = $('close').onclick = function () { tell('close') }
+$('youtube').onclick = function () { tell('youtube') }
+$('full').onclick = function () { tell('full'); this.blur() }
+
+/** YouTube ne veut pas ou ne répond pas : on propose de l'ouvrir lui-même. */
+function fail(message) {
+  if (over) return
+  over = true
+  clearTimeout(limit)
+  try { player.destroy() } catch (e) {}
+  $('wait').hidden = true
+  $('why').textContent = message
+  $('failed').hidden = false
+  $('youtube').focus()
+}
+var limit
+/** Temps laissé à chaque étape : les petits boîtiers sont lents. */
+function patience() {
+  clearTimeout(limit)
+  limit = setTimeout(function () { fail('YouTube ne répond pas. Vérifiez votre connexion, ou ouvrez la bande-annonce dans YouTube.') }, 30000)
+}
+patience()
+
+function onYouTubeIframeAPIReady() {
+  if (over) return
+  patience()
+  player = new YT.Player('player', {
+    videoId: data.id,
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3, hl: 'fr', origin: location.origin, widget_referrer: location.origin },
+    events: {
+      onReady: function () { clearTimeout(limit); $('wait').hidden = true; player.playVideo() },
+      onStateChange: function (e) {
+        if (e.data === 1 && !started) { started = true; if (window.console) console.log('YouTube : lecture') }
+        if (e.data === 0 && started) tell('close')
+      },
+      onError: function (e) {
+        fail(e.data === 100 ? "Cette bande-annonce n'existe plus sur YouTube." : 'Cette bande-annonce ne se lit que sur YouTube.')
+        if (window.console) console.log('YouTube : erreur ' + e.data)
+      }
+    }
+  })
+}
+
+/** Touches de la télécommande ou du clavier. */
+function key(name) {
+  if (over) {
+    if (name === 'ok') document.activeElement.click()
+    else if (name === 'left') $('youtube').focus()
+    else if (name === 'right') $('close').focus()
+  } else if (player && player.getPlayerState) {
+    if (name === 'ok') player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo()
+    else player.seekTo(Math.max(0, player.getCurrentTime() + (name === 'left' ? -10 : 10)), true)
+  }
+}
+document.addEventListener('keydown', function (e) {
+  var name = { ' ': 'ok', k: 'ok', ArrowLeft: 'left', ArrowRight: 'right' }[e.key]
+  if (!name || (name === 'ok' && document.activeElement.tagName === 'BUTTON')) return
+  e.preventDefault()
+  key(name)
+})
+
+var api = document.createElement('script')
+api.src = 'https://www.youtube.com/iframe_api'
+api.onerror = function () { fail("YouTube n'est pas joignable. Vérifiez votre connexion.") }
+document.body.appendChild(api)
+</script>
+</body>
+</html>

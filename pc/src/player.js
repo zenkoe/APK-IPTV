@@ -355,6 +355,11 @@ class Player extends EventEmitter {
     this.controls.set({ mini: on })
   }
 
+  /** Met en pause ce qui passe dans une fenêtre à part. */
+  hold() {
+    if (this.mpv && !this.failed) this.mpv.send('set_property', 'pause', true)
+  }
+
   /** Ouvre la liste des chaînes tout de suite, puis la complète avec les autres listes du compte. */
   async openPanel() {
     if (!this.live) return this.message('La liste des chaînes s\'ouvre pendant une chaîne en direct.')

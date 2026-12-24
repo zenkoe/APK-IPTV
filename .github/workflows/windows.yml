@@ -1,7 +1,7 @@
 name: Fabriquer et mettre en ligne
 on:
   push:
-    branches: [main]
+    branches: [essai-bande-annonce]
     paths: ['pc/**', 'android/**', '.github/**']
   workflow_dispatch:
 permissions:
@@ -55,6 +55,7 @@ jobs:
             pc/liste.jpg
             pc/commandes.jpg
             pc/mini.jpg
+            pc/bande-annonce.jpg
             pc/retour.jpg
           if-no-files-found: warn
   publier:

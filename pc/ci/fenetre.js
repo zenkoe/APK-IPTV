@@ -64,7 +64,32 @@ async function main() {
   if (!result.value.includes('Compte de test')) throw new Error('le compte enregistré est introuvable')
   if (!result.value.includes('Ça commence sur Chaîne test')) throw new Error("le rappel ne s'est pas affiché")
   await channelPanel(expression => call('Runtime.evaluate', { expression }))
+  await trailer(expression => call('Runtime.evaluate', { expression }))
   if (errors.includes('notification refusée')) throw new Error('Windows a refusé la notification')
+}
+
+/** Bande-annonce : le lecteur de YouTube s'ouvre dans l'app et Échap le ferme. La lecture dépend de YouTube : elle est notée, sans bloquer. */
+async function trailer(evaluate) {
+  const find = () => fetch('http://127.0.0.1:9333/json/list').then(r => r.json()).then(list => list.find(t => t.title === 'Bande-annonce'))
+  await evaluate("iptv.trailer('aqz-KE-bpKQ', 'Essai')")
+  await sleep(1500)
+  const target = await find()
+  if (!target) throw new Error("la bande-annonce ne s'ouvre pas dans l'app")
+  const ws = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko })
+  const state = () => new Promise(ok => {
+    ws.onmessage = m => ok(JSON.parse(m.data).result?.result?.value)
+    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: "started + ' ' + (player && player.getCurrentTime ? player.getPlayerState() + ' ' + player.getCurrentTime().toFixed(1) + ' s' : 'pas prêt') + ' ' + document.getElementById('why').textContent" } }))
+  })
+  let last
+  for (let i = 0; i < 20 && !/^true .*[1-9]\d*\.\d s/.test(last); i++) { await sleep(1000); last = await state() }
+  desktop('bande-annonce.jpg')
+  console.log('bande-annonce YouTube :', last)
+  ws.close()
+  key('{ESC}')
+  await sleep(1500)
+  if (await find()) throw new Error('Échap ne ferme pas la bande-annonce')
+  console.log('ok : bande-annonce fermée par Échap')
 }
 
 /** Capture du bureau : mpv ne sait pas se photographier sans vidéo. */
@@ -182,7 +207,7 @@ async function realInput(send, get) {
 let errors = ''
 const app = spawn(exe, ['--remote-debugging-port=9333'], { stdio: ['ignore', 'inherit', 'pipe'] })
 app.stderr.on('data', d => { errors += d; process.stderr.write(d) })
-const limit = setTimeout(() => { console.error('délai dépassé'); stop(1) }, 150000)
+const limit = setTimeout(() => { console.error('délai dépassé'); stop(1) }, 190000)
 function stop(code) {
   clearTimeout(limit)
   try { execFileSync('taskkill', ['/PID', String(app.pid), '/T', '/F']) } catch {}

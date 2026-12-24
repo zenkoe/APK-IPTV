@@ -15,13 +15,14 @@ const { Updates } = require('./update')
 const { mpvKey } = require('./keys')
 const { canEmbed, raise } = require('./native')
 const { Mini } = require('./mini')
+const { Trailer } = require('./trailer')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
 app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'), 'IPTV Player'))
 if (!app.requestSingleInstanceLock()) app.exit()
 app.setAppUserModelId('com.iptvplayer.pc') // sans lui, Windows n'affiche pas les notifications
 
-let window, store, player, session, updates, mini
+let window, store, player, session, updates, mini, trailer
 let quitting = false
 const versions = forSide(require('./nouveautes.json'), 'pc')
 const KINDS = ['live', 'movie', 'series']
@@ -310,8 +311,11 @@ const handlers = {
     return neighbours(last, [], catalog?.items ?? [])
   },
   expiryRead() { store.set('warned', warning()) },
-  /** Bande-annonce, dans le navigateur. */
-  trailer(id) { if (/^[\w-]{11}$/.test(id)) return shell.openExternal(`https://www.youtube.com/watch?v=${id}`) },
+  /** Bande-annonce, par-dessus l'app ; une vidéo ouverte dans une fenêtre à part se met en pause. */
+  trailer(id, title) {
+    player.hold()
+    trailer.open(id, title)
+  },
   quit() { window.close() },
   setSeparate: on => store.set('separate', Boolean(on)),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
@@ -353,7 +357,9 @@ function createWindow() {
     window, minimum: MINIMUM, area: bounds => screen.getDisplayMatching(bounds).workArea,
     saved: () => store.data.mini, keep: bounds => store.set('mini', bounds),
   })
+  trailer = new Trailer(window)
   window.on('close', e => {
+    trailer.close()
     player?.savePosition()
     player?.close()
     if (mini.on && player.mpv && !quitting) e.preventDefault() // la croix de la mini-fenêtre ne ferme que la vidéo
