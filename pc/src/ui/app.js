@@ -1465,8 +1465,9 @@ async function showPerson(person, { back, focus } = {}) {
   root.replaceChildren(h('.fiche.person', {}, h('button.retour', { 'aria-label': 'Retour', onclick: leaveDetails }, icon('back')), h('.filmo', {}, head, body)))
   root.querySelector('.retour').focus({ focusVisible: false })
   // Nom donné par le fournisseur seul : on cherche de qui il s'agit.
+  let lost = false
   if (!person.id) {
-    const found = (await api.people(person.name).catch(() => [])).find(p => plain(p.name) === plain(person.name))
+    const found = (await api.people(person.name).catch(() => { lost = true; return [] })).find(p => plain(p.name) === plain(person.name))
     if (token !== screen) return
     if (found) person = here.person = { ...found, name: person.name }
   }
@@ -1479,7 +1480,7 @@ async function showPerson(person, { back, focus } = {}) {
   body.replaceChildren(...shelf('Films', movie), ...shelf('Séries', series),
     ...(missing.length ? [h('h2', {}, 'Le reste de sa filmographie', h('small', {}, missing.length)), h('p.muted', {}, 'Ces titres ne sont pas chez votre fournisseur, ou sous un autre nom.'),
       h('ul.absent', {}, missing.map(w => h('li', {}, h('b', {}, w.title), h('small.muted', {}, [w.year || '', w.series && 'série'].filter(Boolean).join(' · ')))))] : []),
-    ...(error ? [h('.row', {}, h('span.muted', {}, 'Sa filmographie complète est indisponible pour le moment.'), h('button.pill', { onclick: () => showPerson(person, here) }, 'Réessayer'))] : []))
+    ...(error || lost ? [h('.row', {}, h('span.muted', {}, 'Sa filmographie complète est indisponible pour le moment.'), h('button.pill', { onclick: () => showPerson(person, here) }, 'Réessayer'))] : []))
   const target = focus && body.querySelector(`[data-key="${CSS.escape(focus)}"] .open`)
   const now = document.activeElement
   if (target) target.focus()
