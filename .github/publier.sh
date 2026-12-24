@@ -29,3 +29,5 @@ notes=$(mktemp)
 # Créée en brouillon, puis visible quand tous les fichiers y sont.
 gh release create "v$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Iptv-Zko ${tag%.0}" --notes-file "$notes" \
   "$setup" "$1/latest.yml" "android/$apk" android/android.json
+# Une version vient vraiment d'être mise en ligne : le canal Telegram peut l'annoncer.
+echo "nouvelle=oui" >> "${GITHUB_OUTPUT:-/dev/null}"

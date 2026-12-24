@@ -70,6 +70,14 @@ jobs:
         with:
           name: Iptv-Zko-Windows
           path: installateur
-      - run: bash .github/publier.sh installateur
+      - id: publier
+        run: bash .github/publier.sh installateur
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Annoncer sur Telegram
+        if: steps.publier.outputs.nouvelle == 'oui'
+        continue-on-error: true
+        run: bash .github/telegram.sh
+        env:
+          TELEGRAM_JETON: ${{ secrets.TELEGRAM_JETON }}
+          TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
