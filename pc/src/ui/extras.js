@@ -79,6 +79,7 @@ async function rest() {
     const before = [...place.children]
     place.append(slide)
     setTimeout(() => before.forEach(b => b.remove()), 1600)
+    if (mine.film) await pause(900) // Entrée pendant le fondu ouvre encore le film qu'on était en train de regarder
     mine.film = film
     await pause(SLIDE)
   }

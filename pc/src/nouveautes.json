@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.27",
+    "changes": [
+      "Une courte intro animée, avec son, à l'ouverture. Une touche la passe, et elle se règle ou se coupe dans Compte.",
+      "Une seule affiche par film : 4K, HD, VOSTFR… la version se choisit sur la fiche. On peut revenir à une affiche par version dans Compte.",
+      "Sur la fiche d'un film, les autres films de la même saga.",
+      "Écran de veille : quand on ne touche à rien, de grandes affiches de films défilent avec l'heure. OK (Entrée au clavier) ouvre le film affiché.",
+      {
+        "android": "Sur la télé, tapez vos recherches sur votre téléphone : bouton à côté de la recherche, puis QR code à scanner."
+      },
+      {
+        "pc": "Tapez vos recherches sur votre téléphone : bouton à côté de la recherche, puis QR code à scanner."
+      },
+      "Votre rétro : vos heures devant l'écran, vos titres préférés et votre chaîne favorite. Le compteur démarre avec cette version."
+    ]
+  },
+  {
     "version": "1.26",
     "changes": [
       "La bande-annonce se lit maintenant dans l'application. Si une vidéo n'accepte pas, un bouton propose de l'ouvrir dans YouTube.",
@@ -34,7 +50,9 @@
       },
       "« Mes chaînes » commence par vos chaînes numérotées, dans l'ordre.",
       "Lecteur : en direct, le titre et les heures de l'émission s'affichent, avec celle qui suit.",
-      { "android": "Corrigé : à la télécommande, l'appui long sur OK marche dans les listes, aussi pour ajouter un favori." }
+      {
+        "android": "Corrigé : à la télécommande, l'appui long sur OK marche dans les listes, aussi pour ajouter un favori."
+      }
     ]
   },
   {
@@ -47,15 +65,23 @@
   {
     "version": "1.21.1",
     "changes": [
-      { "pc": "Nouvelle fiche des films et des séries, en largeur, avec les épisodes en vignettes." },
-      { "pc": "Menu de gauche plus grand, et un bouton pour masquer les catégories." },
-      { "pc": "Son en français choisi tout seul quand il existe, sinon sous-titres français." }
+      {
+        "pc": "Nouvelle fiche des films et des séries, en largeur, avec les épisodes en vignettes."
+      },
+      {
+        "pc": "Menu de gauche plus grand, et un bouton pour masquer les catégories."
+      },
+      {
+        "pc": "Son en français choisi tout seul quand il existe, sinon sous-titres français."
+      }
     ]
   },
   {
     "version": "1.21",
     "changes": [
-      { "android": "Corrigé : des films et des séries refusés avec l'erreur 503. L'application attend que le serveur libère la place." }
+      {
+        "android": "Corrigé : des films et des séries refusés avec l'erreur 503. L'application attend que le serveur libère la place."
+      }
     ]
   }
 ]

@@ -93,12 +93,12 @@
     return [...groups].map(([film, group]) => (first || group.length < 2 ? group[0] : best(group, film.names, quality)))
   }
 
-  /** Versions d'un film, la meilleure d'abord : [{ item, label, quality }]. */
-  function versions(item, index, quality) {
+  /** Versions d'un film, la meilleure d'abord : [{ item, label, quality }]. Leur ordre ne dépend pas du choix en cours. */
+  function versions(item, index) {
     const film = index.of.get(item.key)
     if (!film || film.items.length < 2) return []
     const used = new Map()
-    return film.items.map(i => [score(i, film.names, quality), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => {
+    return film.items.map(i => [score(i, film.names), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => {
       const { language, quality: own, extras } = traits(readFilm(i.name).tags)
       const label = [language, own, ...extras].filter(Boolean).join(' ') || 'Normale'
       const count = (used.get(label) ?? 0) + 1

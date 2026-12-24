@@ -1226,7 +1226,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
 
   /** Les versions de ce film ; celle qu'on choisit donne la qualité à proposer d'abord pour les autres. */
   function versionBar(details) {
-    const choices = films() ? versions(item, films(), state.user.quality) : []
+    const choices = films() ? versions(item, films()) : []
     return choices.length > 1 && h('.choices', { role: 'group', 'aria-label': 'Version' }, choices.map(v => {
       const on = v.item.key === item.key
       return h('button.pill', { 'aria-pressed': String(on), 'data-id': on ? 'version' : null, onclick: () => {
