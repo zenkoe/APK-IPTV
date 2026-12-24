@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.26",
+    "changes": [
+      "La bande-annonce se lit maintenant dans l'application. Si une vidéo n'accepte pas, un bouton propose de l'ouvrir dans YouTube.",
+      "Nouveaux sons de menu, plus doux : un tapotement feutré quand on se déplace, deux notes quand on ouvre."
+    ]
+  },
+  {
     "version": "1.25",
     "changes": [
       "Une semaine avant la fin de votre abonnement, l'application vous prévient, une fois par jour, avec la date.",
