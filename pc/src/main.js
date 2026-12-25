@@ -108,11 +108,14 @@ function overview() {
   const { name, server, username } = session.api.account
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, categories, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
+  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
     grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
     startLast: Boolean(store.data.startLast), warned: store.data.warned === warning() }
 }
+
+/** Épisodes de chaque série commencée, même de celles qu'on ne veut plus voir annoncées. */
+const seriesEpisodes = accountId => Object.fromEntries(Object.entries(store.followed(accountId)).filter(([, e]) => e.ids).map(([id, e]) => [id, e.ids]))
 
 /** Historique et positions, après un changement. */
 function progress() {
@@ -204,7 +207,7 @@ async function checkSeries(current) {
         const list = followed.episodesOf((await api.details('series', id)).seasons)
         if (!list.length) continue
         const entry = store.followed(accountId)[id] // relu : la fiche a pu être ouverte entre-temps
-        found[id] = entry ? followed.update(entry, list, item, now) : followed.start(item, list, now)
+        found[id] = entry?.off ? { ...entry, ids: list.map(e => e.id) } : entry ? followed.update(entry, list, item, now) : followed.start(item, list, now)
       } catch {}
     }
   }))
@@ -278,6 +281,7 @@ const handlers = {
     const list = followed.episodesOf(details.seasons)
     episodes.set(id, list)
     const entry = store.followed(accountId)[id]
+    if (entry?.off) store.setFollowed(accountId, { [id]: { ...entry, ids: list.map(e => e.id) } })
     if (!entry || entry.off) return details
     const next = { ...followed.update(entry, list, entry.item, Date.now()), pending: [] }
     store.setFollowed(accountId, { [id]: next })
@@ -330,14 +334,17 @@ const handlers = {
     if (item.kind !== 'live' || (number && !(Number.isInteger(number) && number <= MAX_NUMBER && number > 0))) throw new Error('numéro')
     return store.setNumber(need().accountId, item, number)
   },
+  /** Renvoie les épisodes des séries commencées : celle-ci vient peut-être de les rejoindre. */
   setWatched(key, on, item) {
     store.setWatched(need().accountId, key, on)
     if (on && item?.kind === 'series') follow(item)
+    return seriesEpisodes(need().accountId)
   },
   /** Toute une saison d'un coup. */
   setSeasonWatched(keys, on, item) {
     store.setAllWatched(need().accountId, keys.map(String), on)
     if (on) follow(item)
+    return seriesEpisodes(need().accountId)
   },
   /** Son Dolby et DTS envoyé tel quel à l'ampli ; compte à partir de la prochaine ouverture du lecteur. */
   setOriginalSound: on => store.set('originalSound', Boolean(on)),

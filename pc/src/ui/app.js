@@ -375,7 +375,7 @@ async function showTab(tab, from = null) {
   setTimeout(() => { if (waiting.isConnected) waiting.append(h('p.muted', {}, 'Premier chargement du catalogue. Les prochaines fois, il s\'affichera tout de suite.')) }, 1500)
   try {
     const catalog = await catalogOf(kind)
-    refreshSaved()
+    await refreshSaved()
     if (token === screen) layout(tab === 'guide' ? guidePage(catalog) : catalogPage(tab, catalog))
     if (tab === 'series') announceEpisodes(token)
   } catch (e) {
@@ -451,6 +451,9 @@ function organize(kind, all) {
   box.showModal()
 }
 
+/** Catégorie de tout ce qu'on a vu, sans limite de nombre. */
+const SEEN = { movie: 'Déjà vus', series: 'Déjà vues' }
+
 /** @param place titre à garder sous les yeux : { key, top, focus } */
 function catalogPage(kind, catalog, place) {
   const view = (state.views[kind] ??= {
@@ -458,7 +461,8 @@ function catalogPage(kind, catalog, place) {
   })
   const { byCategory, choices, counts } = sorted(catalog)
   const categories = [
-    { id: '#all', name: 'Tout' }, { id: '#fav', name: 'Favoris' }, { id: '#recent', name: 'Vus récemment' }, ...catalog.categories,
+    { id: '#all', name: 'Tout' }, { id: '#fav', name: 'Favoris' }, { id: '#recent', name: 'Vus récemment' },
+    ...(SEEN[kind] ? [{ id: '#seen', name: SEEN[kind] }] : []), ...catalog.categories,
   ]
   if (!categories.some(c => c.id === view.category)) view.category = '#all'
   const side = h('.categories')
@@ -496,12 +500,14 @@ function catalogPage(kind, catalog, place) {
     if (view.category === '#all') return catalog.items
     if (view.category === '#fav') return state.user.favorites.filter(i => i.kind === kind)
     if (view.category === '#recent') return state.user.recents.filter(i => i.kind === kind)
+    if (view.category === '#seen') return kind === 'movie' ? seenFilms(catalog.items, state.user.watched) : seenSeries(catalog.items, state.user.episodes, state.user.watched)
     return byCategory.get(view.category) ?? []
   }
 
   function refresh() {
     buttons.forEach((b, i) => b.setAttribute('aria-current', String(!view.query.trim() && categories[i].id === view.category)))
     const shown = items()
+    listed = view.category === '#seen' ? shown.map(i => i.key).join() : ''
     filters?.count(shown.length)
     if (faces) findActors(faces, view.query).then(async found => {
       if (!found || items().length) return
@@ -525,7 +531,9 @@ function catalogPage(kind, catalog, place) {
     return h('.center.muted', {}, view.query.trim() ? nothingFor(view.query, state) + (filters?.active() && !state.looking ? ' Essayez sans les filtres.' : '')
       : filters?.active() ? 'Aucun titre avec ces filtres.'
       : view.category === '#fav' ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter."
-        : view.category === '#recent' ? 'Rien de vu récemment.' : 'Cette catégorie est vide.')
+        : view.category === '#recent' ? 'Rien de vu récemment.'
+          : view.category === '#seen' ? `Rien ici pour l'instant. ${kind === 'movie' ? "Un film regardé jusqu'au bout arrive ici tout seul." : 'Une série arrive ici dès le premier épisode vu.'}`
+            : 'Cette catégorie est vide.')
   }
 
   let timer
@@ -550,6 +558,14 @@ function catalogPage(kind, catalog, place) {
   }
   const page = h('.catalog', {}, side, h('.content', {}, h('.search', {}, h('.search-line', {}, fold, search, phoneButton(search, typed)), filters && filters.bar), faces, list))
   drawFold()
+  /** Les séries vues viennent d'être complétées : la liste ne bouge que si elle a changé. */
+  let listed = ''
+  page.renew = () => {
+    if (view.category !== '#seen' || view.query.trim() || items().map(i => i.key).join() === listed) return
+    const kept = list.contains(document.activeElement)
+    refresh()
+    if (kept || document.activeElement === document.body) land(list)
+  }
   requestAnimationFrame(() => {
     if (!page.isConnected) return
     refresh()
@@ -591,6 +607,9 @@ function filterBar(kind, choices, view, onchange, onsurprise) {
 /** À l'ouverture des séries : annonce les nouveaux épisodes de celles qu'on a commencées. */
 async function announceEpisodes(token) {
   const found = await api.newEpisodes().catch(() => [])
+  // Les épisodes de chaque série viennent d'arriver : on sait lesquelles sont vues.
+  await refreshSaved()
+  if (token === screen) document.querySelector('.catalog')?.renew()
   if (!found.length || token !== screen || document.querySelector('dialog')) return
   let handled = false // « Voir » ne fait pas oublier les autres séries
   const row = ({ item, episodes }) => {
@@ -698,7 +717,7 @@ function star(item) {
 /** Le catalogue chargé a pu mettre à jour les favoris et l'historique enregistrés. */
 async function refreshSaved() {
   const user = await api.overview()
-  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents, numbers: user.numbers, actors: user.actors })
+  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents, numbers: user.numbers, actors: user.actors, watched: user.watched, episodes: user.episodes })
 }
 
 const isFavorite = item => allOf(item).some(i => state.favorites.has(i.key))
@@ -829,7 +848,7 @@ function posterCell(item, open = openPoster, corner = star) {
     const { ratio, watched } = filmProgress(item)
     if (watched) image.append(h('.seen', {}, '✓ Vu'))
     else if (ratio) image.append(progressBar(ratio))
-  }
+  } else if (finished(state.user.episodes[item.id], state.user.watched)) image.append(h('.seen', {}, '✓ Vue'))
   const marks = posterTags(all).join(' · ')
   if (all.length > 1) image.append(h('.mark', {}, marks ? `${marks} ×${all.length}` : `${all.length} versions`))
   else if (marks) image.append(h('.mark', {}, marks))
@@ -1384,10 +1403,10 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
       const keys = current.episodes.map(keyOf)
       const seen = keys.every(k => progressOf(k).watched)
       const whole = h('button.pill.whole', { 'data-id': 'saison-vue', 'aria-pressed': String(seen), onclick: async () => {
-        try { await api.setSeasonWatched(keys, !seen, bare(item)) } catch (e) { return toast(e.message) }
+        try { state.user.episodes = await api.setSeasonWatched(keys, !seen, bare(item)) } catch (e) { return toast(e.message) }
         for (const k of keys) {
           if (seen) delete state.user.watched[k]
-          else { state.user.watched[k] = true; delete state.user.positions[k] }
+          else { state.user.watched[k] = Date.now(); delete state.user.positions[k] }
         }
         draw(current.number, 'saison-vue')
       } }, seen ? 'Marquer la saison comme non vue' : '✓ Marquer la saison comme vue')
@@ -1643,8 +1662,8 @@ function launch(queue, index) {
 }
 
 async function setWatched(key, on, item) {
-  try { await api.setWatched(key, on, item && bare(item)) } catch (e) { return toast(e.message) }
-  if (on) { state.user.watched[key] = true; delete state.user.positions[key] } else delete state.user.watched[key]
+  try { state.user.episodes = await api.setWatched(key, on, item && bare(item)) } catch (e) { return toast(e.message) }
+  if (on) { state.user.watched[key] = Date.now(); delete state.user.positions[key] } else delete state.user.watched[key]
 }
 
 /** Ligne d'état d'un film sur sa fiche. */

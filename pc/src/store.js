@@ -179,13 +179,12 @@ class Store {
     this.save()
   }
 
-  /** Film ou épisode vu ; le marquer efface sa position de reprise. */
+  /** Film ou épisode vu, avec le moment ; le marquer efface sa position de reprise. */
   setWatched(id, key, on) {
     const watched = (this.user(id).watched ??= {})
     if (on) {
       this.setPosition(id, key, 0)
-      if (watched[key]) return
-      watched[key] = true
+      watched[key] = Date.now()
     } else delete watched[key]
     this.save()
   }
@@ -195,7 +194,7 @@ class Store {
     const u = this.user(id)
     const watched = (u.watched ??= {})
     for (const key of keys) {
-      if (on) { watched[key] = true; delete u.positions[key]; delete u.durations?.[key] } else delete watched[key]
+      if (on) { watched[key] = Date.now(); delete u.positions[key]; delete u.durations?.[key] } else delete watched[key]
     }
     this.save()
   }

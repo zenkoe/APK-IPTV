@@ -65,7 +65,8 @@ test('stockage', () => {
   s.setPosition(id, 'movie:2', 30, 100.4)
   assert.equal(s.user(id).durations['movie:2'], 100)
   s.setWatched(id, 'movie:2', true)
-  assert.deepEqual([s.user(id).positions, s.user(id).durations, s.user(id).watched], [{}, {}, { 'movie:2': true }])
+  assert.deepEqual([s.user(id).positions, s.user(id).durations, Object.keys(s.user(id).watched)], [{}, {}, ['movie:2']])
+  assert.ok(Date.now() - s.user(id).watched['movie:2'] < 5000) // le moment, pour ranger « Déjà vus »
   s.setWatched(id, 'movie:2', false)
   assert.deepEqual(s.user(id).watched, {})
   s.setPosition(id, 'episode:1', 9, 60)

@@ -18,4 +18,8 @@ test('seuls les épisodes ajoutés depuis sont nouveaux', () => {
   assert.deepEqual(e.fresh, ['1-4', '2-1'])
   e = update({ ...e, pending: [] }, episodesOf(seasons(4, 1)), item(3), 3000)
   assert.deepEqual(e.pending, []) // annoncés une seule fois
+  assert.equal(e.ids.length, 5) // la liste à jour, sans les fichiers remplacés
+  const { ids, ...old } = e // série suivie par une version d'avant : ses épisodes manquent
+  assert.equal(needsCheck(old, item(3), 3001), true)
+  assert.equal(needsCheck({ ...old, off: true }, item(3), 3001), true)
 })
