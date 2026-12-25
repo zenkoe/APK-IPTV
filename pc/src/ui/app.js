@@ -1527,6 +1527,9 @@ async function watchActors(user) {
   const wanted = user.user.actors.filter(a => late || !known[actorKey(a)])
   if (!wanted.length) return false
   const pending = [...news.pending]
+  // Un serveur lent met plus de temps que ça à rendre ses listes : comparer les anciennes ferait attendre l'annonce jusqu'à demain.
+  await Promise.all(['movie', 'series'].map(async kind => { await catalogOf(kind); await api.updated(kind) }))
+  if (!mine()) return false
   const [movies, series] = await Promise.all([catalogOf('movie'), catalogOf('series')])
   if (!mine()) return false
   const lists = { movie: titles(movies), series: titles(series) }

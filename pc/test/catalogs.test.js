@@ -41,6 +41,9 @@ test('au bout d\'une heure, il se met à jour derrière et prévient seulement s
   state.time += 2 * HOUR
   state.names = ['B', 'A']
   assert.equal(await names(catalogs.get('movie')), 'A') // l'ancien tout de suite
+  await catalogs.updated('movie') // la vérification des acteurs attend le nouveau
+  assert.equal(await names(catalogs.get('movie')), 'B,A')
+  await catalogs.updated('movie') // rien en cours : rien à attendre
   await idle(catalogs)
   assert.deepEqual(state.news, ['movie'])
   assert.equal(await names(catalogs.get('movie')), 'B,A')

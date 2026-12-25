@@ -46,6 +46,7 @@ test('infos : une coupure, puis d\'où vient le souci', () => {
   health.sample(59 * S, { bytes: 1e6, skipped: 0 })
   health.cut(70 * S)
   health.refused(503)
+  health.refused(404) // l'autre format n'existe pas
   assert.equal(health.asks(71 * S, true), false)
   assert.equal(health.verdict(71 * S, true)[0], 'Le serveur refuse la chaîne (erreur 503)')
   assert.equal(said(71)[1], "C'est reparti : le serveur l'avait refusée (erreur 503)")

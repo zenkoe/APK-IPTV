@@ -322,6 +322,8 @@ const handlers = {
   renewActor: person => store.setActors(need().accountId, renewActor(store.actors(session.accountId), person)),
   /** Nouveautés des acteurs préférés (voir watchActors dans la page). */
   actorNews: () => store.actorNews(need().accountId),
+  /** Attend la liste plus récente, si elle est en train d'arriver. */
+  updated: kind => need().catalogs.updated(kind),
   setActorNews: ({ at, known, pending }) => store.setActorNews(need().accountId, { at, known, pending }),
   /** Numéro d'une chaîne, ou rien pour le retirer ; renvoie tous les numéros. */
   setNumber(item, number) {

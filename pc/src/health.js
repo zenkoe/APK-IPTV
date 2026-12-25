@@ -42,8 +42,8 @@ class Health {
     this.running = false
   }
 
-  /** Le serveur a répondu par une erreur : inutile de chercher ailleurs. */
-  refused(code) { this.code = code }
+  /** Le serveur a répondu par une erreur : inutile de chercher ailleurs. La première compte : l'autre format, essayé ensuite, peut ne pas exister. */
+  refused(code) { this.code ??= code }
 
   /** @param bytes octets reçus par seconde ; @param skipped images sautées depuis l'ouverture du flux ; @param waiting la chaîne charge ou a échoué */
   sample(now, { bytes, skipped, waiting = false }) {

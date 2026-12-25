@@ -76,6 +76,9 @@ class Catalogs {
     }, () => {}).finally(() => { this.updating[kind] = null })
   }
 
+  /** Attend la mise à jour en cours, s'il y en a une. */
+  async updated(kind) { await this.updating[kind] }
+
   /** Efface ce qui est gardé d'un compte supprimé. */
   static async forget(folder, accountId) {
     const names = await fs.readdir(folder).catch(() => [])
