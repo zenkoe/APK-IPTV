@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.38",
+    "changes": [
+      "Séries : la catégorie « Séries à finir » réunit celles que vous avez commencées. L'affiche montre l'épisode à regarder et combien il en reste.",
+      "Une série ne vous plaît plus ? Retirez-la de « Séries à finir » : la croix sur PC, un appui long sur l'affiche sur TV et téléphone.",
+      "« Films similaires » et « Séries similaires » : chaque fiche propose des titres du même genre que vous n'avez pas encore vus.",
+      "« Se termine à… » : l'heure de fin s'affiche sur la fiche d'un film et dans le lecteur."
+    ]
+  },
+  {
     "version": "1.37",
     "changes": [
       "« Déjà vus » : le bouton « Films similaires » remplace « Surprends-moi ». Il propose des films jamais vus qui ressemblent à ceux que vous avez regardés : même genre, même saga, mêmes acteurs.",

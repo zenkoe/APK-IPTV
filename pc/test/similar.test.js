@@ -33,6 +33,8 @@ test('la saga d\'abord, puis les mêmes acteurs, puis les mieux notés', () => {
     assert.equal(found.length, 60)
     assert.ok(['Heat 2', 'Insomnia', 'Zodiac'].every(id => found.slice(0, 3).some(f => f.item.id === id)))
   }
+  const sheet = () => similar(pool, seen, { random: () => 0 }).map(f => f.item.id)
+  assert.deepEqual(sheet(), sheet()) // sur une fiche, toujours les mêmes
   assert.notDeepEqual(similar(pool, seen).map(f => f.item.id), similar(pool, seen).map(f => f.item.id)) // d'autres idées à chaque fois
 })
 
