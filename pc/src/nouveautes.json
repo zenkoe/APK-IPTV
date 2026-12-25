@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.32",
+    "changes": [
+      "Direct plus stable : quand l'image se fige alors que le son continue, la chaîne est relancée toute seule en quelques secondes.",
+      "Quand le serveur coupe une chaîne, l'application se reconnecte sans arrêter l'image.",
+      "Moins de chargements à répétition : sur une chaîne instable, l'application prend plus d'avance.",
+      "Après une panne du serveur, la chaîne revient d'elle-même au lieu d'afficher une erreur."
+    ]
+  },
+  {
     "version": "1.31",
     "changes": [
       "Nouveau sur l'accueil : « Mes acteurs », pour retrouver tout de suite la filmographie de vos acteurs préférés.",

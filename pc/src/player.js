@@ -10,10 +10,17 @@ const { Controls, trackName } = require('./controls')
 const { NextButton, nearEnd } = require('./next')
 const { channelLists } = require('./library')
 const { WatchTimer } = require('./ui/retro')
+const { LiveWatch, Cushion } = require('./direct')
 const { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles } = require('./languages')
 
 const RETRY_LIVE = 5
+/** Chaîne qui marchait : une demi-minute d'essais. */
+const RETRY_PLAYED = 10
+/** Direct coupé par le serveur : la connexion est rouverte pendant que la réserve se vide, sans arrêter l'image. */
+const RECONNECT = 'reconnect=1,reconnect_streamed=1,reconnect_at_eof=1,reconnect_delay_max=4'
 const RETRY_VOD = 2
+/** Attente de la première image d'une chaîne ouverte. */
+const NO_IMAGE = 10_000
 /** Refus passager d'un film ou d'un épisode, serveur débordé ou connexion précédente pas encore libérée : une demi-minute d'essais. */
 const BUSY_WAITS = [500, 1000, 1500, 2000, 3000, 5000, 8000, 10000]
 const isBusy = code => code === 429 || code === 458 || (code >= 500 && code <= 599)
@@ -44,7 +51,7 @@ class Player extends EventEmitter {
    */
   constructor({ binary, store, channels, host = () => null, extraArgs = [], retryDelay = 700, busyWaits = BUSY_WAITS }) {
     super()
-    Object.assign(this, { binary, store, channels, host, extraArgs, retryDelay, busyWaits })
+    Object.assign(this, { binary, store, channels, host, extraArgs, retryDelay, busyWaits, hwdec: 'auto-safe' })
     this.mpv = null
     const send = (...command) => this.mpv?.send(...command)
     this.next = new NextButton({ send })
@@ -57,6 +64,8 @@ class Player extends EventEmitter {
       numbers: () => this.numbers(),
     })
     this.badge = new DialBadge({ send })
+    this.watch = new LiveWatch()
+    this.cushion = new Cushion()
     this.timer = new WatchTimer(moment => this.store.addWatch(this.session.accountId, moment))
     this.dial = new Dial({
       numbers: () => this.numbers(),
@@ -70,10 +79,17 @@ class Player extends EventEmitter {
     this.savePosition()
     this.timer.stop()
     Object.assign(this, { session, queue, index, attempts: 0, chosenFor: null })
+    this.fresh()
     if (restart) this.store.setPosition(session.accountId, this.current.key, 0)
     if (!this.mpv?.alive) this.start()
     if (!this.live) { this.panel.close(); this.dial.cancel() }
     this.load()
+  }
+
+  /** Autre vidéo : ce qu'on savait de la précédente ne compte plus. */
+  fresh() {
+    Object.assign(this, { played: false, good: null, soft: false })
+    this.watch.open(Date.now())
   }
 
   numbers() { return this.store.numbers(this.session.accountId) }
@@ -88,7 +104,7 @@ class Player extends EventEmitter {
       '--config=no', '--load-scripts=no', '--ytdl=no', '--idle=yes', '--force-window=yes',
       ...(this.embedded ? [`--wid=${wid}`] : ['--geometry=70%', '--title=${?media-title:${media-title}}${!media-title:Iptv-Zko}']),
       `--input-conf=${path.join(__dirname, 'input.conf').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep)}`,
-      `--user-agent=${USER_AGENT}`, '--network-timeout=12', '--hwdec=auto-safe', '--cache=yes',
+      `--user-agent=${USER_AGENT}`, '--network-timeout=12', `--hwdec=${this.hwdec}`, '--cache=yes',
       '--alang=fr,fre,fra', `--volume=${this.store.data.volume}`, '--osd-font-size=26',
       '--osc=no', '--osd-bar=no', '--window-dragging=no', '--osd-margin-x=32', '--osd-margin-y=86', '--cursor-autohide=2800',
       // L'ampli décode lui-même ; s'il refuse, mpv décode à sa place.
@@ -102,6 +118,7 @@ class Player extends EventEmitter {
       this.savePosition()
       this.timer.stop()
       this.stopTimers()
+      clearInterval(this.watchTimer)
       this.panel.close()
       this.dial.cancel()
       this.next.show(null)
@@ -116,6 +133,7 @@ class Player extends EventEmitter {
     mpv.send('observe_property', 2, 'duration')
     mpv.send('observe_property', 3, 'volume')
     mpv.send('observe_property', 4, 'osd-dimensions')
+    this.watchTimer = setInterval(() => this.look(), 500)
     for (const [i, name] of ['mouse-pos', 'pause', 'mute', 'track-list', 'demuxer-cache-time', 'paused-for-cache', 'fullscreen'].entries()) mpv.send('observe_property', 5 + i, name)
   }
 
@@ -125,7 +143,9 @@ class Player extends EventEmitter {
     if (type !== 'live') return [api.streamUrl(type, id, ext ?? 'mp4')]
     const formats = this.store.data.format === 'm3u8' ? ['m3u8', 'ts'] : ['ts', 'm3u8']
     const allowed = formats.filter(f => info.formats.includes(f))
-    return (allowed.length ? allowed : formats).map(f => api.streamUrl('live', id, f))
+    const urls = (allowed.length ? allowed : formats).map(f => api.streamUrl('live', id, f))
+    // Le format qui marchait d'abord.
+    return this.good ? [this.good, ...urls.filter(u => u !== this.good)] : urls
   }
 
   async load() {
@@ -137,7 +157,9 @@ class Player extends EventEmitter {
     // mpv annonce parfois l'échec avant le code HTTP : on garde celui des essais précédents.
     if (!this.attempts) this.httpError = null
     const urls = this.urls()
-    const url = urls[this.attempts % urls.length]
+    // Une chaîne qui marchait est d'abord rouverte telle quelle ; l'image encore figée ensuite fait essayer l'autre format.
+    const url = urls[(Math.max(0, this.attempts - (this.played ? 1 : 0)) + (this.soft ? 1 : 0)) % urls.length]
+    this.url = url
     this.store.addRecent(this.session.accountId, media.item)
     this.emit('state', { title: media.title })
     this.panel.playing(media.key)
@@ -145,7 +167,8 @@ class Player extends EventEmitter {
     mpv.send('set_property', 'force-media-title', media.title)
     mpv.send('set_property', 'start', String(start))
     mpv.send('set_property', 'pause', false)
-    mpv.send('show-text', '', 1)
+    this.prepareLive(url)
+    mpv.send('show-text', this.live && this.played && this.attempts > 1 ? 'La chaîne a coupé, reconnexion…' : '', this.attempts > 1 ? 5000 : 1)
     if (this.chosenFor !== media.key) {
       // Les numéros de pistes ne valent que pour un fichier : chooseLanguages() choisit une fois celui-ci ouvert.
       mpv.send('set_property', 'aid', 'auto')
@@ -160,6 +183,44 @@ class Player extends EventEmitter {
       this.entry = (await mpv.command('loadfile', url, 'replace'))?.playlist_entry_id ?? null
     } catch { return }
     if (this.live && this.current === media) this.showProgramme(media)
+  }
+
+  /** Réglages propres au direct ; un film garde ceux de mpv. */
+  prepareLive(url) {
+    const { live, mpv } = this
+    const set = (name, value) => mpv.send('set_property', name, value)
+    this.watch.start(Date.now())
+    Object.assign(this, { loadedAt: Date.now(), opened: false })
+    set('vid', 'auto')
+    // Une liste HLS se lit jusqu'au bout puis se recharge : la rouvrir à sa fin tournerait en rond.
+    set('stream-lavf-o', live && /\.ts$/.test(url) ? RECONNECT : '')
+    const wait = live ? this.cushion.opening(this.current.key, Date.now()) : 0
+    set('cache-pause-initial', wait > 0)
+    set('cache-pause-wait', wait || 1)
+    set('hwdec', this.soft ? 'no' : this.hwdec)
+  }
+
+  /** Regarde deux fois par seconde si la chaîne a décroché sans que mpv le signale. */
+  async look() {
+    const { mpv, current, url } = this
+    if (!mpv?.alive || !this.live || this.failed) return
+    // Ouverte, mais aucune image ne vient : mieux vaut le son seul que rien.
+    if (!this.watch.played && this.opened && Date.now() - this.loadedAt > NO_IMAGE) {
+      this.opened = false
+      mpv.send('set_property', 'vid', 'no')
+      this.message("Cette chaîne n'envoie que le son pour le moment.")
+    }
+    if (this.controls.state.loading) return
+    const { paused, buffering, cached } = this.controls.state
+    const sound = await mpv.command('get_property', 'audio-pts').catch(() => null)
+    if (this.mpv !== mpv || this.current !== current || this.url !== url || this.controls.state.loading) return
+    const wrong = this.watch.tick(Date.now(), { image: this.time, sound, data: cached, waiting: Boolean(buffering), paused: Boolean(paused) })
+    if (wrong === 'serveur') this.recover()
+    else if (wrong === 'image') {
+      // Encore figée après une première relance : la carte graphique ou ce format sont peut-être en cause.
+      this.soft = this.watch.tries > 1
+      this.load()
+    }
   }
 
   async showProgramme(media) {
@@ -185,6 +246,7 @@ class Player extends EventEmitter {
     this.savePosition()
     this.index = (this.index + step + this.queue.length) % this.queue.length
     this.attempts = 0
+    this.fresh()
     this.load()
     return true
   }
@@ -207,7 +269,11 @@ class Player extends EventEmitter {
         if (m.name === 'mute') this.controls.set({ muted: Boolean(m.data) })
         if (m.name === 'track-list') this.controls.set({ tracks: m.data ?? [] })
         if (m.name === 'demuxer-cache-time') this.controls.set({ cached: m.data ?? 0 })
-        if (m.name === 'paused-for-cache') this.controls.set({ buffering: Boolean(m.data) })
+        if (m.name === 'paused-for-cache') {
+          // Pendant l'ouverture ce n'est pas un arrêt.
+          if (m.data && this.live && Date.now() - this.playedSince > 3000) this.mpv.send('set_property', 'cache-pause-wait', this.cushion.stalled(this.current.key, Date.now()))
+          this.controls.set({ buffering: Boolean(m.data) })
+        }
         if (m.name === 'fullscreen' && !this.embedded) this.controls.set({ fullscreen: Boolean(m.data) })
         if (m.name === 'time-pos' && typeof m.data === 'number') this.progress(m.data)
         break
@@ -219,6 +285,7 @@ class Player extends EventEmitter {
         break
       }
       case 'file-loaded':
+        this.opened = true
         this.chooseLanguages()
         break
       case 'end-file':
@@ -283,11 +350,11 @@ class Player extends EventEmitter {
     this.time = time
     this.timer.tick(this.current.item, this.current.key, time)
     this.httpError = null
-    this.playedSince ??= Date.now()
+    if (!this.playedSince) { this.playedSince = Date.now(); this.mpv.send('set_property', 'cache-pause-initial', false) }
     this.controls.set({ time, ...(this.controls.state.loading && { loading: false }) })
     const following = this.live ? null : this.queue[this.index + 1]
     this.next.show(following && !this.controls.state.mini && nearEnd(time, this.duration) ? following.label ?? following.title : null)
-    if (Date.now() - this.playedSince > 10_000) this.attempts = 0
+    if (Date.now() - this.playedSince > 10_000) { this.attempts = 0; this.played = true; this.good = this.url }
     if (Date.now() - (this.savedAt ?? 0) > 10_000) { this.savedAt = Date.now(); this.savePosition() }
   }
 
@@ -399,8 +466,9 @@ class Player extends EventEmitter {
     this.playedSince = null
     const code = this.httpError
     const busy = !this.live && isBusy(code)
-    if (this.attempts < (busy ? this.busyWaits.length : this.live ? RETRY_LIVE : RETRY_VOD)) {
-      const wait = busy ? this.busyWaits[this.attempts] : this.retryDelay * (this.attempts + 1)
+    if (this.attempts < (busy ? this.busyWaits.length : !this.live ? RETRY_VOD : this.played ? RETRY_PLAYED : RETRY_LIVE)) {
+      // Une chaîne qui marchait repart sans attendre la première fois.
+      const wait = busy ? this.busyWaits[this.attempts] : this.retryDelay * Math.min(this.attempts + (this.live && this.played ? 0 : 1), 5)
       this.attempts++
       if (busy) this.message('Serveur occupé, nouvel essai…')
       this.retryTimer = setTimeout(() => this.load(), wait)
