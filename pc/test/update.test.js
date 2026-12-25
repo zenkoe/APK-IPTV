@@ -69,3 +69,17 @@ test("à jour : rien n'est annoncé ; un téléchargement coupé peut être repr
   await updates.check()
   assert.deepEqual(calls, ['check', 'check'])
 })
+
+test("une version déjà téléchargée n'est annoncée que 15 secondes après l'ouverture", async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] })
+  const updater = new EventEmitter()
+  updater.checkForUpdates = async () => { updater.emit('update-available', { version: '2.0.0' }); updater.emit('update-downloaded', { version: '2.0.0' }) }
+  const announced = []
+  const updates = new Updates((state, announce) => { if (announce) announced.push(state.version) }, updater)
+  updates.watch()
+  await new Promise(r => setImmediate(r))
+  t.mock.timers.tick(14_900)
+  assert.deepEqual([updates.state.step, announced], ['ready', []])
+  t.mock.timers.tick(200)
+  assert.deepEqual(announced, ['2.0.0'])
+})

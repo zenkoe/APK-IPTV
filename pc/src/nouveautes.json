@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.39",
+    "changes": [
+      {
+        "pc": "Menu rapide : un clic droit sur l'affiche d'un film ou d'une série permet de le lire, de le marquer comme vu, de l'ajouter aux favoris ou de voir la bande-annonce, sans ouvrir la fiche.",
+        "android": "Menu rapide : un appui long sur l'affiche d'un film ou d'une série permet de le lire, de le marquer comme vu, de l'ajouter aux favoris ou de voir la bande-annonce, sans ouvrir la fiche."
+      },
+      "Mise à jour : le message s'affiche 15 secondes après l'ouverture de l'app, même quand votre dernière chaîne se relance toute seule."
+    ]
+  },
+  {
     "version": "1.38",
     "changes": [
       "Séries : la catégorie « Séries à finir » réunit celles que vous avez commencées. L'affiche montre l'épisode à regarder et combien il en reste.",

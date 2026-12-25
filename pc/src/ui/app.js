@@ -263,8 +263,9 @@ function filmProgress(item) {
   const all = allOf(item).map(i => progressOf(i.key))
   return all.find(p => p.position > 0) ?? all.find(p => p.watched) ?? all[0]
 }
+const startedOf = item => allOf(item).find(i => progressOf(i.key).position > 0) ?? item
 /** Ouvre la fiche d'une affiche, sur la version déjà commencée s'il y en a une. */
-const openPoster = (item, back) => showDetails(allOf(item).find(i => progressOf(i.key).position > 0) ?? item, { from: item.key, back })
+const openPoster = (item, back) => showDetails(startedOf(item), { from: item.key, back })
 
 /** De quoi retrouver un titre dans un catalogue de films ou de séries (voir actors.js). */
 function titles(catalog) {
@@ -987,7 +988,13 @@ function progressOf(key) {
 }
 const progressBar = ratio => ratio > 0 && h('.progress', { role: 'img', 'aria-label': `Vu à ${Math.round(ratio * 100)} %` }, h('i', { style: `width:${ratio * 100}%` }))
 
-function posterCell(item, open = openPoster, corner = star, next) {
+/** @param nextOf épisode à regarder, pour une série à finir */
+function posterCell(item, open = openPoster, corner = star, nextOf) {
+  const cell = h('.cell.poster', { 'data-key': item.key })
+  return redrawn(cell, item, () => posterParts(item, open, corner, nextOf?.()))
+}
+
+function posterParts(item, open, corner, next) {
   const all = allOf(item)
   const name = shownName(all)
   const image = art(item.image, name)
@@ -1000,12 +1007,12 @@ function posterCell(item, open = openPoster, corner = star, next) {
   const marks = posterTags(all).join(' · ')
   if (all.length > 1) image.append(h('.mark', {}, marks ? `${marks} ×${all.length}` : `${all.length} versions`))
   else if (marks) image.append(h('.mark', {}, marks))
-  return h('.cell.poster', { 'data-key': item.key },
-    h('button.open', { onclick: () => open(item) }, image, next ? h('.name.short', {}, name) : h('.name', {}, name), next && h('.left', {}, next.left > 1 ? `Reste ${next.left} épisodes` : 'Reste 1 épisode')), corner(item))
+  return [h('button.open', { onclick: () => open(item) }, image, next ? h('.name.short', {}, name) : h('.name', {}, name),
+    next && h('.left', {}, next.left > 1 ? `Reste ${next.left} épisodes` : 'Reste 1 épisode')), corner(item)]
 }
 
 /** Série à finir : le prochain épisode, combien il en reste, et une croix pour ceux qui l'abandonnent. */
-const todoCell = item => posterCell(item, openPoster, abandon, upNext(state.user.episodes[item.id], progressOf))
+const todoCell = item => posterCell(item, openPoster, abandon, () => upNext(state.user.episodes[item.id], progressOf))
 const abandon = item => h('button.star.cross', { title: 'Retirer de « Séries à finir »', 'aria-label': `Retirer de « Séries à finir » : ${shownName([item])}`, onclick: async e => {
   const cell = e.currentTarget.closest('.cell')
   const page = document.querySelector('.catalog')
@@ -1243,11 +1250,10 @@ async function welcomeNews() {
 
 /** Mise à jour prête : elle ne s'installe que si on le demande. */
 function announceUpdate({ version }) {
-  document.querySelector('.announce.new-version')?.remove()
   const banner = h('.announce.new-version', { role: 'alert' },
     h('div', {}, h('b', {}, `Iptv-Zko ${version} est prête`), h('small.muted', {}, "L'app redémarre pour l'installer. Vous pouvez aussi le faire plus tard, dans Paramètres.")),
     h('button.pill.primary', { onclick: e => { e.currentTarget.disabled = true; api.installUpdate() } }, 'Redémarrer'),
-    h('button.pill', { onclick: () => banner.remove() }, 'Plus tard'))
+    h('button.pill', { onclick: () => api.postponeUpdate() }, 'Plus tard'))
   document.body.append(banner)
 }
 
@@ -1517,14 +1523,16 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   /** Rangée d'affiches vers d'autres fiches ; `Échap` ramène ici. */
   function titleRow(label, list) {
     return list.length > 0 && h('.saga', {}, h('h2', {}, label), h('.saga-list', {}, list.map(i => {
-      const film = i.kind === 'movie' && films()?.of.get(i.key)
-      const title = film ? film.title : shownName([i])
-      const image = art(i.image, title)
-      const { ratio, watched } = i.kind === 'movie' ? filmProgress(i) : {}
-      if (watched) image.append(h('.seen', {}, '✓ Vu'))
-      else if (ratio) image.append(progressBar(ratio))
       const here = detailsItem
-      return h('button.saga-film', { 'data-id': `saga:${i.key}`, onclick: () => showDetails(i, { back: here }) }, image, h('b', {}, title), h('small.muted', {}, (film || i).year || ''))
+      return redrawn(h('button.saga-film', { 'data-id': `saga:${i.key}`, onclick: () => showDetails(i, { back: here }) }), i, () => {
+        const film = i.kind === 'movie' && films()?.of.get(i.key)
+        const title = film ? film.title : shownName([i])
+        const image = art(i.image, title)
+        const { ratio, watched } = i.kind === 'movie' ? filmProgress(i) : { watched: finished(state.user.episodes[i.id], state.user.watched) }
+        if (watched) image.append(h('.seen', {}, i.kind === 'movie' ? '✓ Vu' : '✓ Vue'))
+        else if (ratio) image.append(progressBar(ratio))
+        return [image, h('b', {}, title), h('small.muted', {}, (film || i).year || '')]
+      })
     })))
   }
 
@@ -1563,12 +1571,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   /** Saisons, puis les épisodes en vignettes, ouverts sur celui à regarder. */
   function episodes({ seasons, fresh = [], backdrop }, poster) {
     if (!seasons.length) return h('p.muted.empty', {}, 'Aucun épisode disponible.')
-    const keyOf = e => `episode:${e.id}`
-    // Toute la série : le dernier épisode d'une saison enchaîne sur la suivante.
-    const queue = seasons.flatMap(s => s.episodes.map(e => {
-      const label = `S${s.number} É${e.number} · ${episodeTitle(e.title, e.number)}`
-      return { type: 'series', id: e.id, ext: e.ext, key: keyOf(e), label, title: `${name.title} · ${label}`, item: bare(item) }
-    }))
+    const queue = episodeQueue(item, seasons)
     const place = h('.saisons')
 
     function card(e, number) {
@@ -1607,12 +1610,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
       const keys = current.episodes.map(keyOf)
       const seen = keys.every(k => progressOf(k).watched)
       const whole = h('button.pill.whole', { 'data-id': 'saison-vue', 'aria-pressed': String(seen), onclick: async () => {
-        try { state.user.episodes = await api.setSeasonWatched(keys, !seen, bare(item)) } catch (e) { return toast(e.message) }
-        for (const k of keys) {
-          if (seen) delete state.user.watched[k]
-          else { state.user.watched[k] = Date.now(); delete state.user.positions[k] }
-        }
-        draw(current.number, 'saison-vue')
+        if (await setAllWatched(keys, !seen, item)) draw(current.number, 'saison-vue')
       } }, seen ? 'Marquer la saison comme non vue' : '✓ Marquer la saison comme vue')
       place.replaceChildren(h('.season-line', {}, h('.seasons', {}, seasons.map(s => h(s === current ? 'button.pill.primary' : 'button.pill', {
         'data-id': `saison${s.number}`, onclick: () => { season = detailsItem.season = s.number; draw(s.number, `saison${s.number}`) },
@@ -1871,6 +1869,128 @@ async function setWatched(key, on, item) {
   if (on) { state.user.watched[key] = Date.now(); delete state.user.positions[key] } else delete state.user.watched[key]
 }
 
+/** Plusieurs épisodes d'un coup ; rend vrai si c'est fait. */
+async function setAllWatched(keys, on, item) {
+  try { state.user.episodes = await api.setSeasonWatched(keys, on, bare(item)) } catch (e) { return toast(e.message) }
+  for (const key of keys) {
+    if (on) { state.user.watched[key] = Date.now(); delete state.user.positions[key] } else delete state.user.watched[key]
+  }
+  return true
+}
+
+const keyOf = episode => `episode:${episode.id}`
+/** Toute la série : le dernier épisode d'une saison enchaîne sur la suivante. */
+const episodeQueue = (item, seasons) => seasons.flatMap(s => s.episodes.map(e => {
+  const label = `S${s.number} É${e.number} · ${episodeTitle(e.title, e.number)}`
+  return { type: 'series', id: e.id, ext: e.ext, key: keyOf(e), label, title: `${cleanName(item.name).title} · ${label}`, item: bare(item) }
+}))
+
+// --- Menu rapide ---
+
+const onShow = new WeakMap() // affiche à l'écran → { item, draw }
+
+/** Remplit une affiche, et garde de quoi la redessiner sur place quand son titre change d'état. */
+function redrawn(cell, item, parts) {
+  const draw = () => {
+    const focused = cell !== document.activeElement && cell.contains(document.activeElement)
+    cell.replaceChildren(...parts().filter(Boolean))
+    if (focused) cell.querySelector('.open')?.focus({ preventScroll: true })
+  }
+  onShow.set(cell, { item, draw })
+  draw()
+  return cell
+}
+
+/** Un titre a été vu, commencé ou mis en favori sans passer par sa fiche. */
+function redrawPosters() {
+  document.querySelector('.catalog')?.renew()
+  for (const cell of document.querySelectorAll('.poster, .saga-film')) onShow.get(cell)?.draw()
+}
+
+// Clic droit sur une affiche, ou touche Menu du clavier.
+addEventListener('contextmenu', e => {
+  const cell = e.target.closest?.('.poster, .saga-film')
+  if (!cell || !onShow.has(cell) || document.querySelector('dialog[open]')) return
+  e.preventDefault()
+  quickMenu(onShow.get(cell).item, cell, e)
+})
+
+/** Lire, marquer comme vu, favori et bande-annonce, sans ouvrir la fiche. */
+function quickMenu(item, cell, { clientX, clientY }) {
+  const series = item.kind === 'series'
+  const one = series ? item : startedOf(item) // la version déjà commencée
+  const { position } = series ? {} : progressOf(one.key)
+  const drop = cell.querySelector('.cross') // « Reprendre » et « Séries à finir » savent aussi retirer un titre
+  let details = detailsCache.get(one.key), failed, wanted
+  const loaded = details ? Promise.resolve(details) : api.details(one.kind, one.id).then(d => { detailsCache.set(one.key, details = d) }, e => { failed = e.message }).then(() => { draw(); return details })
+
+  const nextOf = () => (details?.seasons.length ? nextEpisode(details.seasons, e => progressOf(keyOf(e))) : null)
+  const keys = () => details.seasons.flatMap(s => s.episodes.map(keyOf))
+  const seenFilms = () => allOf(item).filter(i => progressOf(i.key).watched)
+  const isSeen = () => (!series ? seenFilms().length > 0 : details ? keys().length > 0 && keys().every(k => progressOf(k).watched) : finished(state.user.episodes[item.id], state.user.watched))
+
+  /** Attend la fiche s'il la faut ; faux si on a refermé le menu entre-temps, ou si elle n'arrive pas. */
+  const ready = async () => {
+    wanted = true
+    draw()
+    await loaded
+    if (!box.open) return false
+    box.close()
+    if (!details) toast(failed)
+    return Boolean(details)
+  }
+  const start = restart => async () => {
+    if (!series) {
+      if (!one.ext && !details) { wanted = true; draw(); await loaded; if (!box.open) return }
+      box.close()
+      return play([entry({ ...one, ext: one.ext ?? details?.ext }, 'movie')], 0, restart)
+    }
+    if (!await ready()) return
+    const next = nextOf()
+    if (!next) return toast('Aucun épisode disponible.')
+    const queue = episodeQueue(item, details.seasons)
+    play(queue, queue.findIndex(q => q.key === keyOf(next.episode)))
+  }
+  const mark = async () => {
+    const on = !isSeen()
+    if (series) { if (!await ready() || !await setAllWatched(keys(), on, item)) return } else {
+      box.close()
+      if (on) await setWatched(one.key, true)
+      else for (const i of seenFilms()) await setWatched(i.key, false)
+    }
+    const place = [...cell.parentElement?.children ?? []].indexOf(cell)
+    redrawPosters()
+    if (cell.isConnected) return
+    // Le titre a quitté cette catégorie : la sélection passe à son voisin.
+    const left = document.querySelectorAll('.catalog .list .poster')
+    left[Math.min(place, left.length - 1)]?.querySelector('.open').focus({ preventScroll: true })
+  }
+
+  const watch = h('button.pill.primary', { autofocus: true, onclick: start(false) })
+  const again = position > 0 && h('button.pill', { onclick: start(true) }, '↺ Depuis le début')
+  const seen = h('button.pill', { onclick: mark })
+  const favorite = h('button.pill', { onclick: async () => { box.close(); await toggleFavorite(item); redrawPosters() } }, isFavorite(item) ? '★ Retirer des favoris' : '☆ Ajouter aux favoris')
+  const preview = h('button.pill', { onclick: () => { box.close(); api.trailer(details.trailer, cleanName(one.name).title).catch(e => toast(e.message)) } })
+  const box = h('dialog.programme.quick', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() }, oncontextmenu: e => { e.preventDefault(); if (e.target === box) box.close() } },
+    h('div', {}, h('b', {}, shownName(allOf(item))), watch, again, seen, favorite, preview,
+      drop && h('button.pill', { onclick: () => { box.close(); drop.click() } }, `✕ ${drop.title}`)))
+  function draw() {
+    const next = series && nextOf()
+    const known = next ? { season: next.season, number: next.episode.number } : series && upNext(state.user.episodes[item.id], progressOf)
+    const resume = next ? progressOf(keyOf(next.episode)).position > 0 : position > 0
+    watch.textContent = wanted && !details && !failed ? 'Chargement…' : `▶ ${resume ? 'Reprendre' : 'Lire'}${known ? ` S${known.season} É${known.number}` : resume ? ` à ${clock(position)}` : ''}`
+    seen.textContent = `${isSeen() ? 'Marquer' : '✓ Marquer'} ${series ? 'la série ' : ''}comme ${isSeen() ? 'non ' : ''}${series ? 'vue' : 'vu'}`
+    preview.disabled = !details?.trailer
+    preview.textContent = details?.trailer ? 'Bande-annonce' : details || failed ? 'Pas de bande-annonce' : 'Bande-annonce…'
+  }
+  draw()
+  document.body.append(box)
+  box.showModal()
+  const { width, height } = box.getBoundingClientRect()
+  box.style.left = `${Math.max(12, Math.min(clientX, innerWidth - width - 12))}px`
+  box.style.top = `${Math.max(12, Math.min(clientY, innerHeight - height - 12))}px`
+}
+
 /** Ligne d'état d'un film sur sa fiche. */
 function viewing(item) {
   const { key } = item
@@ -1883,7 +2003,8 @@ api.onProblem(toast)
 api.onUpdate(state => {
   update = state
   document.querySelector('.update')?.draw()
-  if (state?.step === 'ready') announceUpdate(state)
+  document.querySelector('.announce.new-version')?.remove()
+  if (state?.announce) announceUpdate(state)
 })
 api.onReminder(async reminder => {
   if (!state) return
@@ -1900,6 +2021,7 @@ api.onState(async playing => {
   Object.assign(state.user, user)
   if (detailsItem) reopen(detailsItem)
   else if (state.tab === 'recents') showTab('recents')
+  else redrawPosters()
 })
 
 // Échap revient d'un niveau : fiche, liste, accueil.

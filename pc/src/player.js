@@ -8,6 +8,7 @@ const { DialBadge } = require('./dial')
 const { Dial } = require('./ui/numbers')
 const { Controls, trackName } = require('./controls')
 const { NextButton, nearEnd } = require('./next')
+const { UpdateNotice } = require('./notice')
 const { channelLists } = require('./library')
 const { WatchTimer } = require('./ui/retro')
 const { LiveWatch, Cushion } = require('./direct')
@@ -44,7 +45,8 @@ const liveEntry = item => ({ type: 'live', id: item.id, ext: item.ext, key: item
 
 /**
  * File de lecture : zapping, reprise, reconnexion.
- * Évènements : "state" ({title}|null), "problem" (message) et "fullscreen" (true, false, ou rien pour inverser).
+ * Évènements : "state" ({title}|null), "problem" (message), "fullscreen" (true, false, ou rien pour inverser)
+ * et "update" (réponse à l'annonce d'une nouvelle version : true pour l'installer, false pour plus tard).
  */
 class Player extends EventEmitter {
   /**
@@ -58,12 +60,13 @@ class Player extends EventEmitter {
     this.mpv = null
     const send = (...command) => this.mpv?.send(...command)
     this.next = new NextButton({ send })
+    this.notice = new UpdateNotice({ send })
     this.controls = new Controls({ send, act: (name, value) => this.act(name, value) })
     this.panel = new ChannelPanel({
       send,
       epg: id => this.session.epg(id),
       choose: (items, index) => this.open(this.session, items.map(liveEntry), index),
-      toggled: opened => this.controls.block(opened),
+      toggled: opened => { this.controls.block(opened); this.placeNotice() },
       numbers: () => this.numbers(),
     })
     this.badge = new DialBadge({ send })
@@ -98,6 +101,14 @@ class Player extends EventEmitter {
     this.health.open(Date.now())
   }
 
+  /** Nouvelle version prête à annoncer, ou null : dite pendant une chaîne, jamais pendant un film ou un épisode. */
+  announce(version) {
+    this.notice.show(version)
+    this.placeNotice()
+  }
+
+  placeNotice() { this.notice.hide(!this.mpv || !this.live || this.panel.opened || Boolean(this.controls.state.mini)) }
+
   numbers() { return this.store.numbers(this.session.accountId) }
   get current() { return this.queue[this.index] }
   get live() { return this.current.type === 'live' }
@@ -106,6 +117,7 @@ class Player extends EventEmitter {
     const wid = this.host()
     Object.assign(this, { wid, embedded: wid !== null, askedAudio: null })
     this.controls.reset()
+    this.notice.reset()
     const mpv = new Mpv(this.binary, [
       '--config=no', '--load-scripts=no', '--ytdl=no', '--idle=yes', '--force-window=yes',
       ...(this.embedded ? [`--wid=${wid}`] : ['--geometry=70%', '--title=${?media-title:${media-title}}${!media-title:Iptv-Zko}']),
@@ -130,6 +142,7 @@ class Player extends EventEmitter {
       this.next.show(null)
       this.controls.reset()
       this.mpv = null
+      this.placeNotice()
       this.emit('state', null)
       if (error) this.emit('problem', 'Le lecteur vidéo ne démarre pas. Réinstallez l\'application ou vérifiez votre antivirus.')
     })
@@ -139,7 +152,7 @@ class Player extends EventEmitter {
     mpv.send('observe_property', 2, 'duration')
     mpv.send('observe_property', 3, 'volume')
     mpv.send('observe_property', 4, 'osd-dimensions')
-    this.watchTimer = setInterval(() => { this.look(); this.inform() }, 500)
+    this.watchTimer = setInterval(() => { this.look(); this.inform(); this.placeNotice() }, 500)
     for (const [i, name] of ['mouse-pos', 'pause', 'mute', 'track-list', 'demuxer-cache-time', 'paused-for-cache', 'fullscreen'].entries()) mpv.send('observe_property', 5 + i, name)
   }
 
@@ -170,6 +183,7 @@ class Player extends EventEmitter {
     this.emit('state', { title: media.title })
     this.panel.playing(media.key)
     this.next.show(null)
+    this.placeNotice()
     mpv.send('set_property', 'force-media-title', media.title)
     mpv.send('set_property', 'start', String(start))
     this.prepareLive(url)
@@ -300,8 +314,8 @@ class Player extends EventEmitter {
       case 'property-change':
         if (m.name === 'volume' && typeof m.data === 'number') { this.volume = Math.round(m.data); this.controls.set({ volume: m.data }) }
         if (m.name === 'duration') { this.duration = m.data ?? 0; this.controls.set({ duration: this.duration }) }
-        if (m.name === 'osd-dimensions' && m.data) for (const part of [this.panel, this.next, this.controls, this.badge, this.infos]) part.resize(m.data)
-        if (m.name === 'mouse-pos' && m.data) for (const part of [this.panel, this.next, this.controls]) part.move(m.data)
+        if (m.name === 'osd-dimensions' && m.data) for (const part of [this.panel, this.next, this.notice, this.controls, this.badge, this.infos]) part.resize(m.data)
+        if (m.name === 'mouse-pos' && m.data) for (const part of [this.panel, this.next, this.notice, this.controls]) part.move(m.data)
         if (m.name === 'pause') this.controls.set({ paused: Boolean(m.data) && !this.holding })
         if (m.name === 'mute') this.controls.set({ muted: Boolean(m.data) })
         if (m.name === 'track-list') this.controls.set({ tracks: m.data ?? [] })
@@ -406,7 +420,9 @@ class Player extends EventEmitter {
     else if (action === 'up') this.live ? this.move(1) : this.turn(5)
     else if (action === 'down') this.live ? this.move(-1) : this.turn(-5)
     else if (/^chiffre\d$/.test(action)) { if (this.live) this.dial.type(action.at(-1)) }
-    else if (action === 'suivant') this.dial.confirm() || this.nextEpisode()
+    else if (action === 'maj') this.emit('update', true)
+    else if (action === 'plus-tard') this.emit('update', false)
+    else if (action === 'suivant') { if (!this.dial.confirm()) this.notice.shown ? this.emit('update', true) : this.nextEpisode() }
     else if (action === 'liste') this.openPanel()
     else if (action === 'volume+' || action === 'volume-') this.turn(action === 'volume+' ? 3 : -3)
     else if (action === '5s' || action === '-5s') this.seek(parseInt(action))
@@ -414,7 +430,8 @@ class Player extends EventEmitter {
     else if (action === 'double') this.controls.doubleClick()
     else if (action === 'echap') {
       if (this.dial.cancel()) return
-      if (this.controls.state.mini) this.shrink(false)
+      if (this.notice.shown) this.emit('update', false)
+      else if (this.controls.state.mini) this.shrink(false)
       else if (this.controls.state.fullscreen) this.fullscreen(false)
       else if (this.embedded) this.close()
     } else this.act(action)

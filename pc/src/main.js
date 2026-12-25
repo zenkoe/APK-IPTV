@@ -256,6 +256,8 @@ const handlers = {
     try { return await updates.check() } catch { throw new XtreamError('Vérification impossible pour le moment. Réessayez plus tard.') }
   },
   installUpdate() { updates?.install() },
+  /** « Plus tard » : l'annonce s'en va de l'app comme de la vidéo. */
+  postponeUpdate() { player.announce(null); notify('update', updates?.state ?? null) },
   versions: () => versions,
   /** Ce qui a changé depuis la dernière version ouverte sur ce PC. */
   news() {
@@ -528,11 +530,16 @@ app.whenReady().then(() => {
     player.controls.set({ mini: mini.on })
     if (player.mpv) bringForward(10)
   })
+  player.on('update', now => (now ? handlers.installUpdate() : handlers.postponeUpdate()))
   player.on('problem', m => notify('player-problem', m))
   createWindow()
   setInterval(checkReminders, 5000)
   if (app.isPackaged) {
-    updates = new Updates(state => { notify('update', state); if (state?.step === 'ready') tellUpdate(state.version) })
+    updates = new Updates((state, announce) => {
+      notify('update', state && { ...state, announce })
+      player.announce(announce ? state.version : null)
+      if (announce) tellUpdate(state.version)
+    })
     updates.watch()
   }
 })

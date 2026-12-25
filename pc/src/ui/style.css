@@ -171,6 +171,8 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .programme { border: 1px solid var(--line); border-radius: 16px; padding: 0; background: var(--panel); color: var(--text); width: min(560px, 90vw); }
 .programme > div { padding: 24px; display: grid; gap: 14px; max-height: 80vh; overflow-y: auto; }
 .programme::backdrop { background: #000a; }
+.quick { position: fixed; margin: 0; width: 306px; } .quick::backdrop { background: #0006; } .quick > div { padding: 14px; gap: 7px; }
+.quick b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 2px 4px 4px; } .quick .pill { padding: 11px 14px; text-align: left; } .quick .pill:disabled { opacity: .5; }
 .whats-new { width: min(620px, 92vw); } .whats-new > div { grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; } .whats-new .pill { justify-self: start; }
 .versions { overflow-y: auto; display: grid; gap: 8px; align-content: start; } .versions h2 { margin: 8px 0 0; font-size: 16px; color: var(--accent); }
 .versions ul { margin: 0; padding-left: 20px; display: grid; gap: 7px; line-height: 1.45; }

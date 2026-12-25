@@ -3,10 +3,14 @@
 const { autoUpdater } = require('electron-updater')
 
 const EVERY = 3600_000
+const SETTLE = 15_000 // le temps d'ouvrir l'app, et la dernière chaîne si elle se relance toute seule
 const REMIND = 24 * 3600_000 // une version toujours pas installée est rappelée le lendemain
 
 class Updates {
-  /** [notify] reçoit l'état : null, { step: 'loading' | 'ready', version } ou { step: 'loading', percent }. */
+  /**
+   * [notify] reçoit l'état : null, { step: 'loading' | 'ready', version } ou { step: 'loading', percent },
+   * puis vrai s'il faut l'annoncer : une version prête, 15 secondes au moins après l'ouverture de l'app.
+   */
   constructor(notify, updater = autoUpdater) {
     this.state = null
     this.updater = updater
@@ -16,7 +20,8 @@ class Updates {
     // Une version publiée n'est pas gardée à côté de la suivante : rien à comparer.
     updater.disableDifferentialDownload = true
     if (process.env.IPTV_UPDATE_URL) updater.setFeedURL({ provider: 'generic', url: process.env.IPTV_UPDATE_URL })
-    const set = this.set = state => { this.state = state; this.toldAt = Date.now(); notify(state) }
+    const set = this.set = state => { this.state = state; this.toldAt = Date.now(); notify(state, this.settled && state?.step === 'ready') }
+    this.settled = false
     // Chaque recherche retrouve la version déjà prête : on ne l'annonce pas à nouveau.
     const known = i => this.state?.step === 'ready' && this.state.version === i.version
     updater.on('update-available', i => { if (!known(i)) set({ step: 'loading', version: i.version, percent: 0 }) })
@@ -38,6 +43,7 @@ class Updates {
       if (this.state?.step === 'ready' && Date.now() - this.toldAt >= REMIND) this.set(this.state)
     }
     check()
+    setTimeout(() => { this.settled = true; if (this.state?.step === 'ready') this.set(this.state) }, SETTLE).unref?.()
     setInterval(check, EVERY).unref?.()
   }
 
