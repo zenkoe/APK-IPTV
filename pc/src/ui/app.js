@@ -72,9 +72,10 @@ function art(url, label) {
 }
 
 let toastTimer
-function toast(message) {
+/** @param label bouton à droite du message ; @param action ce qu'il fait */
+function toast(message, label, action) {
   const el = document.getElementById('toast')
-  el.textContent = message
+  el.replaceChildren(message, ...(label ? [h('button.undo', { onclick: () => { el.hidden = true; action() } }, label)] : []))
   el.hidden = false
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { el.hidden = true }, 7000)
@@ -166,6 +167,9 @@ async function greet(user, first) {
   if (state !== user) return
   await warnExpiry(user.user)
   if (first && state === user && user.user.startLast) openLast(user.user)
+  else announceWorks()
+  // Le temps que les listes gardées sur ce PC se remettent à jour.
+  setTimeout(() => watchActors(user).then(found => found && announceWorks(), () => {}), 20_000)
 }
 
 const ending = info => { const days = daysLeft(info.expiresAt, Date.now()); return days !== null && days <= EXPIRY_WARNING ? days : null }
@@ -349,7 +353,8 @@ async function showTab(tab, from = null) {
   detailsItem = null
   if (tab === 'home') {
     root.replaceChildren(homePage())
-    return root.querySelector('.tile').focus({ focusVisible: false, preventScroll: true })
+    root.querySelector('.tile').focus({ focusVisible: false, preventScroll: true })
+    return announceWorks()
   }
   if (PAGES[tab]) {
     const page = PAGES[tab]()
@@ -587,11 +592,11 @@ async function announceEpisodes(token) {
     const more = episodes.length - 3
     const line = h('.new-row', {},
       h('button.new-open', { onclick: () => { handled = true; box.close(); detailsCache.delete(item.key); showDetails(item, { season: episodes[0].season }) } },
-        art(item.image, item.name),
-        h('.grow', {}, h('b.clip', {}, item.name),
+        art(item.image, ''),
+        h('.grow', {}, h('b.clip', {}, shownName([item])),
           h('small', {}, `${episodes.length > 1 ? `${episodes.length} épisodes` : '1 épisode'} · ${names}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`)),
         h('span.go', { 'aria-hidden': 'true' }, '›')),
-      h('button.quiet', { title: 'Ne plus annoncer cette série', 'aria-label': `Ne plus suivre ${item.name}`, onclick: async () => {
+      h('button.quiet', { title: 'Ne plus annoncer cette série', 'aria-label': `Ne plus suivre ${shownName([item])}`, onclick: async () => {
         await api.unfollow(item.id)
         line.remove()
         if (!box.querySelector('.new-row')) box.close()
@@ -782,13 +787,13 @@ addEventListener('keydown', e => {
 const replayIcon = ({ replay }) => replay > 0 && h('span.replay', { role: 'img', title: `Replay : ${replayDays(replay)}`, 'aria-label': `Replay : ${replayDays(replay)}` }, '↺')
 const replayDays = days => `${days} jour${days > 1 ? 's' : ''}`
 
-function channelCell(items, index) {
+function channelCell(items, index, corner = star) {
   const item = items[index]
   const info = h('.info', {}, h('.clip', {}, item.name))
   const cell = h('.cell.channel', { 'data-key': item.key },
     h('button.open', {
       onclick: () => play(items.map(i => entry(i, 'live')), index),
-    }, art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), info), replayIcon(item), numberButton(item), star(item))
+    }, art(item.image, item.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()), info), replayIcon(item), numberButton(item), corner(item))
   let asked = false
   cell.loadEpg = async () => {
     if (asked) return
@@ -810,22 +815,20 @@ function progressOf(key) {
 }
 const progressBar = ratio => ratio > 0 && h('.progress', { role: 'img', 'aria-label': `Vu à ${Math.round(ratio * 100)} %` }, h('i', { style: `width:${ratio * 100}%` }))
 
-function posterCell(item, open = openPoster) {
+function posterCell(item, open = openPoster, corner = star) {
   const all = allOf(item)
-  // Plusieurs versions derrière cette affiche : son nom n'est plus celui d'une seule d'entre elles.
-  const name = all.length > 1 ? films().of.get(item.key).title : item.name
+  const name = shownName(all)
   const image = art(item.image, name)
   if (item.kind === 'movie') {
     const { ratio, watched } = filmProgress(item)
     if (watched) image.append(h('.seen', {}, '✓ Vu'))
     else if (ratio) image.append(progressBar(ratio))
   }
-  if (all.length > 1) {
-    const marks = posterTags(all).join(' · ')
-    image.append(h('.mark', {}, marks ? `${marks} ×${all.length}` : `${all.length} versions`))
-  }
+  const marks = posterTags(all).join(' · ')
+  if (all.length > 1) image.append(h('.mark', {}, marks ? `${marks} ×${all.length}` : `${all.length} versions`))
+  else if (marks) image.append(h('.mark', {}, marks))
   return h('.cell.poster', { 'data-key': item.key },
-    h('button.open', { onclick: () => open(item) }, image, h('.name', {}, name)), star(item))
+    h('button.open', { onclick: () => open(item) }, image, h('.name', {}, name)), corner(item))
 }
 
 // --- Guide des programmes (EPG) ---
@@ -1084,13 +1087,13 @@ function showProgramme(programme, items, index) {
 const KINDS = { live: 'Chaînes', movie: 'Films', series: 'Séries' }
 const SHOWN = 60
 
-/** @param first garder la version de film présente dans la liste, comme un favori */
-function shelves(items, first) {
+/** @param first garder la version de film présente dans la liste, comme un favori ; @param corner bouton du coin, l'étoile sinon */
+function shelves(items, first, corner) {
   return Object.entries(KINDS).flatMap(([kind, label]) => {
     const all = grouped(items.filter(i => i.kind === kind), first)
     if (!all.length) return []
     const shown = all.slice(0, SHOWN)
-    const cells = shown.map((item, i) => (kind === 'live' ? channelCell(shown, i) : posterCell(item)))
+    const cells = shown.map((item, i) => (kind === 'live' ? channelCell(shown, i, corner) : posterCell(item, undefined, corner)))
     if (kind === 'live') cells.slice(0, 20).forEach(c => c.loadEpg())
     return [
       h('h2', {}, label, h('small', {}, all.length > SHOWN ? `${SHOWN} affichés sur ${all.length}` : all.length)),
@@ -1103,9 +1106,30 @@ function libraryPage(name) {
   const items = state.user[name]
   return h('.page', {},
     h('h1', {}, name === 'favorites' ? 'Favoris' : 'Reprendre'),
-    items.length ? shelves(items, true) : h('p.muted', {}, name === 'favorites'
+    items.length ? shelves(items, true, name === 'recents' ? cross : undefined) : h('p.muted', {}, name === 'favorites'
       ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter." : "Rien pour l'instant. Ce que vous regardez apparaîtra ici."))
 }
+
+/** Sort un titre de « Reprendre » : un film perd aussi sa position, comme s'il n'avait pas été commencé. */
+const cross = item => h('button.star.cross', { title: 'Retirer de « Reprendre »', 'aria-label': `Retirer de « Reprendre » : ${item.kind === 'live' ? item.name : shownName([item])}`, onclick: async e => {
+  const cell = e.currentTarget.closest('.cell')
+  const place = [...cell.parentElement.children].indexOf(cell)
+  const name = item.kind === 'live' ? item.name : shownName(allOf(item))
+  try {
+    const { removed, ...left } = await api.forget(allOf(item).map(i => i.key))
+    Object.assign(state.user, left)
+    toast(`« ${name} » est retiré.`, 'Annuler', async () => {
+      Object.assign(state.user, await api.restore(removed))
+      if (state.tab === 'recents' && !detailsItem) showTab('recents', item.key)
+    })
+  } catch (x) { return toast(x.message) }
+  if (!cell.isConnected) return
+  const { parentElement: shelf } = cell
+  cell.remove()
+  if (!shelf.children.length) return showTab('recents')
+  shelf.previousElementSibling.querySelector('small').textContent = shelf.children.length
+  shelf.children[Math.min(place, shelf.children.length - 1)].querySelector('.cross').focus({ preventScroll: true })
+} }, '✕')
 
 /** Chaînes numérotées, dans l'ordre, puis les autres favorites. */
 function channelsPage() {
@@ -1311,7 +1335,6 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   function episodes({ seasons, fresh = [], backdrop }, poster) {
     if (!seasons.length) return h('p.muted.empty', {}, 'Aucun épisode disponible.')
     const keyOf = e => `episode:${e.id}`
-    const next = nextEpisode(seasons, e => progressOf(keyOf(e)))
     // Toute la série : le dernier épisode d'une saison enchaîne sur la suivante.
     const queue = seasons.flatMap(s => s.episodes.map(e => {
       const label = `S${s.number} É${e.number} · ${episodeTitle(e.title, e.number)}`
@@ -1343,6 +1366,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     }
 
     function draw(number, focus) {
+      const next = nextEpisode(seasons, e => progressOf(keyOf(e)))
       const current = seasons.find(s => s.number === number) ?? seasons.find(s => s.number === next.season)
       const cards = current.episodes.map(e => card(e, current.number))
       const list = h('.episodes', { onwheel: e => {
@@ -1351,9 +1375,19 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
         list.scrollLeft += e.deltaY
         if (list.scrollLeft !== before) e.preventDefault()
       } }, cards)
-      place.replaceChildren(h('.seasons', {}, seasons.map(s => h(s === current ? 'button.pill.primary' : 'button.pill', {
+      const keys = current.episodes.map(keyOf)
+      const seen = keys.every(k => progressOf(k).watched)
+      const whole = h('button.pill.whole', { 'data-id': 'saison-vue', 'aria-pressed': String(seen), onclick: async () => {
+        try { await api.setSeasonWatched(keys, !seen, bare(item)) } catch (e) { return toast(e.message) }
+        for (const k of keys) {
+          if (seen) delete state.user.watched[k]
+          else { state.user.watched[k] = true; delete state.user.positions[k] }
+        }
+        draw(current.number, 'saison-vue')
+      } }, seen ? 'Marquer la saison comme non vue' : '✓ Marquer la saison comme vue')
+      place.replaceChildren(h('.season-line', {}, h('.seasons', {}, seasons.map(s => h(s === current ? 'button.pill.primary' : 'button.pill', {
         'data-id': `saison${s.number}`, onclick: () => { season = detailsItem.season = s.number; draw(s.number, `saison${s.number}`) },
-      }, `Saison ${s.number}`))), list)
+      }, `Saison ${s.number}`))), whole), list)
       const first = cards[Math.max(0, current.episodes.indexOf(next.episode))]
       first.querySelector('.open').dataset.id = 'next'
       requestAnimationFrame(() => {
@@ -1481,6 +1515,56 @@ async function firstOf(actors, kinds) {
   return null
 }
 
+const ACTORS_EVERY = 12 * 3600_000
+/** Cherche si le catalogue a de nouveaux titres des acteurs préférés, deux fois par jour. Rend vrai s'il y a quelque chose à annoncer. */
+async function watchActors(user) {
+  const mine = () => state === user
+  if (!mine() || !user.user.actors.length) return false
+  const news = await api.actorNews()
+  const now = Date.now()
+  const late = now - news.at > ACTORS_EVERY
+  const known = Object.fromEntries(user.user.actors.flatMap(a => (news.known[actorKey(a)] ? [[actorKey(a), news.known[actorKey(a)]]] : [])))
+  const wanted = user.user.actors.filter(a => late || !known[actorKey(a)])
+  if (!wanted.length) return false
+  const pending = [...news.pending]
+  const [movies, series] = await Promise.all([catalogOf('movie'), catalogOf('series')])
+  if (!mine()) return false
+  const lists = { movie: titles(movies), series: titles(series) }
+  for (const actor of wanted) {
+    let works
+    // Sans réponse, on ne sait pas ce qui est nouveau : ce sera pour la prochaine fois.
+    try { works = actor.id ? await api.works(actor.id) : [] } catch { continue }
+    if (!mine()) return false
+    const found = newWorks(known[actorKey(actor)], filmography(works, actor.name, lists), (news.at || now) / 1000 - 3 * 86_400)
+    known[actorKey(actor)] = found.known
+    for (const { kind, film } of found.fresh) {
+      const same = pending.find(p => film.items.some(i => i.key === p.item.key))
+      if (same) { if (!same.actors.includes(actor.name)) same.actors.push(actor.name); continue }
+      pending.push({ actors: [actor.name], item: bare(kind === 'movie' ? oneEach(film.items, lists.movie.index, { quality: state.user.quality })[0] : film.items[0]) })
+    }
+  }
+  await api.setActorNews({ at: late ? now : news.at, known, pending: pending.slice(-20) })
+  return pending.length > 0
+}
+
+/** Sur l'accueil : annonce les nouveaux titres des acteurs préférés, une seule fois. */
+async function announceWorks() {
+  const token = screen
+  const news = await api.actorNews().catch(() => null)
+  const found = news?.pending.filter(p => p.actors.some(name => state.user.actors.some(a => a.name === name))) ?? []
+  if (!found.length || token !== screen || state?.tab !== 'home' || document.querySelector('dialog')) return
+  const box = h('dialog.programme.news-box', {
+    onclick: e => { if (e.target === box) box.close() },
+    onclose: () => { box.remove(); api.setActorNews({ ...news, pending: [] }).catch(() => {}) },
+  }, h('div', {}, h('.new-head', {}, h('h1', {}, 'Du nouveau avec vos acteurs'), h('button.quiet', { 'aria-label': 'Fermer', onclick: () => box.close() }, '✕')),
+    h('.new-list', {}, found.map(({ actors, item }) => h('.new-row', {}, h('button.new-open', { onclick: () => { box.close(); openPoster(item) } },
+      art(item.image, ''),
+      h('.grow', {}, h('b.clip', {}, shownName([item])), h('small.clip', {}, `${item.kind === 'series' ? 'Série' : 'Film'} avec ${new Intl.ListFormat('fr').format(actors)}`)),
+      h('span.go', { 'aria-hidden': 'true' }, '›')))))))
+  document.body.append(box)
+  box.showModal()
+}
+
 /** Page d'un acteur : ses titres dans le catalogue, puis le reste de sa filmographie. */
 async function showPerson(person, { back, focus } = {}) {
   const token = ++screen
@@ -1526,7 +1610,7 @@ async function showPerson(person, { back, focus } = {}) {
 // --- Lecture ---
 
 const bare = ({ plain: _, ...item }) => item
-const entry = (item, type) => ({ type, id: item.id, ext: item.ext, key: item.key, title: item.name, item: bare(item) })
+const entry = (item, type) => ({ type, id: item.id, ext: item.ext, key: item.key, title: type === 'live' ? item.name : shownName([item]), item: bare(item) })
 
 async function play(queue, index, restart = false) {
   try { await api.play(queue, index, restart) } catch (e) { toast(e.message) }
@@ -1666,6 +1750,12 @@ function accountPage() {
     h('b', {}, 'Format du direct'),
     h('p.muted', {}, "Essayez HLS si les chaînes coupent souvent. L'app bascule seule si un format échoue."),
     choice('format', api.setFormat, [['ts', 'MPEG-TS'], ['m3u8', 'HLS']]),
+    h('b', {}, 'Image des chaînes'),
+    h('p.muted', {}, "Si votre Wi-Fi est faible, « Image stable » prend plus d'avance : une chaîne met quelques secondes de plus à s'ouvrir, puis s'arrête moins souvent pour charger."),
+    choice('stable', api.setStable, [[false, 'Ouverture rapide'], [true, 'Image stable']]),
+    h('b', {}, 'Infos de la chaîne'),
+    h('p.muted', {}, 'Un petit panneau pendant le direct : qualité reçue, débit, coupures, et si un souci vient de chez vous ou du serveur.'),
+    choice('infos', api.setInfos, [[false, 'Masquées'], [true, 'Affichées']]),
     h('b', {}, 'Son Dolby et DTS'),
     h('p.muted', {}, "« Décodé par l'app » marche partout. « D'origine » l'envoie tel quel à un ampli ou à une barre de son, pour garder le surround ; le volume se règle alors sur l'ampli. Si un film devient muet, revenez sur « Décodé par l'app »."),
     choice('original', api.setOriginalSound, [[false, "Décodé par l'app"], [true, "D'origine"]]),

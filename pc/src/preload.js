@@ -2,12 +2,12 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'deleteAccount', 'overview', 'catalog',
-  'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setNumber', 'setWatched', 'setFormat', 'setSeparate', 'setOriginalSound', 'setMenuSounds', 'setFolded', 'quit', 'play',
+  'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setNumber', 'setWatched', 'setSeasonWatched', 'setFormat', 'setStable', 'setInfos', 'setSeparate', 'setOriginalSound', 'setMenuSounds', 'setFolded', 'quit', 'play',
   'latest', 'setCategories', 'toggleReminder',
-  'newEpisodes', 'announced', 'unfollow',
+  'newEpisodes', 'announced', 'unfollow', 'forget', 'restore',
   'version', 'checkUpdate', 'installUpdate', 'versions', 'news', 'newsRead',
   'setStartLast', 'lastChannel', 'expiryRead', 'trailer',
-  'cast', 'people', 'works', 'toggleActor', 'renewActor', 'setGrouped', 'setQuality', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']
+  'cast', 'people', 'works', 'toggleActor', 'renewActor', 'actorNews', 'setActorNews', 'setGrouped', 'setQuality', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']
 
 contextBridge.exposeInMainWorld('iptv', {
   ...Object.fromEntries(names.map(name => [name, async (...args) => {

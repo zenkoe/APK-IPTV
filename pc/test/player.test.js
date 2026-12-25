@@ -119,3 +119,32 @@ test('chiffres pendant une chaîne : la chaîne numérotée se lance, celle déj
   player.key('chiffre5'); t.mock.timers.tick(5000)
   assert.equal(opened.length, 1) // pendant un film, les chiffres ne font rien
 })
+
+test('image stable : la chaîne part une fois sa réserve faite, pas avant', async () => {
+  const values = { 'demuxer-cache-duration': 2, 'track-list': [] }
+  const sent = []
+  const store = { data: { format: 'ts', stable: true }, user: () => ({ positions: {} }), addRecent() {}, set() {}, setPosition() {}, addWatch() {} }
+  const player = new Player({ binary: 'mpv', store })
+  player.mpv = { alive: true, send: (...a) => sent.push(a), command: async (_, name) => (name in values ? values[name] : null) }
+  const paused = () => sent.filter(a => a[0] === 'set_property' && a[1] === 'pause').at(-1)[2]
+  const session = { accountId: 'a', info: { formats: ['ts'] }, api: { streamUrl: () => 'http://s/1.ts' }, epg: async () => [] }
+  player.open(session, [{ type: 'live', id: '1', title: 'Une', key: 'k', item: { key: 'k' } }], 0)
+  player.handle({ event: 'property-change', name: 'pause', data: true })
+  player.handle({ event: 'file-loaded' })
+  player.handle({ event: 'property-change', name: 'time-pos', data: 0 })
+  await player.look()
+  assert.deepEqual([paused(), player.controls.state.loading, player.controls.state.paused], [true, true, false])
+  player.key('pause')
+  assert.equal(sent.some(a => a[0] === 'cycle'), false)
+  values['demuxer-cache-duration'] = 5.1
+  await player.look()
+  assert.equal(paused(), false)
+  player.handle({ event: 'property-change', name: 'time-pos', data: 0.04 })
+  assert.equal(player.controls.state.loading, false)
+  player.stopTimers()
+  // Sans le réglage, elle part tout de suite.
+  store.data.stable = false
+  player.prepareLive('http://s/1.ts')
+  assert.equal(paused(), false)
+  player.stopTimers(); player.controls.reset()
+})

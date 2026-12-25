@@ -108,10 +108,25 @@ function overview() {
   const { name, server, username } = session.api.account
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, categories, reminders, format: store.data.format, separate: Boolean(store.data.separate),
+  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, categories, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
     grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
     startLast: Boolean(store.data.startLast), warned: store.data.warned === warning() }
+}
+
+/** Historique et positions, après un changement. */
+function progress() {
+  const { recents, positions, durations = {} } = store.user(need().accountId)
+  return { recents, positions, durations }
+}
+
+/** Temps de réponse d'Internet, mesuré sur le site des mises à jour ; null s'il ne répond pas. */
+async function online() {
+  const started = Date.now()
+  try {
+    await net.fetch('https://github.com/robots.txt', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    return Date.now() - started
+  } catch { return null }
 }
 
 const need = () => { if (!session) throw new XtreamError('Session fermée. Reconnectez-vous.'); return session }
@@ -283,6 +298,15 @@ const handlers = {
     const { accountId } = need()
     store.setFollowed(accountId, { [id]: { ...store.followed(accountId)[id], off: true, pending: [], fresh: [] } })
   },
+  /** Sort des titres de « Reprendre » ; `removed` sert à les remettre. */
+  forget(keys) {
+    const removed = store.forget(need().accountId, keys.map(String))
+    return { removed, ...progress() }
+  },
+  restore(removed) {
+    store.restore(need().accountId, removed)
+    return progress()
+  },
   /** Acteurs d'un titre : { cast, tmdb, series }, d'après sa fiche. */
   cast: title => people.cast(title),
   /** Acteurs dont le nom commence comme la recherche. */
@@ -296,6 +320,9 @@ const handlers = {
   /** Ajoute ou retire un acteur préféré, ou complète ce qu'on sait de lui ; renvoie tous les préférés. */
   toggleActor: person => store.setActors(need().accountId, toggleActor(store.actors(session.accountId), person)),
   renewActor: person => store.setActors(need().accountId, renewActor(store.actors(session.accountId), person)),
+  /** Nouveautés des acteurs préférés (voir watchActors dans la page). */
+  actorNews: () => store.actorNews(need().accountId),
+  setActorNews: ({ at, known, pending }) => store.setActorNews(need().accountId, { at, known, pending }),
   /** Numéro d'une chaîne, ou rien pour le retirer ; renvoie tous les numéros. */
   setNumber(item, number) {
     if (item.kind !== 'live' || (number && !(Number.isInteger(number) && number <= MAX_NUMBER && number > 0))) throw new Error('numéro')
@@ -304,6 +331,11 @@ const handlers = {
   setWatched(key, on, item) {
     store.setWatched(need().accountId, key, on)
     if (on && item?.kind === 'series') follow(item)
+  },
+  /** Toute une saison d'un coup. */
+  setSeasonWatched(keys, on, item) {
+    store.setAllWatched(need().accountId, keys.map(String), on)
+    if (on) follow(item)
   },
   /** Son Dolby et DTS envoyé tel quel à l'ampli ; compte à partir de la prochaine ouverture du lecteur. */
   setOriginalSound: on => store.set('originalSound', Boolean(on)),
@@ -351,6 +383,10 @@ const handlers = {
     trailer.open(id, title)
   },
   quit() { window.close() },
+  /** Plus d'avance avant de montrer une chaîne, pour les connexions faibles. */
+  setStable: on => store.set('stable', Boolean(on)),
+  /** Panneau d'infos sur la chaîne, dans le lecteur. */
+  setInfos: on => store.set('infos', Boolean(on)),
   setSeparate: on => store.set('separate', Boolean(on)),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
   play(queue, index, restart) {
@@ -445,7 +481,7 @@ app.whenReady().then(() => {
   if (app.isPackaged) Menu.setApplicationMenu(null)
   store = new Store(path.join(app.getPath('userData'), 'donnees.json'), crypt)
   player = new Player({
-    store,
+    store, online,
     channels: async () => {
       const { accountId } = need()
       return { mine: myChannels(store.numbers(accountId), store.user(accountId).favorites), catalog: await arranged('live') }

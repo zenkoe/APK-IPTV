@@ -75,6 +75,14 @@ class Store {
     return actors
   }
 
+  /** Titres connus de chaque acteur préféré, pour annoncer les nouveaux : { at, known, pending }. */
+  actorNews(id) { return this.user(id).actorNews ?? { at: 0, known: {}, pending: [] } }
+
+  setActorNews(id, news) {
+    this.user(id).actorNews = news
+    this.save()
+  }
+
   /** Numéros donnés aux chaînes (voir ui/numbers.js). */
   numbers(id) { return this.user(id).numbers ?? [] }
 
@@ -107,6 +115,31 @@ class Store {
   addRecent(id, item) {
     const u = this.user(id)
     u.recents = [item, ...u.recents.filter(r => r.key !== item.key)].slice(0, 60)
+    this.save()
+  }
+
+  /** Sort des titres de l'historique, avec leur position ; renvoie de quoi les remettre. */
+  forget(id, keys) {
+    const u = this.user(id)
+    const out = new Set(keys)
+    const removed = { recents: u.recents.flatMap((item, index) => (out.has(item.key) ? [{ item, index }] : [])), positions: {}, durations: {} }
+    u.recents = u.recents.filter(r => !out.has(r.key))
+    for (const name of ['positions', 'durations']) for (const key of keys) {
+      if (u[name]?.[key] === undefined) continue
+      removed[name][key] = u[name][key]
+      delete u[name][key]
+    }
+    this.save()
+    return removed
+  }
+
+  restore(id, { recents, positions, durations }) {
+    const u = this.user(id)
+    const back = new Set(recents.map(r => r.item.key))
+    u.recents = u.recents.filter(r => !back.has(r.key))
+    for (const { item, index } of recents) u.recents.splice(index, 0, item)
+    Object.assign(u.positions, positions)
+    Object.assign(u.durations ??= {}, durations)
     this.save()
   }
 
@@ -154,6 +187,16 @@ class Store {
       if (watched[key]) return
       watched[key] = true
     } else delete watched[key]
+    this.save()
+  }
+
+  /** Plusieurs épisodes d'un coup, en une seule écriture. */
+  setAllWatched(id, keys, on) {
+    const u = this.user(id)
+    const watched = (u.watched ??= {})
+    for (const key of keys) {
+      if (on) { watched[key] = true; delete u.positions[key]; delete u.durations?.[key] } else delete watched[key]
+    }
     this.save()
   }
 }

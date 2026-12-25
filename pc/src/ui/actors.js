@@ -75,7 +75,21 @@
   /** Un préféré dont on n'avait que le nom : on garde ce qu'on sait maintenant de lui. */
   const renewActor = (mine, person) => (person.id ? mine.map(a => (samePerson(a, person) && (!a.id || !a.photo) ? { ...kept(person), name: a.name } : a)) : mine)
 
-  const actors = { otherPhoto, titleTable, filmography, castNames, initials, samePerson, toggleActor, renewActor }
+  const actorKey = person => person.id ?? people(person.name)
+  /**
+   * Compare les titres d'un acteur avec ceux qu'on lui connaissait. Une version de plus d'un film n'est pas une nouveauté.
+   * @param known clés connues, rien la première fois : tout est alors retenu sans rien annoncer
+   * @param his { movie, series } de filmography ; @param since en secondes : un titre ajouté avant n'est pas nouveau, on vient seulement d'apprendre qu'il y joue
+   * @returns { known, fresh } ; `fresh` : [{ kind, film }]
+   */
+  function newWorks(known, his, since) {
+    const all = ['movie', 'series'].flatMap(kind => his[kind].map(film => ({ kind, film, key: `${kind}:${key(film.title)}` })))
+    const had = new Set(known ?? [])
+    const fresh = known ? all.filter(w => !had.has(w.key) && w.film.items.some(i => !i.added || i.added >= since)) : []
+    return { known: [...new Set([...had, ...all.map(w => w.key)])], fresh: fresh.map(({ kind, film }) => ({ kind, film })) }
+  }
+
+  const actors = { actorKey, newWorks, otherPhoto, titleTable, filmography, castNames, initials, samePerson, toggleActor, renewActor }
   if (typeof module !== 'undefined') module.exports = actors
   else Object.assign(globalThis, actors)
 }

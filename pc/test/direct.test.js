@@ -53,6 +53,9 @@ test('direct : la réserve grandit avec les arrêts de la chaîne, puis on oubli
   assert.equal(cushion.opening('b', 5 * 60_000), 0)
   assert.equal(cushion.opening('a', 60 * 60_000), 0)
   assert.equal(cushion.stalled('a', 60 * 60_000), 1)
+  assert.equal(cushion.opening('c', 0, true), 5)
+  assert.equal(cushion.opening('c', 0, true, true), 3)
+  assert.deepEqual([1, 2, 3, 4].map(m => cushion.stalled('c', m * 60_000, true)), [5, 7, 9, 9])
 })
 
 test('direct : une chaîne qui marchait est rouverte dans le même format, une nouvelle essaie l\'autre', async () => {

@@ -109,11 +109,20 @@
     })
   }
 
-  /** Étiquettes utiles sur l'affiche : la 4K si une version l'a, et la langue quand rien n'est en français. */
+  /** Étiquettes à montrer sur l'affiche : la langue, français d'abord, ou le pays annoncé (« PL »), puis la 4K si une version l'a. */
   function posterTags(items) {
-    const all = items.map(i => traits(readFilm(i.name).tags))
-    const languages = all.map(t => t.language)
-    return [all.some(t => t.quality === '4K') && '4K', languages.every(l => l === 'VOSTFR' || l === 'VO') && languages[0]].filter(Boolean)
+    const tags = items.map(i => readFilm(i.name).tags)
+    const languages = tags.map(t => pick(t, LANGUAGES))
+    const language = ['VF', 'MULTI', 'VOSTFR', 'VO'].find(l => languages.includes(l)) ?? tags.flat().find(t => !isTag(t) && foreign(`|${t}|`))
+    return [language, tags.some(t => pick(t, QUALITIES) === '4K') && '4K'].filter(Boolean)
+  }
+
+  /** Titre à montrer pour un film ou une série, sans étiquettes. L'année reste quand le fournisseur l'écrit : elle distingue deux « Dune ». */
+  function shownName(items) {
+    const read = items.map(i => readFilm(i.name, i.year || 0))
+    const { title } = read[0]
+    const year = read.find((r, i) => r.year && items[i].name.includes(r.year) && !title.includes(r.year))?.year
+    return year ? `${title} (${year})` : title
   }
 
   // --- Sagas ---
@@ -149,7 +158,7 @@
       .slice(0, 24).map(s => s.item)
   }
 
-  const films = { readFilm, titleKey, filmIndex, oneEach, versions, posterTags, sagaOf, saga }
+  const films = { readFilm, titleKey, filmIndex, oneEach, versions, posterTags, shownName, sagaOf, saga }
   if (typeof module !== 'undefined') module.exports = films
   else Object.assign(globalThis, films)
 }

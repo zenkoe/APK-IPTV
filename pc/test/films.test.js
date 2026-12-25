@@ -1,7 +1,7 @@
 'use strict'
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { readFilm, filmIndex, oneEach, versions, posterTags, saga } = require('../src/ui/films')
+const { readFilm, filmIndex, oneEach, versions, posterTags, shownName, saga } = require('../src/ui/films')
 
 let n = 0
 const film = (name, year = 0, category = 'a') => ({ key: `movie:${++n}`, name, year, category })
@@ -34,9 +34,23 @@ test('une seule affiche par film, dans la version qui convient', () => {
   assert.deepEqual(names([list[5], list[3]]), ['Dune VOSTFR (2021)'])
   assert.deepEqual(versions(list[0], index).map(v => v.label), ['VF Full HD', 'VF 4K', 'VOSTFR', 'PL'])
   assert.deepEqual(versions(list[1], index), [])
-  assert.deepEqual(posterTags([list[0], list[2]]), ['4K'])
+  assert.deepEqual(posterTags([list[0], list[2], list[3]]), ['VF', '4K'])
   assert.deepEqual(posterTags([list[3]]), ['VOSTFR'])
-  assert.deepEqual(posterTags([list[1]]), [])
+  assert.deepEqual(posterTags([list[1]]), ['VF'])
+  assert.deepEqual(posterTags([list[5]]), ['PL'])
+  assert.deepEqual(posterTags([film('Seul')]), [])
+  assert.deepEqual(posterTags([film('|VIP| Seul TS')]), [])
+})
+
+test('nom propre d\'une affiche ; l\'année reste quand le fournisseur l\'écrit', () => {
+  const shown = (...names) => shownName(names.map(n => film(...[n].flat())))
+  assert.equal(shown('|FR| Dune : Deuxième partie'), 'Dune : Deuxième partie')
+  assert.equal(shown('|FR| 4K Dune (1984) VOSTFR'), 'Dune (1984)')
+  assert.equal(shown(['|FR| Seul', 2019]), 'Seul')
+  assert.equal(shown(['|FR| FHD Dune', 2021], '|FR| Dune (2021)'), 'Dune (2021)')
+  assert.equal(shown('1917 (2019)'), '1917 (2019)')
+  assert.equal(shown('2012'), '2012')
+  assert.equal(shown('[VF] Ma série'), 'Ma série')
 })
 
 test('sans année, un film rejoint son homonyme, sauf s\'il y en a plusieurs', () => {

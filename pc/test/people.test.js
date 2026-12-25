@@ -3,7 +3,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { People, photoOf, parseNames, parseCast, parseSearch, parseWorks } = require('../src/people')
 const { filmIndex } = require('../src/ui/films')
-const { titleTable, filmography, castNames, initials, otherPhoto, samePerson, toggleActor, renewActor } = require('../src/ui/actors')
+const { titleTable, filmography, castNames, initials, otherPhoto, samePerson, toggleActor, renewActor, newWorks } = require('../src/ui/actors')
 
 const row = values => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { value: String(v) }]))
 const entity = id => `http://www.wikidata.org/entity/${id}`
@@ -101,4 +101,15 @@ test('acteurs préférés : ajouter, retirer, et compléter celui dont on n\'ava
   assert.deepEqual(mine[1], { id: 'Q357387', name: 'Omar Sy', photo: 'o.jpg' })
   assert.deepEqual(renewActor(mine, omar), mine) // une panne n'efface rien
   assert.deepEqual(toggleActor(mine, { id: null, name: 'Vin Diesel' }).map(a => a.name), ['Omar Sy'])
+})
+
+test('nouveaux titres d\'un acteur : ni la première fois, ni pour une version de plus, ni pour un vieux titre', () => {
+  const of = (...items) => ({ movie: filmIndex(items.map(([name, added], i) => ({ key: `movie:${name}${i}`, name, added }))).films, series: [] })
+  const first = newWorks(undefined, of(['|FR| Fast X', 100], ['|FR| Dune', 100]), 0)
+  assert.deepEqual(first, { known: ['movie:fast x', 'movie:dune'], fresh: [] })
+  const next = newWorks(first.known, of(['|FR| Fast X', 100], ['4K Fast X VOSTFR', 900], ['|FR| Riddick', 950], ['Vieux film', 100], ['Sans date', 0]), 800)
+  assert.deepEqual(next.fresh.map(w => [w.kind, w.film.title]), [['movie', 'Riddick'], ['movie', 'Sans date']])
+  assert.deepEqual(next.known, ['movie:fast x', 'movie:dune', 'movie:riddick', 'movie:vieux film', 'movie:sans date'])
+  // Un titre retiré puis remis n'est pas annoncé une seconde fois.
+  assert.deepEqual(newWorks(next.known, of(['Dune', 2000]), 1000).fresh, [])
 })

@@ -57,14 +57,14 @@ class Cushion {
 
   recent(key, now) { return (this.stalls.get(key) ?? []).filter(t => now - t < MEMORY) }
 
-  /** À l'ouverture : partir tout de suite, sauf sur une chaîne qui s'est déjà arrêtée plusieurs fois. */
-  opening(key, now) { return this.recent(key, now).length > 1 ? 3 : 0 }
+  /** À l'ouverture : partir tout de suite, sauf sur une chaîne qui s'est déjà arrêtée plusieurs fois. `stable` : réglage « image stable » ; `again` : relance d'une chaîne qui marchait, l'image est déjà arrêtée. */
+  opening(key, now, stable, again) { return stable && !again ? 5 : stable || this.recent(key, now).length > 1 ? 3 : 0 }
 
   /** La chaîne vient de s'arrêter pour charger. */
-  stalled(key, now) {
+  stalled(key, now, stable) {
     const times = [...this.recent(key, now), now]
     this.stalls.set(key, times)
-    return [1, 3, 6][Math.min(times.length, 3) - 1]
+    return (stable ? [5, 7, 9] : [1, 3, 6])[Math.min(times.length, 3) - 1]
   }
 }
 

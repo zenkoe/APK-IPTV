@@ -64,6 +64,7 @@ nav svg { width: 34px; height: 34px; color: var(--accent); }
 .cell:hover .star, .cell:focus-within .star, .star[aria-pressed=true] { opacity: 1; }
 .star:hover { background: #ffffff1f; }
 .star[aria-pressed=true] { color: var(--accent); }
+.cross { font-size: 15px; } .cross:hover, .cross:focus-visible { color: var(--text); }
 .channel { display: flex; align-items: center; gap: 6px; padding-right: 8px; border-radius: 10px; }
 .channel:hover { background: var(--panel); }
 .channel .open { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding: 0 8px; border-radius: 10px; }
@@ -87,6 +88,7 @@ nav svg { width: 34px; height: 34px; color: var(--accent); }
 dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px; margin: 0; }
 dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
 kbd { font: inherit; font-size: 13px; background: var(--high); border-radius: 5px; padding: 2px 8px; }
+.undo { margin-left: 16px; color: var(--accent); font-weight: 700; } .undo:hover { text-decoration: underline; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); max-width: 80vw; padding: 12px 20px; border-radius: 10px; background: var(--high); box-shadow: 0 6px 24px #0008; }
 ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: var(--high); border-radius: 5px; }
 
@@ -200,7 +202,8 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .more { padding: 4px 6px; margin-left: -6px; border-radius: 6px; color: var(--accent); font-size: 14px; font-weight: 600; } .more:hover { text-decoration: underline; }
 .fiche .pill:not(.primary) { background: #45424fd9; } .fiche .pill:not(.primary):hover { background: #5a5667; }
 .saisons { display: grid; gap: 12px; min-width: 0; } .fiche .empty { padding-left: 80px; }
-.seasons { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 40px 2px 80px; } .seasons .pill { flex: none; }
+.season-line { display: flex; align-items: center; min-width: 0; padding-right: 40px; } .whole { flex: none; margin-left: auto; }
+.seasons { display: flex; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px 16px 2px 80px; } .seasons .pill { flex: none; }
 .episodes { display: flex; gap: 14px; overflow-x: auto; padding: 3px 40px 10px 80px; scroll-padding: 0 40px 0 80px; }
 .episodes::-webkit-scrollbar { height: 10px; }
 .episode { position: relative; flex: none; width: clamp(196px, 19vw, 250px); }
