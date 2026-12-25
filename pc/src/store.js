@@ -112,9 +112,11 @@ class Store {
     this.save()
   }
 
+  /** Tous les films et séries regardés ; seules les 60 dernières chaînes. */
   addRecent(id, item) {
     const u = this.user(id)
-    u.recents = [item, ...u.recents.filter(r => r.key !== item.key)].slice(0, 60)
+    let channels = 0
+    u.recents = [item, ...u.recents.filter(r => r.key !== item.key)].filter(r => r.kind !== 'live' || ++channels <= 60)
     this.save()
   }
 

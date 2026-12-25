@@ -279,11 +279,15 @@ api.onCatalog(async kind => {
   await catalogOf(kind).catch(() => {})
   const list = document.querySelector('.catalog .list')
   if (token !== screen || state?.tab !== kind || detailsItem || !list || document.querySelector('dialog') || document.activeElement.matches('input, select')) return
+  layout(catalogPage(kind, catalogs[kind].catalog, placeIn(list)))
+})
+
+/** Titre sous les yeux dans une liste : celui qui est sélectionné, sinon le premier visible. */
+function placeIn(list) {
   const cells = [...list.querySelectorAll('.cell')]
   const seen = cells.find(c => c.contains(document.activeElement)) ?? cells.find(c => c.offsetTop >= list.scrollTop)
-  const place = seen && { key: seen.dataset.key, top: seen.offsetTop - list.scrollTop, focus: seen.contains(document.activeElement) }
-  layout(catalogPage(kind, catalogs[kind].catalog, place))
-})
+  return seen && { key: seen.dataset.key, top: seen.offsetTop - list.scrollTop, focus: seen.contains(document.activeElement) }
+}
 
 const NAV = { home: 'Accueil', live: 'Direct', guide: 'EPG', movie: 'Films', series: 'Séries', account: 'Compte' }
 const PAGES = { home: homePage, account: accountPage, settings: settingsPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage, channels: channelsPage, actors: actorsPage, news: newsPage, retro: () => retroPage() }
@@ -562,16 +566,21 @@ function catalogPage(kind, catalog, place) {
   let listed = ''
   page.renew = () => {
     if (view.category !== '#seen' || view.query.trim() || items().map(i => i.key).join() === listed) return
-    const kept = list.contains(document.activeElement)
+    const at = placeIn(list)
     refresh()
-    if (kept || document.activeElement === document.body) land(list)
+    if (at?.focus || at && view.scroll) put(at)
+    else if (document.activeElement === document.body) land(list)
+  }
+  /** Remet un titre là où il était sous les yeux. */
+  const put = ({ key, top, focus }) => {
+    list.show?.(items().findIndex(i => i.key === key), top)
+    if (focus) list.querySelector(`[data-key="${CSS.escape(key)}"] .open`)?.focus({ preventScroll: true })
   }
   requestAnimationFrame(() => {
     if (!page.isConnected) return
     refresh()
     if (!place) return land(list)
-    list.show?.(items().findIndex(i => i.key === place.key), place.top)
-    if (place.focus) list.querySelector(`[data-key="${CSS.escape(place.key)}"] .open`)?.focus({ preventScroll: true })
+    put(place)
   }) // la liste mesure sa place, elle doit d'abord être à l'écran
   return page
 }
@@ -606,10 +615,17 @@ function filterBar(kind, choices, view, onchange, onsurprise) {
 
 /** À l'ouverture des séries : annonce les nouveaux épisodes de celles qu'on a commencées. */
 async function announceEpisodes(token) {
-  const found = await api.newEpisodes().catch(() => [])
-  // Les épisodes de chaque série viennent d'arriver : on sait lesquelles sont vues.
-  await refreshSaved()
-  if (token === screen) document.querySelector('.catalog')?.renew()
+  for (let more = true; more && state;) {
+    const next = await api.newEpisodes().catch(() => ({ found: [] }))
+    more = next.more
+    // Les épisodes de ces séries viennent d'arriver : on sait lesquelles sont vues.
+    await refreshSaved()
+    if (token === screen) document.querySelector('.catalog')?.renew()
+    showNewEpisodes(next.found, token)
+  }
+}
+
+function showNewEpisodes(found, token) {
   if (!found.length || token !== screen || document.querySelector('dialog')) return
   let handled = false // « Voir » ne fait pas oublier les autres séries
   const row = ({ item, episodes }) => {
@@ -1152,7 +1168,8 @@ const cross = item => h('button.star.cross', { title: 'Retirer de « Reprendre �
   const { parentElement: shelf } = cell
   cell.remove()
   if (!shelf.children.length) return showTab('recents')
-  shelf.previousElementSibling.querySelector('small').textContent = shelf.children.length
+  const left = grouped(state.user.recents.filter(i => i.kind === item.kind), true).length
+  shelf.previousElementSibling.querySelector('small').textContent = left > SHOWN ? `${shelf.children.length} affichés sur ${left}` : shelf.children.length
   shelf.children[Math.min(place, shelf.children.length - 1)].querySelector('.cross').focus({ preventScroll: true })
 } }, '✕')
 

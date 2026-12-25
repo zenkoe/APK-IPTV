@@ -11,6 +11,7 @@ const { forSide, unseen } = require('./changes')
 const { MAX_NUMBER, myChannels } = require('./ui/numbers')
 const { toggleActor, renewActor } = require('./ui/actors')
 const followed = require('./followed')
+const { watchedSeries } = require('./ui/retro')
 const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
 const { Updates } = require('./update')
 const { mpvKey } = require('./keys')
@@ -190,20 +191,29 @@ function follow(item) {
   store.setFollowed(accountId, { [item.id]: followed.start(item, episodes.get(item.id), Date.now()) })
 }
 
-/** Regarde si les séries commencées ont de nouveaux épisodes ; trois demandes à la fois, les échecs attendront. */
-async function checkSeries(current) {
-  const { accountId, api } = current
-  const byId = new Map((await current.catalog('series')).items.map(i => [i.id, i]))
+/** Séries regardées qu'il faut (re)voir : toutes, d'abord celles qui peuvent avoir de nouveaux épisodes. */
+function seriesToCheck({ accountId }, byId) {
   const known = store.followed(accountId)
   const now = Date.now()
   // Séries regardées avant que l'app ne les suive : on note seulement ce qui existe.
-  const waiting = [...new Set([...store.user(accountId).recents.filter(i => i.kind === 'series').map(i => i.id), ...Object.keys(known)])]
-    .filter(id => byId.has(id) && (!known[id] || followed.needsCheck(known[id], byId.get(id), now))).slice(0, 60)
+  const seen = [...store.user(accountId).recents.filter(i => i.kind === 'series').map(i => i.id), ...watchedSeries(store.stats(accountId)), ...Object.keys(known)]
+  return [...new Set(seen)].filter(id => byId.has(id) && (!known[id] || followed.needsCheck(known[id], byId.get(id), now)))
+    .sort((a, b) => Boolean(known[b]?.ids) - Boolean(known[a]?.ids))
+}
+
+/** Regarde les 60 séries suivantes ; trois demandes à la fois, les échecs attendront la prochaine visite. Il en reste tant que `current.waiting` n'est pas vide. */
+async function checkSeries(current) {
+  const { accountId, api } = current
+  const byId = new Map((await current.catalog('series')).items.map(i => [i.id, i]))
+  const now = Date.now()
+  if (!current.waiting?.length) current.waiting = seriesToCheck(current, byId)
+  const waiting = current.waiting.splice(0, 60)
   const found = {}
   await Promise.all([1, 2, 3].map(async () => {
-    for (let id; (id = waiting.shift());) {
+    for (let id; session === current && (id = waiting.shift());) {
       try {
         const item = byId.get(id)
+        if (!item) continue // retirée du catalogue entre-temps
         const list = followed.episodesOf((await api.details('series', id)).seasons)
         if (!list.length) continue
         const entry = store.followed(accountId)[id] // relu : la fiche a pu être ouverte entre-temps
@@ -287,12 +297,13 @@ const handlers = {
     store.setFollowed(accountId, { [id]: next })
     return { ...details, fresh: next.fresh }
   },
-  /** Séries commencées qui ont de nouveaux épisodes pas encore annoncés. */
+  /** Séries commencées qui ont de nouveaux épisodes pas encore annoncés ; `more` : il reste des séries à regarder, il faut redemander. */
   async newEpisodes() {
     const current = need()
     await (current.checking ??= checkSeries(current).finally(() => { current.checking = null }))
-    if (session !== current) return []
-    return Object.values(store.followed(current.accountId)).filter(e => !e.off && e.pending.length).map(e => ({ item: e.item, episodes: e.pending }))
+    if (session !== current) return { found: [], more: false }
+    const found = Object.values(store.followed(current.accountId)).filter(e => !e.off && e.pending.length).map(e => ({ item: e.item, episodes: e.pending }))
+    return { found, more: current.waiting?.length > 0 }
   },
   announced(ids) {
     const all = store.followed(need().accountId)

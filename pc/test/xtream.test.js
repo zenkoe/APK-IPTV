@@ -55,6 +55,16 @@ test('erreurs HTTP', async () => {
   await assert.rejects(api(new Response('<html>')).login(), x.XtreamError)
 })
 
+test('historique : tous les films et séries, les 60 dernières chaînes', () => {
+  const s = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-')), 'd.json'), { encrypt: x => x, decrypt: x => x })
+  const id = s.saveAccount({ name: 'n', server: 'http://s', username: 'u', password: 'p' })
+  for (let i = 0; i < 300; i++) for (const kind of ['movie', 'series', 'live']) s.addRecent(id, { key: `${kind}:${i}`, kind })
+  s.addRecent(id, { key: 'movie:0', kind: 'movie' }) // revu : il repasse en premier, sans doublon
+  const of = kind => s.user(id).recents.filter(r => r.kind === kind).map(r => r.key)
+  assert.deepEqual([of('movie').length, of('series').length, of('live').length], [300, 300, 60])
+  assert.deepEqual([of('movie')[0], of('live')[0], of('live')[59]], ['movie:0', 'live:299', 'live:240'])
+})
+
 test('stockage', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-')), 'd.json')
   const crypt = { encrypt: s => [...s].reverse().join(''), decrypt: s => [...s].reverse().join('') }

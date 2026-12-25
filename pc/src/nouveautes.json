@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.36",
+    "changes": [
+      "« Déjà vus » et « Déjà vues » : plus aucune limite, toutes vos séries déjà vues sont retrouvées dès la première ouverture de la page Séries.",
+      "« Vus récemment » garde maintenant tous les films et toutes les séries regardés, même si vous zappez beaucoup.",
+      "Les séries plus anciennes, comptées dans votre rétro de l'année, sont retrouvées aussi."
+    ]
+  },
+  {
     "version": "1.35",
     "changes": [
       "Films : nouvelle catégorie « Déjà vus », avec tous les films regardés jusqu'au bout ou marqués comme vus.",

@@ -11,6 +11,9 @@ const MOST = 400 // titres gardés par année
 
 const dayOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
+/** Séries regardées, toutes années confondues : leurs identifiants. */
+const watchedSeries = stats => Object.values(stats).flatMap(y => Object.keys(y.items)).filter(k => k.startsWith('series:')).map(k => k.slice(7))
+
 /** Ajoute un moment de lecture à `stats`, rangé par année ; `episode` : un épisode de plus vient d'être entamé. */
 function addWatch(stats, { item, seconds, episode }, now = Date.now()) {
   const date = new Date(now)
@@ -83,4 +86,4 @@ function spent(seconds) {
   return `${Math.round(minutes / 60).toLocaleString('fr-FR')} h`
 }
 
-if (typeof module !== 'undefined') module.exports = { addWatch, WatchTimer, retro, spent }
+if (typeof module !== 'undefined') module.exports = { addWatch, watchedSeries, WatchTimer, retro, spent }

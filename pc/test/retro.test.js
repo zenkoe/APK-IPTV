@@ -1,7 +1,7 @@
 'use strict'
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { addWatch, WatchTimer, retro, spent } = require('../src/ui/retro')
+const { addWatch, watchedSeries, WatchTimer, retro, spent } = require('../src/ui/retro')
 
 const item = (kind, id) => ({ kind, key: `${kind}:${id}`, name: `${kind} ${id}`, image: null })
 const at = (y, m, d, h) => new Date(y, m - 1, d, h).getTime()
@@ -51,4 +51,11 @@ test('les titres les moins regardés laissent leur place', () => {
   const { items } = stats[2027]
   assert.equal(Object.keys(items).length, 300)
   assert.ok(items['movie:401'] && items['movie:400'] && !items['movie:1'])
+})
+
+test('séries regardées, toutes années confondues', () => {
+  const stats = {}
+  for (const [key, kind, year] of [['series:7', 'series', 2025], ['movie:7', 'movie', 2025], ['series:9', 'series', 2026]]) addWatch(stats, { item: { key, kind, name: key }, seconds: 400, episode: true }, new Date(year, 5, 1).getTime())
+  assert.deepEqual(watchedSeries(stats), ['7', '9'])
+  assert.deepEqual(watchedSeries({}), [])
 })
