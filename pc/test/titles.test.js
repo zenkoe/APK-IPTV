@@ -1,7 +1,7 @@
 'use strict'
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { cleanName, readableDuration, episodeTitle, nextEpisode, nextSpot } = require('../src/ui/titles')
+const { cleanName, readableDuration, secondsOf, episodeTitle, nextEpisode, nextSpot } = require('../src/ui/titles')
 
 test('les étiquettes du fournisseur sortent du titre', () => {
   const clean = name => { const { tags, title } = cleanName(name); return `${tags}/${title}` }
@@ -17,6 +17,7 @@ test('durée et titre d\'épisode lisibles', () => {
   assert.equal(readableDuration('02:20:56'), '2 h 20')
   assert.equal(readableDuration('00:45:10'), '45 min')
   assert.equal(readableDuration('120 min'), '120 min')
+  assert.deepEqual(['02:20:56', '0:45:10', '120 min', null].map(secondsOf), [8456, 2710, 0, 0])
   assert.equal(episodeTitle('Ma série - S01E03 - Le retour', 3), 'Le retour')
   assert.equal(episodeTitle('|FR| Ma série (2024) S01 E03', 3), 'Épisode 3')
   assert.equal(episodeTitle('Le retour', 3), 'Le retour')

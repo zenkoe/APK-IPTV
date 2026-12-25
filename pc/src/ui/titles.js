@@ -22,6 +22,12 @@ function readableDuration(text) {
   return Number(h) ? `${Number(h)} h ${m}` : `${Math.max(1, Number(m))} min`
 }
 
+/** « 02:20:56 » en secondes ; 0 si ce n'est pas une durée. */
+function secondsOf(text) {
+  const [, h, m, s] = /^(\d{1,2}):(\d{2}):(\d{2})$/.exec(text?.trim() ?? '') ?? []
+  return h ? h * 3600 + m * 60 + Number(s) : 0
+}
+
 /** « Ma série - S01E03 - Le retour » devient « Le retour » ; sans vrai titre, « Épisode 3 ». */
 const episodeTitle = (title, number) => title.replace(/^.*\bS\d{1,2}\s*E\d{1,4}\b[\s\-:.]*/i, '').trim() || `Épisode ${number}`
 
@@ -68,4 +74,4 @@ function isForeign(name, category) {
   return ABROAD.test((category ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
 }
 
-if (typeof module !== 'undefined') module.exports = { cleanName, readableDuration, episodeTitle, nextEpisode, nextSpot, isForeign }
+if (typeof module !== 'undefined') module.exports = { cleanName, readableDuration, secondsOf, episodeTitle, nextEpisode, nextSpot, isForeign }

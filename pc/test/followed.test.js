@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { episodesOf, start, update, needsCheck } = require('../src/followed')
+const { episodesOf, start, update, needsCheck, codesOf } = require('../src/followed')
 const seasons = (...counts) => counts.map((n, i) => ({ number: i + 1, episodes: Array.from({ length: n }, (_, j) => ({ id: `${Math.random()}`, number: j + 1, title: 't' })) }))
 const item = added => ({ id: '9', added })
 
@@ -22,4 +22,13 @@ test('seuls les épisodes ajoutés depuis sont nouveaux', () => {
   const { ids, ...old } = e // série suivie par une version d'avant : ses épisodes manquent
   assert.equal(needsCheck(old, item(3), 3001), true)
   assert.equal(needsCheck({ ...old, off: true }, item(3), 3001), true)
+})
+
+test('avant la 1.38, les numéros des épisodes se retrouvent, sauf si un épisode a disparu', () => {
+  const { codes, ...old } = start(item(1), episodesOf(seasons(2, 11)), 0)
+  assert.deepEqual(codesOf(old), codes)
+  assert.deepEqual(codesOf({ ...old, known: ['2-10', ...old.known.filter(k => k !== '2-10')] }), codes)
+  assert.equal(needsCheck(old, item(1), 1000), false)
+  assert.equal(codesOf({ ...old, ids: old.ids.slice(1) }), null)
+  assert.equal(needsCheck({ ...old, ids: old.ids.slice(1) }, item(1), 1000), true)
 })

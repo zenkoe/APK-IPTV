@@ -115,8 +115,8 @@ function overview() {
     startLast: Boolean(store.data.startLast), warned: store.data.warned === warning() }
 }
 
-/** Épisodes de chaque série commencée, même de celles qu'on ne veut plus voir annoncées. */
-const seriesEpisodes = accountId => Object.fromEntries(Object.entries(store.followed(accountId)).filter(([, e]) => e.ids).map(([id, e]) => [id, e.ids]))
+/** Épisodes de chaque série commencée ; `off` : on ne veut plus la suivre. */
+const seriesEpisodes = accountId => Object.fromEntries(Object.entries(store.followed(accountId)).filter(([, e]) => e.ids).map(([id, e]) => [id, { ids: e.ids, codes: followed.codesOf(e), off: Boolean(e.off) }]))
 
 /** Historique et positions, après un changement. */
 function progress() {
@@ -217,7 +217,7 @@ async function checkSeries(current) {
         const list = followed.episodesOf((await api.details('series', id)).seasons)
         if (!list.length) continue
         const entry = store.followed(accountId)[id] // relu : la fiche a pu être ouverte entre-temps
-        found[id] = entry?.off ? { ...entry, ids: list.map(e => e.id) } : entry ? followed.update(entry, list, item, now) : followed.start(item, list, now)
+        found[id] = entry?.off ? { ...entry, ...followed.listed(list) } : entry ? followed.update(entry, list, item, now) : followed.start(item, list, now)
       } catch {}
     }
   }))
@@ -291,7 +291,7 @@ const handlers = {
     const list = followed.episodesOf(details.seasons)
     episodes.set(id, list)
     const entry = store.followed(accountId)[id]
-    if (entry?.off) store.setFollowed(accountId, { [id]: { ...entry, ids: list.map(e => e.id) } })
+    if (entry?.off) store.setFollowed(accountId, { [id]: { ...entry, ...followed.listed(list) } })
     if (!entry || entry.off) return details
     const next = { ...followed.update(entry, list, entry.item, Date.now()), pending: [] }
     store.setFollowed(accountId, { [id]: next })
@@ -312,6 +312,13 @@ const handlers = {
   unfollow(id) {
     const { accountId } = need()
     store.setFollowed(accountId, { [id]: { ...store.followed(accountId)[id], off: true, pending: [], fresh: [] } })
+    return seriesEpisodes(accountId)
+  },
+  /** On la suit de nouveau : la série revient dans « Séries à finir ». */
+  refollow(id) {
+    const { accountId } = need()
+    store.setFollowed(accountId, { [id]: { ...store.followed(accountId)[id], off: false } })
+    return seriesEpisodes(accountId)
   },
   /** Sort des titres de « Reprendre » ; `removed` sert à les remettre. */
   forget(keys) {

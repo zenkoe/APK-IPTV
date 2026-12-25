@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'deleteAccount', 'overview', 'catalog',
   'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setNumber', 'setWatched', 'setSeasonWatched', 'setFormat', 'setStable', 'setInfos', 'setSeparate', 'setOriginalSound', 'setMenuSounds', 'setFolded', 'quit', 'play',
   'latest', 'setCategories', 'toggleReminder',
-  'newEpisodes', 'announced', 'unfollow', 'forget', 'restore',
+  'newEpisodes', 'announced', 'unfollow', 'refollow', 'forget', 'restore',
   'version', 'checkUpdate', 'installUpdate', 'versions', 'news', 'newsRead',
   'setStartLast', 'lastChannel', 'expiryRead', 'trailer',
   'cast', 'people', 'works', 'toggleActor', 'renewActor', 'actorNews', 'updated', 'setActorNews', 'setGrouped', 'setQuality', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']

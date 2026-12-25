@@ -467,7 +467,7 @@ function catalogPage(kind, catalog, place) {
   const { byCategory, choices, counts } = sorted(catalog)
   const categories = [
     { id: '#all', name: 'Tout' }, { id: '#fav', name: 'Favoris' }, { id: '#recent', name: 'Vus récemment' },
-    ...(SEEN[kind] ? [{ id: '#seen', name: SEEN[kind] }] : []), ...catalog.categories,
+    ...(kind === 'series' ? [{ id: '#todo', name: 'Séries à finir' }] : []), ...(SEEN[kind] ? [{ id: '#seen', name: SEEN[kind] }] : []), ...catalog.categories,
   ]
   if (!categories.some(c => c.id === view.category)) view.category = '#all'
   if (view.similar && !view.similar.items) view.similar = null // recherche interrompue
@@ -520,6 +520,7 @@ function catalogPage(kind, catalog, place) {
   }
 
   const inSeen = () => view.category === '#seen' && !view.query.trim()
+  const inTodo = () => view.category === '#todo' && !view.query.trim()
   /** Met à la place de la liste des titres jamais vus, qui ressemblent à ceux qu'on a vus. */
   async function look() {
     const mine = view.similar = { items: null }
@@ -546,6 +547,7 @@ function catalogPage(kind, catalog, place) {
     if (view.category === '#all') return catalog.items
     if (view.category === '#fav') return state.user.favorites.filter(i => i.kind === kind)
     if (view.category === '#recent') return state.user.recents.filter(i => i.kind === kind)
+    if (view.category === '#todo') return unfinished(catalog.items, state.user.episodes, progressOf, state.user.watched, state.user.recents)
     if (view.category === '#seen') return kind === 'movie' ? seenFilms(catalog.items, state.user.watched) : seenSeries(catalog.items, state.user.episodes, state.user.watched)
     return byCategory.get(view.category) ?? []
   }
@@ -554,7 +556,7 @@ function catalogPage(kind, catalog, place) {
     buttons.forEach((b, i) => b.setAttribute('aria-current', String(!view.query.trim() && categories[i].id === view.category)))
     if (!inSeen()) view.similar = null
     const shown = items()
-    listed = view.category === '#seen' ? shown.map(i => i.key).join() : ''
+    listed = signature(shown)
     drawIdeas(shown.length || filters?.active())
     filters?.count(shown.length, view.similar && 'similaire')
     if (view.similar && !view.similar.items) {
@@ -575,7 +577,7 @@ function catalogPage(kind, catalog, place) {
       virtualList(list, kept, kind, view)
       if (document.activeElement === document.body) land(list)
     })
-    if (shown.length) return virtualList(list, shown, kind, view)
+    if (shown.length) return virtualList(list, shown, kind, view, inTodo() ? todoCell : undefined)
     list.onscroll = null
     list.replaceChildren(nothing({ looking: faces && mayBeActor(view.query) }))
   }
@@ -585,6 +587,7 @@ function catalogPage(kind, catalog, place) {
       : filters?.active() ? 'Aucun titre avec ces filtres.'
       : view.category === '#fav' ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter."
         : view.category === '#recent' ? 'Rien de vu récemment.'
+          : view.category === '#todo' ? 'Aucune série en cours. Celles que vous commencez arrivent ici, et en partent une fois terminées.'
           : view.category === '#seen' ? `Rien ici pour l'instant. ${kind === 'movie' ? "Un film regardé jusqu'au bout arrive ici tout seul." : 'Une série arrive ici dès le premier épisode vu.'}`
             : 'Cette catégorie est vide.')
   }
@@ -614,8 +617,10 @@ function catalogPage(kind, catalog, place) {
   page.unlook = unlook
   /** Les séries vues viennent d'être complétées : la liste ne bouge que si elle a changé. */
   let listed = ''
+  /** Ce qui est affiché dans les catégories qui se complètent toutes seules. */
+  const signature = shown => (inTodo() ? shown.map(i => i.key + JSON.stringify(upNext(state.user.episodes[i.id], progressOf))) : view.category === '#seen' ? shown.map(i => i.key) : []).join()
   page.renew = () => {
-    if (!inSeen() || view.similar || items().map(i => i.key).join() === listed) return
+    if (!inSeen() && !inTodo() || view.similar || signature(items()) === listed) return
     const at = placeIn(list)
     refresh()
     if (at?.focus || at && view.scroll) put(at)
@@ -642,26 +647,68 @@ const sheets = new Map()
 const SOME = 12
 
 /** Lit des fiches, trois à la fois ; passé l'heure `late`, on se contente de ce qu'on a. */
-async function readSheets(kind, waiting, late) {
+async function readSheets(kind, waiting, late, wanted = () => true) {
   const readers = [1, 2, 3].map(async () => {
-    for (let item; Date.now() < late && (item = waiting.shift());) {
+    for (let item; Date.now() < late && wanted() && (item = waiting.shift());) {
       const details = await api.details(kind, item.id).catch(() => null)
-      sheets.set(item.key, { genre: details?.genre ?? item.genre, people: [details?.cast, details?.director].filter(Boolean).join(', ') || item.people })
+      sheets.set(item.key, sheetOf(details, item))
     }
   })
   await Promise.race([Promise.all(readers), new Promise(done => setTimeout(done, Math.max(0, late - Date.now())))])
 }
 
-/** Films ou séries jamais vus qui ressemblent à ceux qu'on a vus : { item, because, sure }. */
+const sheetOf = (details, item) => ({ genre: details?.genre ?? item.genre, people: [details?.cast, details?.director].filter(Boolean).join(', ') || item.people })
+const lacking = i => !sheets.has(i.key) && !genreMask(i.genre)
+/** Film ou série déjà commencé. */
+function begun(kind) {
+  if (kind === 'movie') return filmStarted
+  const recents = new Set(state.user.recents.map(r => r.key))
+  return i => Boolean(state.user.episodes[i.id]) || recents.has(i.key)
+}
+
+const offers = new WeakMap()
+/** Titres du catalogue qu'on peut proposer, vus ou non ; préparés une fois, car il y en a des dizaines de milliers. */
+function offered(kind, catalog, abroad) {
+  const asked = [abroad, state.user.grouped, state.user.quality].join()
+  if (offers.get(catalog)?.asked !== asked) {
+    const names = Object.fromEntries(catalog.all.map(c => [c.id, c.name]))
+    offers.set(catalog, { asked, names, items: suitable(grouped(catalog.items), { names, started: () => false, foreign: abroad ? () => false : isForeign, everywhere: true }) })
+  }
+  return offers.get(catalog)
+}
+
+/**
+ * Titres jamais vus qui ressemblent à celui-ci, hors de sa saga. Si le fournisseur ne donne pas les genres, on lit quelques fiches,
+ * gardées pour les suivantes ; `wanted` devient faux quand la fiche est quittée.
+ */
+async function alikeTo(item, details, wanted) {
+  const { kind } = item
+  const catalog = catalogs[kind]?.catalog ?? await catalogOf(kind)
+  await new Promise(done => setTimeout(done, 60)) // la fiche d'abord
+  if (!wanted()) return []
+  const names = Object.fromEntries(catalog.all.map(c => [c.id, c.name]))
+  const abroad = isForeign(item.name, names[item.category])
+  if (!suitable([item], { names, started: () => false, foreign: () => false, everywhere: true }).length) return []
+  const family = new Set([...allOf(item), ...(kind === 'movie' ? saga(item, films(), state.user.quality) : [])].map(i => i.key))
+  const started = begun(kind)
+  const pool = offered(kind, catalog, abroad).items.filter(i => !family.has(i.key) && !started(i))
+  sheets.set(item.key, sheetOf(details, item))
+  const search = () => similar(pool, [item], { names, known: sheets, nameOf: i => shownName([i]), random: () => 0 })
+  let found = search()
+  if (genreMask(sheets.get(item.key).genre) && found.filter(f => f.sure).length < 6) {
+    await readSheets(kind, found.map(f => f.item).filter(lacking).slice(0, 18), Date.now() + 6000, wanted)
+    found = search()
+  }
+  return found.filter(f => !f.vague).slice(0, 20).map(f => f.item)
+}
+
+/** Films ou séries jamais vus qui ressemblent à ceux qu'on a vus. */
 async function similarTo(kind, catalog, names, { genre, year, rating }) {
-  const { watched, episodes, recents } = state.user
+  const { watched, episodes } = state.user
   const movie = kind === 'movie'
   const seen = movie ? grouped(seenFilms(catalog.items, watched), true) : seenSeries(catalog.items, episodes, watched)
-  const begun = new Set(recents.map(r => r.key))
-  const started = movie ? filmStarted : i => Boolean(episodes[i.id]) || begun.has(i.key)
-  const pool = suitable(grouped(applyFilters(catalog.items, { genre, year, rating })), { names, started, foreign: isForeign, everywhere: true })
+  const pool = suitable(grouped(applyFilters(catalog.items, { genre, year, rating })), { names, started: begun(kind), foreign: isForeign, everywhere: true })
   const search = () => similar(pool, seen, { names, known: sheets, nameOf: i => shownName([i]), sagaOf: i => (movie && films() ? saga(i, films(), state.user.quality) : []) })
-  const lacking = i => !sheets.has(i.key) && !genreMask(i.genre)
   const last = seen.slice(0, SOME)
   if (!last.some(lacking) && search().filter(f => f.sure).length >= SOME) return search()
   // Pas de genres au catalogue : on lit les fiches des derniers titres vus, puis celles des titres qui ont le plus de chances de leur ressembler.
@@ -743,7 +790,7 @@ function showNewEpisodes(found, token) {
 }
 
 /** Seules les lignes visibles existent : fluide même avec 100 000 titres. */
-function virtualList(list, items, kind, view) {
+function virtualList(list, items, kind, view, cellOf = item => posterCell(item)) {
   const live = kind === 'live'
   const spacer = h('.spacer')
   const cells = new Map()
@@ -769,7 +816,7 @@ function virtualList(list, items, kind, view) {
     for (const [i, cell] of cells) if (i < first || i >= last) { cell.remove(); cells.delete(i) }
     for (let i = first; i < last; i++) {
       if (cells.has(i)) continue
-      const cell = live ? channelCell(items, i) : posterCell(items[i])
+      const cell = live ? channelCell(items, i) : cellOf(items[i])
       Object.assign(cell.style, {
         width: `${width}px`, height: `${height - (live ? 6 : 14)}px`,
         left: `${(i % columns) * (width + 14)}px`, top: `${Math.floor(i / columns) * height}px`,
@@ -940,7 +987,7 @@ function progressOf(key) {
 }
 const progressBar = ratio => ratio > 0 && h('.progress', { role: 'img', 'aria-label': `Vu à ${Math.round(ratio * 100)} %` }, h('i', { style: `width:${ratio * 100}%` }))
 
-function posterCell(item, open = openPoster, corner = star) {
+function posterCell(item, open = openPoster, corner = star, next) {
   const all = allOf(item)
   const name = shownName(all)
   const image = art(item.image, name)
@@ -948,13 +995,30 @@ function posterCell(item, open = openPoster, corner = star) {
     const { ratio, watched } = filmProgress(item)
     if (watched) image.append(h('.seen', {}, '✓ Vu'))
     else if (ratio) image.append(progressBar(ratio))
-  } else if (finished(state.user.episodes[item.id], state.user.watched)) image.append(h('.seen', {}, '✓ Vue'))
+  } else if (next) image.append(h('.seen', { title: 'Prochain épisode' }, `▶ S${next.season} É${next.number}`), progressBar(next.ratio) || '')
+  else if (finished(state.user.episodes[item.id], state.user.watched)) image.append(h('.seen', {}, '✓ Vue'))
   const marks = posterTags(all).join(' · ')
   if (all.length > 1) image.append(h('.mark', {}, marks ? `${marks} ×${all.length}` : `${all.length} versions`))
   else if (marks) image.append(h('.mark', {}, marks))
   return h('.cell.poster', { 'data-key': item.key },
-    h('button.open', { onclick: () => open(item) }, image, h('.name', {}, name)), corner(item))
+    h('button.open', { onclick: () => open(item) }, image, next ? h('.name.short', {}, name) : h('.name', {}, name), next && h('.left', {}, next.left > 1 ? `Reste ${next.left} épisodes` : 'Reste 1 épisode')), corner(item))
 }
+
+/** Série à finir : le prochain épisode, combien il en reste, et une croix pour ceux qui l'abandonnent. */
+const todoCell = item => posterCell(item, openPoster, abandon, upNext(state.user.episodes[item.id], progressOf))
+const abandon = item => h('button.star.cross', { title: 'Retirer de « Séries à finir »', 'aria-label': `Retirer de « Séries à finir » : ${shownName([item])}`, onclick: async e => {
+  const cell = e.currentTarget.closest('.cell')
+  const page = document.querySelector('.catalog')
+  const place = [...cell.parentElement.children].indexOf(cell)
+  try { state.user.episodes = await api.unfollow(item.id) } catch (x) { return toast(x.message) }
+  toast(`« ${shownName([item])} » est retirée, et ses nouveaux épisodes ne seront plus annoncés.`, 'Annuler', async () => {
+    state.user.episodes = await api.refollow(item.id)
+    document.querySelector('.catalog')?.renew()
+  })
+  page.renew()
+  const crosses = page.querySelectorAll('.list .cross')
+  crosses[Math.min(place, crosses.length - 1)]?.focus({ preventScroll: true })
+} }, '✕')
 
 // --- Guide des programmes (EPG) ---
 
@@ -1343,6 +1407,7 @@ let detailsItem = null
 /** Quitte la fiche : on revient sur celle d'avant si on était dans une saga, sinon la sélection revient sur son affiche. */
 function leaveDetails() {
   const { item, person, from, back } = detailsItem
+  if (!back) nearby.clear()
   if (back) reopen(back, back.person ? from ?? item.key : person ? `person:${person.name}` : `saga:${item.key}`)
   else showTab(state.tab, from ?? item?.key ?? (state.tab === 'actors' ? `person:${person.name}` : null))
 }
@@ -1414,7 +1479,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
       h('h1', {}, several ? film.title : name.title),
       h('.chips', {}, !several && name.tags.map(t => h('b.chip.strong', {}, t)), chips.filter(Boolean).map(t => h('b.chip', {}, t)), details?.genre && h('span', {}, details.genre)),
       why && h('p.because', {}, `Parce que vous avez vu « ${why} »`),
-      !series && viewing(item), !series && versionBar(details), !series && actions,
+      !series && viewing(item), !series && endsAt(details), !series && versionBar(details), !series && actions,
       details?.plot && plot(details.plot),
       !series && details?.director && h('p.muted.clip', {}, `Réalisation : ${details.director}`),
       series && actions,
@@ -1427,7 +1492,8 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     page.classList.toggle('with-saga', Boolean(others || (cast && !cast.hidden)))
     page.replaceChildren(background(poster, details?.backdrop),
       h('button.retour', { 'aria-label': 'Retour', onclick: leaveDetails }, icon('back')),
-      h('.corps', {}, h('.presentation', {}, art(poster, name.title), h('.about', {}, about)), series ? details && episodes(details, poster) : null, cast, others))
+      h('.corps', {}, h('.presentation', {}, art(poster, name.title), h('.about', {}, about)), series ? details && episodes(details, poster) : null, cast, others, near))
+    lookAlike(details)
     ;(page.querySelector(`[data-id="${focused}"]`) ?? page.querySelector('[data-id=main]')).focus()
   }
 
@@ -1446,17 +1512,52 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   }
 
   /** Les autres films de la même saga. */
-  function sagaRow() {
-    const list = films() ? saga(item, films(), state.user.quality) : []
-    return list.length > 0 && h('.saga', {}, h('h2', {}, 'Dans la même saga'), h('.saga-list', {}, list.map(i => {
-      const { title, year } = films().of.get(i.key)
+  const sagaRow = () => titleRow('Dans la même saga', films() ? saga(item, films(), state.user.quality) : [])
+
+  /** Rangée d'affiches vers d'autres fiches ; `Échap` ramène ici. */
+  function titleRow(label, list) {
+    return list.length > 0 && h('.saga', {}, h('h2', {}, label), h('.saga-list', {}, list.map(i => {
+      const film = i.kind === 'movie' && films()?.of.get(i.key)
+      const title = film ? film.title : shownName([i])
       const image = art(i.image, title)
-      const { ratio, watched } = filmProgress(i)
+      const { ratio, watched } = i.kind === 'movie' ? filmProgress(i) : {}
       if (watched) image.append(h('.seen', {}, '✓ Vu'))
       else if (ratio) image.append(progressBar(ratio))
       const here = detailsItem
-      return h('button.saga-film', { 'data-id': `saga:${i.key}`, onclick: () => showDetails(i, { back: here }) }, image, h('b', {}, title), h('small.muted', {}, year || ''))
+      return h('button.saga-film', { 'data-id': `saga:${i.key}`, onclick: () => showDetails(i, { back: here }) }, image, h('b', {}, title), h('small.muted', {}, (film || i).year || ''))
     })))
+  }
+
+  /** Titres semblables : cherchés une fois la fiche affichée, et gardés pour quand on y revient. */
+  const near = h('.near')
+  function lookAlike(details) {
+    const show = list => {
+      const row = titleRow(series ? 'Séries similaires' : 'Films similaires', list)
+      if (!row) return
+      near.replaceChildren(row)
+      page.classList.add('with-saga')
+    }
+    const kept = nearby.get(item.key)
+    if (kept) return show(kept)
+    if (near.asked || !details) return
+    near.asked = true
+    alikeTo(item, details, () => token === screen).then(list => {
+      if (token !== screen) return
+      nearby.set(item.key, list)
+      show(list)
+    }, () => {})
+  }
+
+  /** « Se termine à 22:47 », tenu à jour tant que la fiche est affichée. */
+  function endsAt(details) {
+    const { position } = progressOf(item.key)
+    const total = secondsOf(details?.duration) || state.user.durations[item.key] || 0
+    if (total <= position) return null
+    const line = h('p.muted.ends')
+    const tell = () => { line.textContent = `Se termine à ${hour(Date.now() + (total - position) * 1000)} si vous le ${position ? 'reprenez' : 'lancez'} maintenant` }
+    tell()
+    const timer = setInterval(() => (line.isConnected ? tell() : clearInterval(timer)), 15_000)
+    return line
   }
 
   /** Saisons, puis les épisodes en vignettes, ouverts sur celui à regarder. */
@@ -1547,6 +1648,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
 }
 
 const detailsCache = new Map()
+const nearby = new Map() // titres semblables de chaque fiche ouverte, jusqu'au retour à la liste
 
 // --- Acteurs (voir actors.js) ---
 

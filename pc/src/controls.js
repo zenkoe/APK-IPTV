@@ -60,6 +60,7 @@ class Controls {
     clearTimeout(this.clicking)
     clearInterval(this.fading)
     clearInterval(this.turning)
+    clearInterval(this.ticking)
     this.turning = null
     Object.assign(this, { visible: false, opacity: 0, blocked: false, menu: null, drag: null, hover: null, drawnAt: 0 })
     this.state = { title: '', time: 0, duration: 0, cached: 0, volume: 100, tracks: [], loading: true }
@@ -96,6 +97,9 @@ class Controls {
     this.timer = setTimeout(() => { if (!this.held) this.hide() }, delay)
     if (this.visible) return this.draw()
     this.visible = true
+    clearInterval(this.ticking)
+    this.ticking = setInterval(() => { if (this.state.paused) this.draw() }, 20_000) // en pause, l'heure de fin recule
+    this.ticking.unref()
     this.send('set_property', 'sub-pos', this.guided ? 79 : 84) // sous-titres au-dessus de la barre
     this.fade(1)
   }
@@ -105,6 +109,7 @@ class Controls {
     this.menu = null
     if (!this.visible) return
     this.visible = false
+    clearInterval(this.ticking)
     this.send('set_property', 'sub-pos', 100)
     this.fade(0)
   }
@@ -342,8 +347,13 @@ class Controls {
       out.round(this.timeX, ROW - 4, 8, 8, 4, RED)
       out.text(this.timeX + 15, ROW, 16, WHITE, 'En direct')
     } else if (s.duration > 0) {
-      const text = time(this.drag?.id === 'barre' ? this.drag.value : s.time)
-      out.text(this.timeX, ROW, 17, WHITE, `${text}  /  ${time(s.duration)}`)
+      const at = this.drag?.id === 'barre' ? this.drag.value : s.time
+      const text = `${time(at)}  /  ${time(s.duration)}`
+      out.text(this.timeX, ROW, 17, WHITE, text)
+      // L'heure de fin, si les boutons de droite lui laissent la place.
+      const x = this.timeX + text.length * 7 + 14
+      const room = Math.min(...areas.filter(a => a.x > this.timeX && a.y > BAR).map(a => a.x))
+      if (s.duration > at && x + 150 < room) out.text(x, ROW, 15, MUTED, `Se termine à ${hour(now + (s.duration - at) * 1000)}`)
     }
     if (this.menu) this.drawMenu(out)
     return String(out)

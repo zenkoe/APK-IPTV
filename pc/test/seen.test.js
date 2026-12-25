@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { seenFilms, seenSeries, finished } = require('../src/ui/seen')
+const { seenFilms, seenSeries, finished, upNext, unfinished } = require('../src/ui/seen')
 
 test('films déjà vus : le dernier vu en premier, même sans date', () => {
   const films = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, key: `movie:${id}` }))
@@ -12,9 +12,29 @@ test('films déjà vus : le dernier vu en premier, même sans date', () => {
 
 test('séries déjà vues : dès un épisode vu, et finies quand tous le sont', () => {
   const series = ['x', 'y', 'z', 'jamais'].map(id => ({ id, key: `series:${id}` }))
-  const episodes = { x: ['1', '2'], y: ['3', '4'], z: ['5'] }
+  const episodes = { x: { ids: ['1', '2'] }, y: { ids: ['3', '4'] }, z: { ids: ['5'] } }
   const watched = { 'episode:1': 1767000000000, 'episode:3': 1766000000000, 'episode:4': 1768000000000, 'movie:5': true }
   assert.deepEqual(seenSeries(series, episodes, watched).map(s => s.id), ['y', 'x'])
   assert.deepEqual(['x', 'y', 'z', 'jamais'].map(id => finished(episodes[id], watched)), [false, true, false, false])
-  assert.equal(finished([], watched), false)
+  assert.equal(finished({ ids: [] }, watched), false)
+})
+
+/** Avancement d'après les épisodes vus, et ceux en cours. */
+const progressOf = (watched, positions = {}) => key => ({ position: positions[key] ?? 0, watched: !positions[key] && Boolean(watched[key]) })
+
+test('prochain épisode : celui en cours, sinon celui qui suit le dernier vu', () => {
+  const serie = { ids: ['1', '2', '3', '4'], codes: ['1-1', '1-2', '2-1', '2-2'] }
+  const next = (watched, positions, more) => upNext({ ...serie, ...more }, progressOf(Object.fromEntries(watched.map(e => [`episode:${e}`, 1])), positions))
+  assert.deepEqual(next([1, 2]), { season: 2, number: 1, left: 2, ratio: 0.5 })
+  assert.deepEqual(next([1], { 'episode:3': 60 }), { season: 2, number: 1, left: 2, ratio: 0.25 })
+  assert.deepEqual(next([3]), { season: 2, number: 2, left: 1, ratio: 0.25 }) // commencée à la saison 2 : on continue de là
+  assert.deepEqual([next([]), next([1, 2, 3, 4]), next([4]), next([1], {}, { off: true }), next([1], {}, { codes: null }), upNext(undefined, () => {})], [null, null, null, null, null, null])
+})
+
+test('séries à finir : la dernière regardée d\'abord, sans les terminées ni celles qu\'on ne suit plus', () => {
+  const series = ['a', 'b', 'c', 'finie', 'stop', 'jamais'].map(id => ({ id, key: `series:${id}` }))
+  const episodes = Object.fromEntries(series.slice(0, 5).map(({ id }) => [id, { ids: [`${id}1`, `${id}2`], codes: ['1-1', '1-2'], off: id === 'stop' }]))
+  const watched = { 'episode:a1': 5, 'episode:b1': 9, 'episode:finie1': 7, 'episode:finie2': 8, 'episode:stop1': 9 }
+  const progress = progressOf(watched, { 'episode:c1': 120 })
+  assert.deepEqual(unfinished(series, episodes, progress, watched, [{ key: 'series:c' }, { key: 'movie:x' }]).map(s => s.id), ['c', 'b', 'a'])
 })

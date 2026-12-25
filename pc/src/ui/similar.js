@@ -26,7 +26,7 @@
   const people = text => flat(text ?? '').split(/[,;|/•\n]+/).map(n => n.trim()).filter(n => n.length > 4)
 
   /**
-   * Titres qui ressemblent à ceux qu'on a vus : { item, because, sure }, `because` étant le nom du titre vu, et `sure` faux si seul le nom des catégories les rapproche.
+   * Titres qui ressemblent à ceux qu'on a vus : { item, because, sure, vague }. `because` : nom du titre vu ; `sure` : faux si seul le nom des catégories les rapproche ; `vague` : vrai s'ils ne partagent que la même catégorie.
    * @param pool titres possibles ; @param seen titres vus, le dernier d'abord ; @param names nom de chaque catégorie
    * @param known genre et acteurs lus sur les fiches, par clé ; @param sagaOf autres films de la saga d'un titre
    */
@@ -93,7 +93,7 @@
     const sure = result.filter(r => r.sure)
     const guessed = result.filter(r => !r.sure)
     const rest = guessed.some(r => !r.vague) || sure.length >= 4 ? guessed.filter(r => !r.vague) : guessed
-    return [...sure, ...rest.slice(0, Math.max(0, ENOUGH - sure.length))].slice(0, MOST).map(({ vague, ...r }) => r)
+    return [...sure, ...rest.slice(0, Math.max(0, ENOUGH - sure.length))].slice(0, MOST)
   }
 
   const all = { genreMask, similar }

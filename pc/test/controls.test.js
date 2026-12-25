@@ -96,6 +96,24 @@ test('noms des pistes, durées et touches', () => {
   assert.equal(mpvKey({ type: 'keyUp', key: 'f' }), null)
 })
 
+test('un film dit à quelle heure il se termine, un direct non', () => {
+  const now = new Date(2026, 0, 5, 20, 30).getTime()
+  const { c } = setup({ time: 600, duration: 7800 })
+  const ends = () => /Se termine à (\d\d:\d\d)/.exec(c.render(now))?.[1]
+  assert.equal(ends(), '22:30')
+  c.set({ time: 3000 })
+  assert.equal(ends(), '21:50')
+  const tracks = [{ id: 1, type: 'audio' }, { id: 2, type: 'audio' }, { id: 1, type: 'sub' }]
+  c.set({ tracks })
+  assert.equal(ends(), '21:50')
+  c.resize({ w: 700, h: 720 }) // petite fenêtre : les boutons d'abord
+  assert.equal(ends(), undefined)
+  c.set({ live: true, duration: 0 })
+  c.resize({ w: 1920, h: 1080 })
+  assert.equal(ends(), undefined)
+  c.reset()
+})
+
 test('en direct : l\'émission en cours, ses heures et la suivante, sans rien si le guide est vide', () => {
   const start = new Date(2026, 0, 5, 20, 50).getTime(), end = start + 6_000_000
   const { c } = setup({ live: true, duration: 0, title: 'TF1', programme: { title: 'Le film du soir', start, end }, after: { title: 'Le journal', start: end, end: end + 1 } })

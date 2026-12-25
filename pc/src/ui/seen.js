@@ -13,16 +13,39 @@ function seenFilms(items, watched) {
   return lastSeenFirst(items, item => ranks.get(item.key))
 }
 
-/** Séries dont on a vu au moins un épisode. `episodes` : les épisodes de chaque série commencée. */
+/** Séries dont on a vu au moins un épisode. `episodes` : { ids, codes, off } de chaque série commencée. */
 function seenSeries(items, episodes, watched) {
   const ranks = seenRanks(watched)
   return lastSeenFirst(items, ({ id }) => {
-    const seen = (episodes[id] ?? []).map(e => ranks.get(`episode:${e}`)).filter(r => r !== undefined)
+    const seen = (episodes[id]?.ids ?? []).map(e => ranks.get(`episode:${e}`)).filter(r => r !== undefined)
     return seen.length ? seen.reduce((a, b) => Math.max(a, b)) : undefined
   })
 }
 
 /** Vrai si tous les épisodes d'une série sont vus. */
-const finished = (episodes, watched) => Boolean(episodes?.length) && episodes.every(id => watched[`episode:${id}`])
+const finished = (episodes, watched) => Boolean(episodes?.ids.length) && episodes.ids.every(id => watched[`episode:${id}`])
 
-if (typeof module !== 'undefined') module.exports = { seenFilms, seenSeries, finished }
+/**
+ * Où on en est d'une série : { season, number, left, ratio }, l'épisode à regarder étant celui en cours, sinon celui qui suit le dernier vu.
+ * null si elle n'est pas commencée, s'il ne reste rien à voir, ou si on ne la suit plus. `progress` donne { position, watched }.
+ */
+function upNext({ ids, codes, off } = {}, progress) {
+  if (off || !codes) return null
+  const all = ids.map(id => progress(`episode:${id}`))
+  const last = all.findLastIndex(p => p.watched || p.position > 0)
+  const next = last >= 0 && all[last].position > 0 ? last : last + 1
+  if (last < 0 || next >= ids.length) return null
+  const [season, number] = codes[next].split('-').map(Number)
+  return { season, number, left: ids.length - next, ratio: all.filter(p => p.watched).length / ids.length }
+}
+
+/** Séries commencées et pas terminées, la dernière regardée d'abord. */
+function unfinished(items, episodes, progress, watched, recents) {
+  const ranks = seenRanks(watched)
+  const order = new Map(recents.map((r, i) => [r.key, -i]))
+  const lastSeen = item => episodes[item.id].ids.reduce((max, id) => Math.max(max, ranks.get(`episode:${id}`) ?? -1), -1)
+  return items.filter(i => upNext(episodes[i.id], progress)).map(item => ({ item, recent: order.get(item.key) ?? -Infinity, seen: lastSeen(item) }))
+    .sort((a, b) => (a.recent === b.recent ? b.seen - a.seen : b.recent - a.recent)).map(e => e.item)
+}
+
+if (typeof module !== 'undefined') module.exports = { seenFilms, seenSeries, finished, upNext, unfinished }
