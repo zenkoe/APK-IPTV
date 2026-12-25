@@ -1553,11 +1553,12 @@ async function announceWorks() {
   const news = await api.actorNews().catch(() => null)
   const found = news?.pending.filter(p => p.actors.some(name => state.user.actors.some(a => a.name === name))) ?? []
   if (!found.length || token !== screen || state?.tab !== 'home' || document.querySelector('dialog')) return
+  let left = [] // en ouvrir un garde les autres pour le retour
   const box = h('dialog.programme.news-box', {
     onclick: e => { if (e.target === box) box.close() },
-    onclose: () => { box.remove(); api.setActorNews({ ...news, pending: [] }).catch(() => {}) },
+    onclose: () => { box.remove(); api.setActorNews({ ...news, pending: left }).catch(() => {}) },
   }, h('div', {}, h('.new-head', {}, h('h1', {}, 'Du nouveau avec vos acteurs'), h('button.quiet', { 'aria-label': 'Fermer', onclick: () => box.close() }, '✕')),
-    h('.new-list', {}, found.map(({ actors, item }) => h('.new-row', {}, h('button.new-open', { onclick: () => { box.close(); openPoster(item) } },
+    h('.new-list', {}, found.map(({ actors, item }) => h('.new-row', {}, h('button.new-open', { onclick: () => { left = found.filter(p => p.item !== item); box.close(); openPoster(item) } },
       art(item.image, ''),
       h('.grow', {}, h('b.clip', {}, shownName([item])), h('small.clip', {}, `${item.kind === 'series' ? 'Série' : 'Film'} avec ${new Intl.ListFormat('fr').format(actors)}`)),
       h('span.go', { 'aria-hidden': 'true' }, '›')))))))

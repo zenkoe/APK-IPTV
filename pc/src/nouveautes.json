@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.33",
+    "changes": [
+      "Les affiches montrent enfin le vrai nom du film ou de la série, avec une petite étiquette pour la langue et la 4K.",
+      {
+        "pc": "Dans « Reprendre », une croix retire un titre sans le marquer comme vu."
+      },
+      {
+        "android": "Dans « Reprendre », un appui long retire un titre sans le marquer comme vu."
+      },
+      "Nouveau réglage « Image stable » dans Compte, pour les Wi-Fi faibles : la chaîne s'ouvre un peu plus tard mais s'arrête moins souvent pour charger.",
+      "Nouveau panneau « Infos de la chaîne », à activer dans Compte : qualité, débit, coupures, et si le souci vient de chez vous ou du serveur.",
+      "Une saison entière se marque comme vue d'un seul bouton.",
+      "L'accueil vous prévient quand un nouveau titre avec un de vos acteurs préférés arrive dans le catalogue."
+    ]
+  },
+  {
     "version": "1.32",
     "changes": [
       "Direct plus stable : quand l'image se fige alors que le son continue, la chaîne est relancée toute seule en quelques secondes.",
