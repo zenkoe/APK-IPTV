@@ -1011,7 +1011,7 @@ const abandon = item => h('button.star.cross', { title: 'Retirer de « Séries �
   const page = document.querySelector('.catalog')
   const place = [...cell.parentElement.children].indexOf(cell)
   try { state.user.episodes = await api.unfollow(item.id) } catch (x) { return toast(x.message) }
-  toast(`« ${shownName([item])} » est retirée, et ses nouveaux épisodes ne seront plus annoncés.`, 'Annuler', async () => {
+  toast(`« ${shownName([item])} » est retirée et ses nouveaux épisodes ne seront plus annoncés, sauf si vous la reprenez.`, 'Annuler', async () => {
     state.user.episodes = await api.refollow(item.id)
     document.querySelector('.catalog')?.renew()
   })
