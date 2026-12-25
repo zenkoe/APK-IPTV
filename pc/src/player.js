@@ -244,7 +244,7 @@ class Player extends EventEmitter {
     this.mpv.send('set_property', 'pause', false)
   }
 
-  /** Petit panneau d'infos sur la chaîne, si on l'a demandé dans Compte. */
+  /** Petit panneau d'infos sur la chaîne, si on l'a demandé dans Paramètres. */
   async inform() {
     const { mpv, current, health } = this
     if (!mpv?.alive) return

@@ -24,6 +24,11 @@ const ICONS = {
   movie: ['M3 10.500h18V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18z', 'M3 10.500h18V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18zM3 10.500L2.300 7.200 19.500 3.300l.8 3.500L3 10.500M7.600 6l2.500 2.900M13 4.800l2.500 2.900', ''],
   series: ['M5.500 9h13A2.500 2.500 0 0 1 21 11.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18v-6.500A2.500 2.500 0 0 1 5.500 9z', 'M5.500 9h13A2.500 2.500 0 0 1 21 11.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18v-6.500A2.500 2.500 0 0 1 5.500 9zM5.500 6h13M8 3h8', 'M10.300 12v5.500l4.700-2.750z'],
   account: ['M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500z', 'M12 12.500a4.250 4.250 0 1 0 0-8.500 4.250 4.250 0 0 0 0 8.500zM4 20.500c.6-3.600 3.800-5.500 8-5.500s7.400 1.900 8 5.500', ''],
+  settings: ['M9.68 5.27Q10.37 4.99 10.41 4.24L10.45 3.17Q10.48 2.42 11.23 2.42L12.77 2.42Q13.52 2.42 13.55 3.17L13.59 4.24Q13.63 4.99 14.32 5.27L15.12 5.6Q15.81 5.89 16.36 5.38L17.15 4.66Q17.7 4.15 18.23 4.68L19.32 5.77Q19.85 6.3 19.34 6.85L18.62 7.64Q18.11 8.19 18.4 8.88L18.73 9.68Q19.01 10.37 19.76 10.41L20.83 10.45Q21.58 10.48 21.58 11.23L21.58 12.77Q21.58 13.52 20.83 13.55L19.76 13.59Q19.01 13.63 18.73 14.32L18.4 15.12Q18.11 15.81 18.62 16.36L19.34 17.15Q19.85 17.7 19.32 18.23L18.23 19.32Q17.7 19.85 17.15 19.34L16.36 18.62Q15.81 18.11 15.12 18.4L14.32 18.73Q13.63 19.01 13.59 19.76L13.55 20.83Q13.52 21.58 12.77 21.58L11.23 21.58Q10.48 21.58 10.45 20.83L10.41 19.76Q10.37 19.01 9.68 18.73L8.88 18.4Q8.19 18.11 7.64 18.62L6.85 19.34Q6.3 19.85 5.77 19.32L4.68 18.23Q4.15 17.7 4.66 17.15L5.38 16.36Q5.89 15.81 5.6 15.12L5.27 14.32Q4.99 13.63 4.24 13.59L3.17 13.55Q2.42 13.52 2.42 12.77L2.42 11.23Q2.42 10.48 3.17 10.45L4.24 10.41Q4.99 10.37 5.27 9.68L5.6 8.88Q5.89 8.19 5.38 7.64L4.66 6.85Q4.15 6.3 4.68 5.77L5.77 4.68Q6.3 4.15 6.85 4.66L7.64 5.38Q8.19 5.89 8.88 5.6z', 'M9.68 5.27Q10.37 4.99 10.41 4.24L10.45 3.17Q10.48 2.42 11.23 2.42L12.77 2.42Q13.52 2.42 13.55 3.17L13.59 4.24Q13.63 4.99 14.32 5.27L15.12 5.6Q15.81 5.89 16.36 5.38L17.15 4.66Q17.7 4.15 18.23 4.68L19.32 5.77Q19.85 6.3 19.34 6.85L18.62 7.64Q18.11 8.19 18.4 8.88L18.73 9.68Q19.01 10.37 19.76 10.41L20.83 10.45Q21.58 10.48 21.58 11.23L21.58 12.77Q21.58 13.52 20.83 13.55L19.76 13.59Q19.01 13.63 18.73 14.32L18.4 15.12Q18.11 15.81 18.62 16.36L19.34 17.15Q19.85 17.7 19.32 18.23L18.23 19.32Q17.7 19.85 17.15 19.34L16.36 18.62Q15.81 18.11 15.12 18.4L14.32 18.73Q13.63 19.01 13.59 19.76L13.55 20.83Q13.52 21.58 12.77 21.58L11.23 21.58Q10.48 21.58 10.45 20.83L10.41 19.76Q10.37 19.01 9.68 18.73L8.88 18.4Q8.19 18.11 7.64 18.62L6.85 19.34Q6.3 19.85 5.77 19.32L4.68 18.23Q4.15 17.7 4.66 17.15L5.38 16.36Q5.89 15.81 5.6 15.12L5.27 14.32Q4.99 13.63 4.24 13.59L3.17 13.55Q2.42 13.52 2.42 12.77L2.42 11.23Q2.42 10.48 3.17 10.45L4.24 10.41Q4.99 10.37 5.27 9.68L5.6 8.88Q5.89 8.19 5.38 7.64L4.66 6.85Q4.15 6.3 4.68 5.77L5.77 4.68Q6.3 4.15 6.85 4.66L7.64 5.38Q8.19 5.89 8.88 5.6zM9.1 12a2.9 2.9 0 1 0 5.8 0a2.9 2.9 0 1 0 -5.8 0z', ''],
+  sound: ['M4 9.500h3.500L12 5.500v13l-4.500-4H4z', 'M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9.200a4.200 4.200 0 0 1 0 5.600M18 6.600a8 8 0 0 1 0 10.800', ''],
+  posters: ['M5.0 3.5h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500zM15.0 3.5h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500zM5.0 13.5h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500zM15.0 13.5h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500z', 'M5.0 3.5h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500zM15.0 3.5h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500zM5.0 13.5h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500zM15.0 13.5h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4a1.500 1.500 0 0 1-1.500-1.500v-4a1.500 1.500 0 0 1 1.500-1.500z', ''],
+  power: ['', 'M12 3.500v8M7.200 6.200a8 8 0 1 0 9.600 0', ''],
+  keys: ['M4.500 6.500h15A2 2 0 0 1 21.500 8.500v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7A2 2 0 0 1 4.500 6.500z', 'M4.500 6.500h15A2 2 0 0 1 21.500 8.500v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7A2 2 0 0 1 4.500 6.500zM6.500 10.200h.01M10.200 10.200h.01M13.800 10.200h.01M17.500 10.200h.01M8.500 14h7', ''],
   guide: ['M5.500 5h13A2.500 2.500 0 0 1 21 7.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18V7.500A2.500 2.500 0 0 1 5.500 5z', 'M5.500 5h13A2.500 2.500 0 0 1 21 7.500V18a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 18V7.500A2.500 2.500 0 0 1 5.500 5zM3 10h18M8 3v4M16 3v4M7 13.500h5M10 17h7', ''],
   bell: ['M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15z', 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4', ''],
   channels: ['M4.500 8h15A2.500 2.500 0 0 1 22 10.500v7a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-7A2.500 2.500 0 0 1 4.500 8z', 'M4.500 8h15A2.500 2.500 0 0 1 22 10.500v7a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-7A2.500 2.500 0 0 1 4.500 8zM8 3.500L12 8l4-4.500', 'M12 17.800l-3.400-3.200a2.100 2.100 0 0 1 3.400-2.400 2.100 2.100 0 0 1 3.400 2.400z'],
@@ -281,7 +286,7 @@ api.onCatalog(async kind => {
 })
 
 const NAV = { home: 'Accueil', live: 'Direct', guide: 'EPG', movie: 'Films', series: 'Séries', account: 'Compte' }
-const PAGES = { home: homePage, account: accountPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage, channels: channelsPage, actors: actorsPage, news: newsPage, retro: () => retroPage() }
+const PAGES = { home: homePage, account: accountPage, settings: settingsPage, favorites: () => libraryPage('favorites'), recents: () => libraryPage('recents'), search: searchPage, channels: channelsPage, actors: actorsPage, news: newsPage, retro: () => retroPage() }
 
 /** Chaque affichage reçoit un jeton : une réponse arrivée trop tard ne remplace pas l'écran courant. */
 let screen = 0
@@ -320,7 +325,8 @@ function homePage() {
       h('.tools', {},
         tool('retro', 'Votre rétro', () => showTab('retro')),
         tool('refresh', 'Actualiser les catalogues', e => refreshCatalogs(e.currentTarget)),
-        tool('account', 'Compte et réglages', () => showTab('account')),
+        tool('account', 'Compte', () => showTab('account')),
+        tool('settings', 'Paramètres', () => showTab('settings')),
         tool('switch', 'Changer de compte', switchAccount))),
     h('.tiles', {},
       tile('live', 'Direct'), tile('movie', 'Films'), tile('series', 'Séries'),
@@ -1004,7 +1010,7 @@ function announce({ item, title }) {
   document.body.append(banner)
 }
 
-/** État des mises à jour, tenu à jour tant que la page Compte est ouverte. */
+/** État des mises à jour, tenu à jour tant que la page Paramètres est ouverte. */
 let update = null
 function updateLine() {
   const text = h('span.muted', { role: 'status' })
@@ -1056,7 +1062,7 @@ async function welcomeNews() {
 function announceUpdate({ version }) {
   document.querySelector('.announce.new-version')?.remove()
   const banner = h('.announce.new-version', { role: 'alert' },
-    h('div', {}, h('b', {}, `Iptv-Zko ${version} est prête`), h('small.muted', {}, "L'app redémarre pour l'installer. Vous pouvez aussi le faire plus tard, dans Compte.")),
+    h('div', {}, h('b', {}, `Iptv-Zko ${version} est prête`), h('small.muted', {}, "L'app redémarre pour l'installer. Vous pouvez aussi le faire plus tard, dans Paramètres.")),
     h('button.pill.primary', { onclick: e => { e.currentTarget.disabled = true; api.installUpdate() } }, 'Redémarrer'),
     h('button.pill', { onclick: () => banner.remove() }, 'Plus tard'))
   document.body.append(banner)
@@ -1698,7 +1704,9 @@ addEventListener('keydown', e => {
   const sideways = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
   if (from.matches('select:open') || (sideways && from.matches('input') && from.value)) return
   const scope = document.querySelector('dialog[open]') ?? document.body
-  const spots = [...scope.querySelectorAll('button:enabled, input, select')].filter(el => el !== from && el.checkVisibility())
+  // De haut en bas, on reste dans le menu de gauche ou dans la page.
+  const beside = el => sideways || from === document.body || Boolean(el.closest('nav')) === Boolean(from.closest('nav'))
+  const spots = [...scope.querySelectorAll('button:enabled, input, select')].filter(el => el !== from && beside(el) && el.checkVisibility())
   const to = from === document.body ? spots[0] : spots[nextSpot(from.getBoundingClientRect(), spots.map(el => el.getBoundingClientRect()), e.key)]
   if (!to) return
   e.preventDefault()
@@ -1727,68 +1735,75 @@ function accountPage() {
   }, e => { replay.textContent = e.message })
   const guide = h('dd', {}, 'Vérification…')
   api.guideStatus(true).then(s => { guide.textContent = guideText(s) + freeText(s.free) }, e => { guide.textContent = e.message })
-  /** Une ligne de choix ; `name` : ce que le réglage change dans state.user. */
-  const choice = (name, save, options) => {
-    const row = h('.row')
-    const draw = () => row.replaceChildren(...options.map(([value, label]) => h(state.user[name] === value ? 'button.pill.primary' : 'button.pill', {
-      onclick: async () => {
-        try { await save(value) } catch (e) { return toast(e.message) }
-        state.user[name] = value
-        draw()
-        row.querySelector('.primary').focus()
-        if (name === 'sounds') ring('open')
-      },
-    }, label)))
-    draw()
-    return row
-  }
-  const keys = [
-    ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['I', 'Mini-fenêtre, qui reste visible par-dessus les autres'], ['Échap', "Quitter le plein écran ou la mini-fenêtre, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
-    ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
-    ['Tab ou clic droit', 'Liste des chaînes'], ['0 à 9', 'Chaîne par son numéro'], ['Entrée', "Épisode suivant, quand le bouton s'affiche"],
-    ['Espace', 'Pause'], ['M', 'Couper le son'], ['A / S', 'Piste audio, sous-titres'], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
-  ]
   return h('.page', {},
     h('h1', {}, name),
     h('dl', {}, Object.entries(rows).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]), h('dt', {}, 'Replay'), replay, h('dt', {}, 'Guide TV'), guide),
-    h('b', {}, 'Format du direct'),
-    h('p.muted', {}, "Essayez HLS si les chaînes coupent souvent. L'app bascule seule si un format échoue."),
-    choice('format', api.setFormat, [['ts', 'MPEG-TS'], ['m3u8', 'HLS']]),
-    h('b', {}, 'Image des chaînes'),
-    h('p.muted', {}, "Si votre Wi-Fi est faible, « Image stable » prend plus d'avance : une chaîne met quelques secondes de plus à s'ouvrir, puis s'arrête moins souvent pour charger."),
-    choice('stable', api.setStable, [[false, 'Ouverture rapide'], [true, 'Image stable']]),
-    h('b', {}, 'Infos de la chaîne'),
-    h('p.muted', {}, 'Un petit panneau pendant le direct : qualité reçue, débit, coupures, et si un souci vient de chez vous ou du serveur.'),
-    choice('infos', api.setInfos, [[false, 'Masquées'], [true, 'Affichées']]),
-    h('b', {}, 'Son Dolby et DTS'),
-    h('p.muted', {}, "« Décodé par l'app » marche partout. « D'origine » l'envoie tel quel à un ampli ou à une barre de son, pour garder le surround ; le volume se règle alors sur l'ampli. Si un film devient muet, revenez sur « Décodé par l'app »."),
-    choice('original', api.setOriginalSound, [[false, "Décodé par l'app"], [true, "D'origine"]]),
-    h('b', {}, 'Sons du menu'),
-    h('p.muted', {}, "Un petit son quand on choisit une icône du menu ou de l'accueil."),
-    choice('sounds', api.setMenuSounds, [[true, 'Activés'], [false, 'Coupés']]),
-    h('b', {}, 'Intro'),
-    h('p.muted', {}, "La courte animation jouée quand l'application s'ouvre. Une touche ou un clic la passe."),
-    choice('intro', api.setIntro, [['sound', 'Avec le son'], ['mute', 'Sans le son'], ['off', 'Désactivée']]),
-    h('b', {}, "À l'ouverture de l'application"),
-    h('p.muted', {}, 'Afficher l\'accueil, ou relancer tout de suite la dernière chaîne regardée.'),
-    choice('startLast', api.setStartLast, [[false, "L'accueil"], [true, 'La dernière chaîne']]),
-    h('b', {}, 'Affiches des films'),
-    h('p.muted', {}, 'Un film proposé en 4K, en HD et en VOSTFR peut prendre une seule affiche : la version se choisit alors sur sa fiche.'),
-    choice('grouped', api.setGrouped, [[true, 'Une par film'], [false, 'Une par version']]),
-    h('b', {}, 'Écran de veille'),
-    h('p.muted', {}, "Quand on ne touche à rien, des affiches de films défilent avec l'heure. Jamais pendant une vidéo."),
-    choice('rest', api.setRest, [[3, 'Après 3 min'], [5, '5 min'], [10, '10 min'], [0, 'Jamais']]),
-    h('b', {}, 'Lecteur vidéo'),
-    h('p.muted', {}, 'Le changement compte à partir de la prochaine vidéo.'),
-    choice('separate', api.setSeparate, [[false, "Dans l'app"], [true, 'Fenêtre à part']]),
-    h('b', {}, 'Touches du lecteur'),
-    h('dl', {}, keys.flatMap(([k, v]) => [h('dt', {}, h('kbd', {}, k)), h('dd', {}, v)])),
     h('.row', {},
+      h('button.pill', { onclick: () => showTab('settings') }, 'Paramètres'),
       h('button.pill', { onclick: () => showTab('retro') }, 'Votre rétro'),
       h('button.pill', { onclick: e => refreshCatalogs(e.currentTarget) }, 'Actualiser les catalogues'),
-      h('button.pill', { onclick: switchAccount }, 'Changer de compte')),
-    h('b', {}, 'Version'), updateLine(),
-    h('.row', {}, h('button.pill', { onclick: async () => showNews('Quoi de neuf', await api.versions()) }, 'Quoi de neuf')))
+      h('button.pill', { onclick: switchAccount }, 'Changer de compte')))
+}
+
+// --- Paramètres ---
+
+const PLAYER_KEYS = [
+  ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['I', 'Mini-fenêtre, qui reste visible par-dessus les autres'], ['Échap', "Quitter le plein écran ou la mini-fenêtre, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
+  ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
+  ['Tab ou clic droit', 'Liste des chaînes'], ['0 à 9', 'Chaîne par son numéro'], ['Entrée', "Épisode suivant, quand le bouton s'affiche"],
+  ['Espace', 'Pause'], ['M', 'Couper le son'], ['A / S', 'Piste audio, sous-titres'], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
+]
+
+/** Un réglage : son nom, ce qu'il change et ses choix ; `name` : sa place dans state.user. */
+function setting(title, help, name, save, options) {
+  const row = h('.row', { role: 'group', 'aria-label': title })
+  const draw = () => row.replaceChildren(...options.map(([value, label]) => h(state.user[name] === value ? 'button.pill.primary' : 'button.pill', {
+    'aria-pressed': String(state.user[name] === value),
+    onclick: async () => {
+      try { await save(value) } catch (e) { return toast(e.message) }
+      state.user[name] = value
+      draw()
+      row.querySelector('.primary').focus()
+      if (name === 'sounds') ring('open')
+    },
+  }, label)))
+  draw()
+  return h('.setting', {}, h('b', {}, title), h('p.muted', {}, help), row)
+}
+
+function settingsPage() {
+  const group = (id, title, ...content) => h('section.group', {}, h('h2', {}, icon(id), title), ...content)
+  return h('.page', {}, h('h1', {}, 'Paramètres'),
+    h('.settings', {},
+      h('div', {},
+        group('live', 'Image',
+          setting('Image des chaînes', "Si votre Wi-Fi est faible, « Image stable » prend plus d'avance : une chaîne met quelques secondes de plus à s'ouvrir, puis s'arrête moins souvent pour charger.",
+            'stable', api.setStable, [[false, 'Ouverture rapide'], [true, 'Image stable']]),
+          setting('Format du direct', "Essayez HLS si les chaînes coupent souvent. L'app bascule seule si un format échoue.",
+            'format', api.setFormat, [['ts', 'MPEG-TS'], ['m3u8', 'HLS']]),
+          setting('Infos de la chaîne', 'Un petit panneau pendant le direct : qualité reçue, débit, coupures, et si un souci vient de chez vous ou du serveur.',
+            'infos', api.setInfos, [[false, 'Masquées'], [true, 'Affichées']])),
+        group('sound', 'Son',
+          setting('Son Dolby et DTS', "« Décodé par l'app » marche partout. « D'origine » l'envoie tel quel à un ampli ou à une barre de son, pour garder le surround ; le volume se règle alors sur l'ampli. Si un film devient muet, revenez sur « Décodé par l'app ».",
+            'original', api.setOriginalSound, [[false, "Décodé par l'app"], [true, "D'origine"]]),
+          setting('Sons du menu', "Un petit son quand on choisit une icône du menu ou de l'accueil.",
+            'sounds', api.setMenuSounds, [[true, 'Activés'], [false, 'Coupés']]))),
+      h('div', {},
+        group('posters', 'Affichage',
+          setting('Affiches des films', 'Un film proposé en 4K, en HD et en VOSTFR peut prendre une seule affiche : la version se choisit alors sur sa fiche.',
+            'grouped', api.setGrouped, [[true, 'Une par film'], [false, 'Une par version']]),
+          setting('Écran de veille', "Quand on ne touche à rien, des affiches de films défilent avec l'heure. Jamais pendant une vidéo.",
+            'rest', api.setRest, [[3, 'Après 3 min'], [5, '5 min'], [10, '10 min'], [0, 'Jamais']]),
+          setting('Lecteur vidéo', 'Le changement compte à partir de la prochaine vidéo.',
+            'separate', api.setSeparate, [[false, "Dans l'app"], [true, 'Fenêtre à part']])),
+        group('power', 'Démarrage',
+          setting("À l'ouverture de l'application", "Afficher l'accueil, ou relancer tout de suite la dernière chaîne regardée.",
+            'startLast', api.setStartLast, [[false, "L'accueil"], [true, 'La dernière chaîne']]),
+          setting('Intro', "La courte animation jouée quand l'application s'ouvre. Une touche ou un clic la passe.",
+            'intro', api.setIntro, [['sound', 'Avec le son'], ['mute', 'Sans le son'], ['off', 'Désactivée']])),
+        group('refresh', 'Mises à jour', updateLine(),
+          h('.row', {}, h('button.pill', { onclick: async () => showNews('Quoi de neuf', await api.versions()) }, 'Quoi de neuf'))))),
+    group('keys', 'Touches du lecteur', h('dl.keys', {}, PLAYER_KEYS.map(([k, v]) => h('div', {}, h('dt', {}, h('kbd', {}, k)), h('dd', {}, v))))))
 }
 
 async function refreshCatalogs(button) {

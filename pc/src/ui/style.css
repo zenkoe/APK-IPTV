@@ -87,6 +87,13 @@ nav svg { width: 34px; height: 34px; color: var(--accent); }
 .page { height: 100vh; overflow-y: auto; padding: 24px 28px 40px; display: grid; gap: 18px; align-content: start; }
 dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px; margin: 0; }
 dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+.settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.settings > div { display: grid; gap: 18px; }
+.group { display: grid; gap: 20px; padding: 18px 22px 22px; border: 1px solid #403d49; border-radius: 14px; background: #242329d9; }
+.group h2 { margin: 0; align-items: center; } .group h2 svg { width: 26px; height: 26px; color: var(--accent); }
+.setting { display: grid; gap: 7px; } .setting .row { margin-top: 3px; }
+.keys { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 8px 24px; } .keys div { display: grid; grid-template-columns: 150px minmax(0, 1fr); }
+@media (max-width: 980px) { .settings { grid-template-columns: minmax(0, 1fr); } }
 kbd { font: inherit; font-size: 13px; background: var(--high); border-radius: 5px; padding: 2px 8px; }
 .undo { margin-left: 16px; color: var(--accent); font-weight: 700; } .undo:hover { text-decoration: underline; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); max-width: 80vw; padding: 12px 20px; border-radius: 10px; background: var(--high); box-shadow: 0 6px 24px #0008; }

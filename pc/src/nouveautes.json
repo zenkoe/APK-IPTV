@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.34",
+    "changes": [
+      "Nouvelle page « Paramètres » : l'engrenage en haut de l'accueil, à côté de Compte.",
+      "Les réglages y sont rangés par thème : image, son, affichage et démarrage.",
+      "La recherche de mise à jour et « Quoi de neuf » sont maintenant dans Paramètres.",
+      {
+        "android": "Sur téléphone, « Changer de compte » se trouve dans Compte."
+      }
+    ]
+  },
+  {
     "version": "1.33",
     "changes": [
       "Les affiches montrent le vrai nom du film ou de la série, avec une étiquette pour la langue et la 4K.",
@@ -9,8 +20,8 @@
       {
         "android": "Dans « Reprendre », un appui long retire un titre sans le marquer comme vu."
       },
-      "Réglage « Image stable » dans Compte, pour les Wi-Fi faibles : la chaîne s'ouvre un peu plus tard mais s'arrête moins souvent.",
-      "Panneau « Infos de la chaîne », à activer dans Compte : qualité, débit, et si un souci vient de chez vous ou du serveur.",
+      "Réglage « Image stable » dans Paramètres, pour les Wi-Fi faibles : la chaîne s'ouvre un peu plus tard mais s'arrête moins souvent.",
+      "Panneau « Infos de la chaîne », à activer dans Paramètres : qualité, débit, et si un souci vient de chez vous ou du serveur.",
       "Une saison entière se marque comme vue d'un seul bouton.",
       "L'accueil prévient quand un nouveau titre avec un de vos acteurs préférés arrive."
     ]
@@ -66,8 +77,8 @@
   {
     "version": "1.27",
     "changes": [
-      "Une courte intro animée, avec son, à l'ouverture. Une touche la passe, et elle se règle ou se coupe dans Compte.",
-      "Une seule affiche par film : 4K, HD, VOSTFR… la version se choisit sur la fiche. On peut revenir à une affiche par version dans Compte.",
+      "Une courte intro animée, avec son, à l'ouverture. Une touche la passe, et elle se règle ou se coupe dans Paramètres.",
+      "Une seule affiche par film : 4K, HD, VOSTFR… la version se choisit sur la fiche. On peut revenir à une affiche par version dans Paramètres.",
       "Sur la fiche d'un film, les autres films de la même saga.",
       "Écran de veille : quand on ne touche à rien, de grandes affiches de films défilent avec l'heure. OK (Entrée au clavier) ouvre le film affiché.",
       {
@@ -90,7 +101,7 @@
     "version": "1.25",
     "changes": [
       "Une semaine avant la fin de votre abonnement, l'application vous prévient, une fois par jour, avec la date.",
-      "Nouveau réglage dans Compte : à l'ouverture, relancer tout de suite la dernière chaîne regardée.",
+      "Nouveau réglage dans Paramètres : à l'ouverture, relancer tout de suite la dernière chaîne regardée.",
       {
         "pc": "Mini-fenêtre : la vidéo reste dans un coin de l'écran pendant que vous faites autre chose (bouton à côté du plein écran, ou touche I)."
       },
@@ -102,7 +113,7 @@
     "version": "1.24",
     "changes": [
       "Après une mise à jour, l'application résume ce qui a changé depuis la version que vous aviez, même si vous en avez sauté plusieurs.",
-      "Pour relire ce résumé : Compte, puis « Quoi de neuf »."
+      "Pour relire ce résumé : Paramètres, puis « Quoi de neuf »."
     ]
   },
   {
@@ -123,7 +134,7 @@
     "version": "1.22",
     "changes": [
       "Films, Séries et Direct s'ouvrent presque tout de suite, car vos listes sont gardées sur l'appareil.",
-      "Des petits sons dans le menu et sur l'accueil. Ils se coupent dans Compte, « Sons du menu »."
+      "Des petits sons dans le menu et sur l'accueil. Ils se coupent dans Paramètres, « Sons du menu »."
     ]
   },
   {
