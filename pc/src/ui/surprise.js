@@ -5,18 +5,24 @@ const ADULT = /\b(?:xxx|adulte?s?|porn\w*)\b|(?:\+|-)\s?18\b|\b18\s?\+|🔞/i
 /** Moins de films que cela, et on verrait toujours les mêmes : on accepte une note plus basse. */
 const ENOUGH = 5
 
-/**
- * Films parmi lesquels tirer au sort : ni vus ni commencés, et bien notés quand le fournisseur donne les notes.
- * @param names nom de chaque catégorie ; @param started film déjà vu ou commencé ; @param foreign (nom, catégorie) d'un autre pays
- * @param everywhere tout le catalogue : on évite alors les films pour adultes et ceux d'autres pays
- */
-function surprises(movies, { names = {}, started, foreign, everywhere }) {
-  let list = movies.filter(m => !started(m))
+/** Ce qu'on peut proposer : ni vu ni commencé ; dans tout le catalogue, rien pour adultes, et rien d'un autre pays s'il reste autre chose. */
+function suitable(items, { names = {}, started, foreign, everywhere }) {
+  let list = items.filter(m => !started(m))
   if (everywhere) {
     list = list.filter(m => !ADULT.test(names[m.category] ?? ''))
     const near = list.filter(m => !foreign(m.name, names[m.category]))
     if (near.length) list = near
   }
+  return list
+}
+
+/**
+ * Films parmi lesquels tirer au sort : ni vus ni commencés, et bien notés quand le fournisseur donne les notes.
+ * @param names nom de chaque catégorie ; @param started film déjà vu ou commencé ; @param foreign (nom, catégorie) d'un autre pays
+ * @param everywhere tout le catalogue : on évite alors les films pour adultes et ceux d'autres pays
+ */
+function surprises(movies, options) {
+  const list = suitable(movies, options)
   for (const rating of [7, 6]) {
     const good = list.filter(m => Number(m.rating) >= rating)
     if (good.length >= ENOUGH) return good
@@ -36,4 +42,4 @@ function draw(list, count, random = Math.random) {
   })
 }
 
-if (typeof module !== 'undefined') module.exports = { surprises, draw }
+if (typeof module !== 'undefined') module.exports = { suitable, surprises, draw }

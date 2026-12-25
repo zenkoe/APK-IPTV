@@ -225,7 +225,7 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .replay { flex: none; color: var(--accent); font-size: 19px; line-height: 1; } .g-chan .replay { margin-left: auto; font-size: 16px; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .filters select[data-on=true] { border-color: var(--accent); color: var(--accent); }
-.filters .pill { padding-block: 7px; } .lucky { display: inline-flex; align-items: center; gap: 8px; } .lucky .icon { width: 21px; height: 21px; color: var(--accent); } .filters > span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.filters .pill { padding-block: 7px; } .lucky { display: inline-flex; align-items: center; gap: 8px; } .lucky .icon { width: 21px; height: 21px; color: var(--accent); } .ideas { display: contents; } .because { color: var(--accent); font-weight: 600; } .filters > span { margin-left: auto; font-variant-numeric: tabular-nums; }
 .badge { margin-left: 10px; color: #cbb9ff; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .badge::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 7px var(--accent); vertical-align: 1px; }
 .news-box { width: min(410px, 92vw); } .news-box > div { padding: 14px; gap: 8px; } .news-box::backdrop { background: #0008; }

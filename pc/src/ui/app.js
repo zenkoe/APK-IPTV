@@ -160,6 +160,7 @@ let state // {user, tab, query, views:{kind:{category, query, scroll}}, favorite
 
 function home(user, first) {
   catalogs = {}
+  sheets.clear()
   state = { user, query: '', views: {}, favorites: new Set(user.favorites.map(f => f.key)) }
   showTab('home')
   prepare(state)
@@ -469,6 +470,7 @@ function catalogPage(kind, catalog, place) {
     ...(SEEN[kind] ? [{ id: '#seen', name: SEEN[kind] }] : []), ...catalog.categories,
   ]
   if (!categories.some(c => c.id === view.category)) view.category = '#all'
+  if (view.similar && !view.similar.items) view.similar = null // recherche interrompue
   const side = h('.categories')
   const list = h('.list')
   const folded = () => state.user.folded.includes(kind)
@@ -488,16 +490,56 @@ function catalogPage(kind, catalog, place) {
   const search = h('input', { type: 'search', value: view.query, placeholder: `Rechercher ${what}`, 'aria-label': `Rechercher ${what}` })
 
   const buttons = categories.map(c => h('button.category', {
-    onclick: () => { view.category = c.id; search.value = view.query = ''; view.scroll = 0; refresh() },
+    onclick: () => { view.category = c.id; view.similar = null; search.value = view.query = ''; view.scroll = 0; refresh() },
   }, h('span', {}, c.name), byCategory.has(c.id) && h('small', {}, state.user.grouped ? counts.get(c.id) : byCategory.get(c.id).length)))
   side.append(h('button.category.organize', { onclick: () => organize(kind, catalog.all) }, '⚙ Organiser'), ...buttons)
 
-  const filters = kind === 'live' ? null : filterBar(kind, choices, view, () => { view.scroll = 0; refresh() }, kind === 'movie' && (() => {
-    const everywhere = view.query.trim() ? false : view.category === '#all'
-    surprise(items(), everywhere, Object.fromEntries(catalog.all.map(c => [c.id, c.name])))
-  }))
+  const names = kind === 'live' ? {} : Object.fromEntries(catalog.all.map(c => [c.id, c.name]))
+  const ideas = h('.ideas')
+  const filters = kind === 'live' ? null : filterBar(kind, choices, view, sorted => {
+    view.scroll = 0
+    if (view.similar?.items && !sorted) look()
+    else refresh()
+  }, ideas)
+
+  /** Boutons d'idées : « Surprends-moi » pour les films ; à la place, dans « Déjà vus », des titres similaires. */
+  function drawIdeas(any) {
+    const mode = !inSeen() ? 'surprise' : view.similar ? 'similar' : any ? 'seen' : 'none'
+    if (ideas.dataset.mode === mode) return
+    ideas.dataset.mode = mode
+    const focused = ideas.contains(document.activeElement)
+    const idea = (name, label, title, onclick) => h('button.pill.lucky', { title, onclick }, icon(name), label)
+    const [what, one] = kind === 'movie' ? ['Films similaires', 'Un film'] : ['Séries similaires', 'Une série']
+    ideas.replaceChildren(...{
+      surprise: kind === 'movie' ? [idea('dice', 'Surprends-moi', 'Un film au hasard, bien noté et pas encore vu', () => surprise(items(), !view.query.trim() && view.category === '#all', names))] : [],
+      seen: [idea('news', what, `${one} qui ressemble à ce que vous avez déjà vu`, look)],
+      similar: [idea('dice', "D'autres idées", 'Chercher encore', look), idea('back', SEEN[kind], `Revenir à « ${SEEN[kind]} »`, unlook)],
+      none: [],
+    }[mode])
+    if (focused) ideas.firstChild?.focus()
+  }
+
+  const inSeen = () => view.category === '#seen' && !view.query.trim()
+  /** Met à la place de la liste des titres jamais vus, qui ressemblent à ceux qu'on a vus. */
+  async function look() {
+    const mine = view.similar = { items: null }
+    view.scroll = 0
+    refresh()
+    const found = await similarTo(kind, catalog, names, view.filters).catch(() => [])
+    if (view.similar !== mine) return
+    if (!page.isConnected) return void (view.similar = null)
+    view.similar = { items: found.map(f => f.item), because: new Map(found.filter(f => f.sure).map(f => [f.item.key, f.because])) }
+    refresh()
+    if (found.length && (ideas.contains(document.activeElement) || document.activeElement === document.body)) land(list)
+  }
+  function unlook() {
+    view.similar = null
+    view.scroll = 0
+    refresh()
+    land(list)
+  }
   const faces = kind !== 'live' && h('.faces')
-  const items = () => (filters ? grouped(applyFilters(chosen(), view.filters), view.category.startsWith('#') && view.category !== '#all' && !view.query.trim()) : chosen())
+  const items = () => (view.similar ? applyFilters(view.similar.items ?? [], { sort: view.filters.sort }) : filters ? grouped(applyFilters(chosen(), view.filters), view.category.startsWith('#') && view.category !== '#all' && !view.query.trim()) : chosen())
 
   function chosen() {
     if (view.query.trim()) return kind === 'live' ? matching(catalog.items, view.query) : find(catalog.items, view.query)
@@ -510,9 +552,15 @@ function catalogPage(kind, catalog, place) {
 
   function refresh() {
     buttons.forEach((b, i) => b.setAttribute('aria-current', String(!view.query.trim() && categories[i].id === view.category)))
+    if (!inSeen()) view.similar = null
     const shown = items()
     listed = view.category === '#seen' ? shown.map(i => i.key).join() : ''
-    filters?.count(shown.length)
+    drawIdeas(shown.length || filters?.active())
+    filters?.count(shown.length, view.similar && 'similaire')
+    if (view.similar && !view.similar.items) {
+      list.onscroll = null
+      return list.replaceChildren(h('.center.muted', {}, h('.spinner'), `Je cherche des ${kind === 'movie' ? 'films qui ressemblent à ceux' : 'séries qui ressemblent à celles'} que vous avez vu${kind === 'movie' ? 's' : 'es'}…`))
+    }
     if (faces) findActors(faces, view.query).then(async found => {
       if (!found || items().length) return
       // Aucun titre de ce nom : les films ou les séries de cet acteur.
@@ -533,6 +581,7 @@ function catalogPage(kind, catalog, place) {
   }
   function nothing(state) {
     return h('.center.muted', {}, view.query.trim() ? nothingFor(view.query, state) + (filters?.active() && !state.looking ? ' Essayez sans les filtres.' : '')
+      : view.similar ? `Rien de semblable trouvé.${filters.active() ? ' Essayez sans les filtres.' : ''}`
       : filters?.active() ? 'Aucun titre avec ces filtres.'
       : view.category === '#fav' ? "Aucun favori. Cliquez sur l'étoile d'un titre pour l'ajouter."
         : view.category === '#recent' ? 'Rien de vu récemment.'
@@ -562,10 +611,11 @@ function catalogPage(kind, catalog, place) {
   }
   const page = h('.catalog', {}, side, h('.content', {}, h('.search', {}, h('.search-line', {}, fold, search, phoneButton(search, typed)), filters && filters.bar), faces, list))
   drawFold()
+  page.unlook = unlook
   /** Les séries vues viennent d'être complétées : la liste ne bouge que si elle a changé. */
   let listed = ''
   page.renew = () => {
-    if (view.category !== '#seen' || view.query.trim() || items().map(i => i.key).join() === listed) return
+    if (!inSeen() || view.similar || items().map(i => i.key).join() === listed) return
     const at = placeIn(list)
     refresh()
     if (at?.focus || at && view.scroll) put(at)
@@ -585,32 +635,66 @@ function catalogPage(kind, catalog, place) {
   return page
 }
 
+const filmStarted = m => { const { position, watched } = filmProgress(m); return watched || position > 0 }
+
+/** Genre et acteurs lus sur les fiches, quand le fournisseur ne les met pas dans son catalogue. */
+const sheets = new Map()
+const SOME = 12
+
+/** Lit des fiches, trois à la fois ; passé l'heure `late`, on se contente de ce qu'on a. */
+async function readSheets(kind, waiting, late) {
+  const readers = [1, 2, 3].map(async () => {
+    for (let item; Date.now() < late && (item = waiting.shift());) {
+      const details = await api.details(kind, item.id).catch(() => null)
+      sheets.set(item.key, { genre: details?.genre ?? item.genre, people: [details?.cast, details?.director].filter(Boolean).join(', ') || item.people })
+    }
+  })
+  await Promise.race([Promise.all(readers), new Promise(done => setTimeout(done, Math.max(0, late - Date.now())))])
+}
+
+/** Films ou séries jamais vus qui ressemblent à ceux qu'on a vus : { item, because, sure }. */
+async function similarTo(kind, catalog, names, { genre, year, rating }) {
+  const { watched, episodes, recents } = state.user
+  const movie = kind === 'movie'
+  const seen = movie ? grouped(seenFilms(catalog.items, watched), true) : seenSeries(catalog.items, episodes, watched)
+  const begun = new Set(recents.map(r => r.key))
+  const started = movie ? filmStarted : i => Boolean(episodes[i.id]) || begun.has(i.key)
+  const pool = suitable(grouped(applyFilters(catalog.items, { genre, year, rating })), { names, started, foreign: isForeign, everywhere: true })
+  const search = () => similar(pool, seen, { names, known: sheets, nameOf: i => shownName([i]), sagaOf: i => (movie && films() ? saga(i, films(), state.user.quality) : []) })
+  const lacking = i => !sheets.has(i.key) && !genreMask(i.genre)
+  const last = seen.slice(0, SOME)
+  if (!last.some(lacking) && search().filter(f => f.sure).length >= SOME) return search()
+  // Pas de genres au catalogue : on lit les fiches des derniers titres vus, puis celles des titres qui ont le plus de chances de leur ressembler.
+  const late = Date.now() + 9000
+  await readSheets(kind, last.filter(lacking), late)
+  await readSheets(kind, [...search().map(f => f.item), ...draw(surprises(pool, { started: () => false }), SOME * 4)].filter(lacking).slice(0, SOME * 4), late)
+  return search()
+}
+
 /** « Surprends-moi » : un film au hasard dans la liste affichée ; « Un autre film » passe au suivant. */
 function surprise(movies, everywhere, names) {
-  const started = m => { const { position, watched } = filmProgress(m); return watched || position > 0 }
-  const picked = draw(surprises(movies, { names, started, foreign: isForeign, everywhere }), 200)
+  const picked = draw(surprises(movies, { names, started: filmStarted, foreign: isForeign, everywhere }), 200)
   if (!picked.length) return toast(movies.length ? 'Vous avez déjà vu ou commencé tous les films de cette liste.' : 'Aucun film dans cette liste.')
   showDetails(picked[0], { drawn: picked })
 }
 
 /** Tri, genre, année et note ; un choix que le serveur ne permet pas n'apparaît pas. */
-function filterBar(kind, choices, view, onchange, onsurprise) {
+function filterBar(kind, choices, view, onchange, ideas) {
   const active = () => Object.values(view.filters).some(Boolean)
   const count = h('span.muted')
   const reset = h('button.pill', { onclick: () => { view.filters = {}; selects.forEach(s => { s.value = '' }); changed() } }, '✕ Effacer')
-  const changed = () => { reset.hidden = !active(); onchange() }
+  const changed = sorted => { reset.hidden = !active(); onchange(sorted) }
   const selects = [['sort', 'Trier', 'Ordre habituel'], ['genre', 'Genre', 'Tous les genres'], ['year', 'Année', 'Toutes les années'], ['rating', 'Note', 'Toutes les notes']]
     .filter(([name]) => choices[name].length)
     .map(([name, label, none]) => {
-      const select = h('select', { 'aria-label': label, onchange: () => { view.filters[name] = select.value; select.dataset.on = String(Boolean(select.value)); changed() } },
+      const select = h('select', { 'aria-label': label, onchange: () => { view.filters[name] = select.value; select.dataset.on = String(Boolean(select.value)); changed(name === 'sort') } },
         [['', none], ...choices[name]].map(([value, text]) => h('option', { value }, text)))
       select.value = view.filters[name] ?? ''
       return select
     })
   reset.hidden = !active()
   const [one, many] = kind === 'movie' ? ['film', 'films'] : ['série', 'séries']
-  const lucky = onsurprise && h('button.pill.lucky', { title: 'Un film au hasard, bien noté et pas encore vu', onclick: onsurprise }, icon('dice'), 'Surprends-moi')
-  return { active, bar: h('.filters', {}, lucky, selects, reset, count), count: n => { count.textContent = `${n.toLocaleString('fr-FR')} ${n > 1 ? many : one}` } }
+  return { active, bar: h('.filters', {}, ideas, selects, reset, count), count: (n, more) => { count.textContent = [n.toLocaleString('fr-FR'), n > 1 ? many : one, more && (n > 1 ? `${more}s` : more)].filter(Boolean).join(' ') } }
 }
 
 /** À l'ouverture des séries : annonce les nouveaux épisodes de celles qu'on a commencées. */
@@ -1274,6 +1358,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   detailsItem = { item, season, drawn, from, back }
   const series = item.kind === 'series'
   const name = cleanName(item.name)
+  const why = !back && state.tab === item.kind && state.views[item.kind]?.similar?.because?.get(from ?? item.key) // titre vu auquel celui-ci ressemble
   const page = h(series ? '.fiche.series' : '.fiche')
   const keep = focus ?? (document.activeElement.dataset.id === 'lucky' ? 'lucky' : 'main') // on peut enchaîner les films sans bouger
   root.replaceChildren(page)
@@ -1328,6 +1413,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     const about = [
       h('h1', {}, several ? film.title : name.title),
       h('.chips', {}, !several && name.tags.map(t => h('b.chip.strong', {}, t)), chips.filter(Boolean).map(t => h('b.chip', {}, t)), details?.genre && h('span', {}, details.genre)),
+      why && h('p.because', {}, `Parce que vous avez vu « ${why} »`),
       !series && viewing(item), !series && versionBar(details), !series && actions,
       details?.plot && plot(details.plot),
       !series && details?.director && h('p.muted.clip', {}, `Réalisation : ${details.director}`),
@@ -1719,6 +1805,7 @@ addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !state || document.querySelector('dialog[open]') || (e.target.matches?.('input') && e.target.value)) return
   e.preventDefault() // sinon ce même appui refermerait la question qui s'ouvre
   if (detailsItem) leaveDetails()
+  else if (state.views[state.tab]?.similar) document.querySelector('.catalog')?.unlook()
   else if (state.tab !== 'home') showTab('home')
   else askQuit()
 })

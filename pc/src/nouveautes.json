@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.37",
+    "changes": [
+      "« Déjà vus » : le bouton « Films similaires » remplace « Surprends-moi ». Il propose des films jamais vus qui ressemblent à ceux que vous avez regardés : même genre, même saga, mêmes acteurs.",
+      "« Déjà vues » : même chose pour les séries, avec « Séries similaires ».",
+      "« D'autres idées » relance la recherche, et la fiche indique à quel titre déjà vu celui-ci ressemble."
+    ]
+  },
+  {
     "version": "1.36",
     "changes": [
       "« Déjà vus » et « Déjà vues » : plus aucune limite, toutes vos séries déjà vues sont retrouvées dès la première ouverture de la page Séries.",
