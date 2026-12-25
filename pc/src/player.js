@@ -255,8 +255,8 @@ class Player extends EventEmitter {
     if (this.mpv !== mpv || this.current !== current || this.panel.opened) return
     const now = Date.now()
     const waiting = Boolean(loading || buffering || this.failed)
-    health.sample(now, { bytes: cache?.['raw-input-rate'] ?? 0, skipped: skipped ?? 0 })
-    if (health.asks(now, waiting)) this.online().catch(() => null).then(ms => health.answered(ms))
+    health.sample(now, { bytes: cache?.['raw-input-rate'] ?? 0, skipped: skipped ?? 0, waiting })
+    if (health.asks(now, waiting)) this.online().catch(() => null).then(ms => health.answered(ms, Date.now()))
     this.infos.show(health.lines(now, { width: video?.w, height: video?.h, fps, ready, waiting }))
   }
 
@@ -319,7 +319,7 @@ class Player extends EventEmitter {
         break
       case 'log-message': {
         const code = /HTTP error (\d{3})/.exec(m.text)?.[1]
-        if (code) this.httpError = Number(code)
+        if (code) { this.httpError = Number(code); if (this.live) this.health.refused(this.httpError) }
         // Un film muet sans explication ferait chercher la panne du côté des enceintes.
         if (m.prefix === 'ad' && /Failed to initialize a decoder/.test(m.text)) this.message("Le son de cette vidéo est dans un format que l'app ne sait pas lire.")
         break

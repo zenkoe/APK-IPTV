@@ -29,16 +29,25 @@ class Health {
   constructor() { this.open(0) }
 
   /** Nouvelle chaîne. */
-  open(now) { Object.assign(this, { openedAt: now, cuts: 0, last: null, samples: [], skips: null, net: null, askedAt: -Infinity }) }
+  open(now) { Object.assign(this, { openedAt: now, cuts: 0, last: null, samples: [], skips: null, net: null, askedAt: -Infinity, code: null, started: false, running: false }) }
 
-  /** L'image ou le son se sont arrêtés, ou la chaîne a été relancée. */
+  /** L'image ou le son se sont arrêtés, ou la chaîne a été relancée. Plusieurs essais de suite ne font qu'une coupure. */
   cut(now) {
-    if (this.last === null || now - this.last > SAME) this.cuts++
+    if (!this.started) return
+    if (this.last === null || (this.running && now - this.last > SAME)) {
+      this.cuts++
+      Object.assign(this, { net: null, code: null, askedAt: -Infinity })
+    }
     this.last = now
+    this.running = false
   }
 
-  /** @param bytes octets reçus par seconde ; @param skipped images sautées depuis l'ouverture du flux */
-  sample(now, { bytes, skipped }) {
+  /** Le serveur a répondu par une erreur : inutile de chercher ailleurs. */
+  refused(code) { this.code = code }
+
+  /** @param bytes octets reçus par seconde ; @param skipped images sautées depuis l'ouverture du flux ; @param waiting la chaîne charge ou a échoué */
+  sample(now, { bytes, skipped, waiting = false }) {
+    if (!waiting) this.started = this.running = true
     const lost = this.skips === null || skipped < this.skips ? 0 : skipped - this.skips // une relance repart de zéro
     this.skips = skipped
     this.samples = [...this.samples.filter(s => now - s.now < WINDOW), { now, bytes, lost }]
@@ -47,20 +56,26 @@ class Health {
   /** Un souci en ce moment, ou il y a peu. `waiting` : la chaîne charge ou a échoué. */
   troubled(now, waiting) { return (this.last !== null && now - this.last < RECENT) || (waiting && now - this.openedAt > SLOW_START) }
 
-  /** Faut-il vérifier Internet maintenant ? Le résultat va dans net(). */
+  /** Faut-il vérifier Internet maintenant ? Le résultat va dans answered(). Une fois la chaîne repartie, ce qu'on savait suffit. */
   asks(now, waiting) {
-    if (!this.troubled(now, waiting) || now - this.askedAt < CHECK) return false
+    if (this.code || !this.troubled(now, waiting) || (!waiting && this.net) || now - this.askedAt < CHECK) return false
     this.askedAt = now
     return true
   }
 
   /** @param ms temps de réponse d'un site connu, null s'il n'a pas répondu */
-  answered(ms) { this.net = ms === null ? 'coupé' : ms > SLOW ? 'lent' : 'bon' }
+  answered(ms, now) {
+    // La chaîne arrive : ce n'est pas Internet qui est coupé, seulement ce site.
+    if (ms === null && this.samples.some(s => now - s.now < 4_000 && s.bytes > 0)) return
+    this.net = ms === null ? 'coupé' : ms > SLOW ? 'lent' : 'bon'
+  }
 
   /** Ce qui se passe : [texte, vrai si tout va bien]. */
   verdict(now, waiting) {
+    if (this.code && waiting) return [`Le serveur refuse la chaîne (erreur ${this.code})`, false]
     if (this.troubled(now, waiting)) {
-      return [(waiting ? NOW : AFTER)[this.net] ?? "Vérification d'Internet…", false]
+      if (this.code) return [`C'est reparti : le serveur l'avait refusée (erreur ${this.code})`, false]
+      return [(waiting ? NOW : AFTER)[this.net] ?? (waiting ? "Vérification d'Internet…" : "C'est reparti"), false]
     }
     if (waiting) return ['Ouverture…', true]
     if (this.samples.reduce((sum, s) => sum + s.lost, 0) > SKIPPED) return ['Cet appareil peine avec cette qualité', false]
