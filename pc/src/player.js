@@ -204,17 +204,20 @@ class Player extends EventEmitter {
   async look() {
     const { mpv, current, url } = this
     if (!mpv?.alive || !this.live || this.failed) return
-    // Ouverte, mais aucune image ne vient : mieux vaut le son seul que rien.
-    if (!this.watch.played && this.opened && Date.now() - this.loadedAt > NO_IMAGE) {
+    const get = name => mpv.command('get_property', name).catch(() => null)
+    const [sound, ready] = await Promise.all([get('audio-pts'), get('demuxer-cache-duration')])
+    if (this.mpv !== mpv || this.current !== current || this.url !== url || this.failed) return
+    // Ouverte, de quoi jouer, mais aucune image ne vient : mieux vaut le son seul que rien.
+    if (!this.watch.played && this.opened && ready >= 5 && Date.now() - this.loadedAt > NO_IMAGE) {
       this.opened = false
       mpv.send('set_property', 'vid', 'no')
       this.message("Cette chaîne n'envoie que le son pour le moment.")
     }
-    if (this.controls.state.loading) return
-    const { paused, buffering, cached } = this.controls.state
-    const sound = await mpv.command('get_property', 'audio-pts').catch(() => null)
-    if (this.mpv !== mpv || this.current !== current || this.url !== url || this.controls.state.loading) return
-    const wrong = this.watch.tick(Date.now(), { image: this.time, sound, data: cached, waiting: Boolean(buffering), paused: Boolean(paused) })
+    const { loading, paused, buffering, cached } = this.controls.state
+    if (loading) return
+    // Le HLS arrive par morceaux de plusieurs secondes.
+    const silent = /\.ts$/.test(url) ? undefined : 12_000
+    const wrong = this.watch.tick(Date.now(), { image: this.time, sound, data: cached, waiting: Boolean(buffering), paused: Boolean(paused), silent })
     if (wrong === 'serveur') this.recover()
     else if (wrong === 'image') {
       // Encore figée après une première relance : la carte graphique ou ce format sont peut-être en cause.

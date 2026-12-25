@@ -4,6 +4,8 @@
 
 /** Image arrêtée alors que le son continue. */
 const FROZEN = 3_000
+/** Avancée du son pendant ce temps, en secondes : moins, c'est l'ordinateur qui est à la peine, relancer n'y changerait rien. */
+const HEARD = 2
 /** Plus rien ne vient du serveur. */
 const SILENT = 5_000
 /** Chargement sans fin, même si des données arrivent : réserve la plus longue et de la marge. */
@@ -25,9 +27,9 @@ class LiveWatch {
 
   /**
    * À appeler régulièrement avec la position de l'image, celle du son et la fin de ce qui est chargé, en secondes.
-   * Rend ce qui a décroché, 'image' ou 'serveur', ou null.
+   * `silent` : silence du serveur à partir duquel on n'attend plus. Rend ce qui a décroché, 'image' ou 'serveur', ou null.
    */
-  tick(now, { image, sound, data, waiting = false, paused = false }) {
+  tick(now, { image, sound, data, waiting = false, paused = false, silent = SILENT }) {
     const moved = image !== this.image
     if (moved) { this.played ||= this.image !== null; this.image = image; this.imageAt = now; this.heard = sound }
     if (sound !== this.sound) { this.sound = sound; this.soundAt = now }
@@ -36,14 +38,14 @@ class LiveWatch {
     if (waiting) {
       this.waitingAt ??= now
       Object.assign(this, { imageAt: now, soundAt: now, smoothAt: now, heard: sound })
-      return now - this.dataAt >= SILENT || now - this.waitingAt >= STUCK ? 'serveur' : null
+      return now - this.dataAt >= silent || now - this.waitingAt >= STUCK ? 'serveur' : null
     }
     this.waitingAt = null
     if (now - this.imageAt >= 1_000) this.smoothAt = now
     if (now - this.smoothAt >= HEALTHY) this.tries = 0
     if (now - this.imageAt < FROZEN) return null
-    if (now - this.soundAt >= FROZEN) return 'serveur'
-    if (this.tries >= TRIES) return null
+    if (now - this.soundAt >= SILENT) return 'serveur'
+    if (this.tries >= TRIES || Math.abs(sound - this.heard) < HEARD) return null
     this.tries++
     return 'image'
   }

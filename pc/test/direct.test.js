@@ -25,6 +25,10 @@ test('direct : image figée pendant que le son continue', () => {
   assert.deepEqual(live(14, s => ({ image: Math.min(s, 10), sound: s, data: s + 2 })), [[13, 'image']])
 })
 
+test('direct : un ordinateur à la peine n\'est pas pris pour une image figée', () => {
+  assert.deepEqual(live(60, s => ({ image: Math.floor(s / 4), sound: s / 7, data: 20 })), [])
+})
+
 test('direct : une image fixe pour de bon n\'est relancée que deux fois, puis à nouveau si la chaîne a remarché', () => {
   const watch = new LiveWatch(), radio = from => s => ({ image: Math.min(s, from + 2), sound: s, data: s + 2 })
   watch.open(0)
