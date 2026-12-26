@@ -1,0 +1,336 @@
+[
+ { "name": "Star Wars", "starts": ["star wars","guerre des etoiles"], "films": [
+  [1893,199905,"1 star wars|guerre des etoiles 1|star wars 1|the phantom menace|+the phantom menace|+la menace fantome|+1 star wars"],
+  [1894,200205,"attaque des clones|guerre des etoiles 2|guerres des etoiles 2|star wars 2|attack of the clones|+attack of the clones|+l attaque des clones|+attaque des clones|+guerres des etoiles 2"],
+  [12180,200808,"the clone wars|guerre des clones|+the clone wars|+clone wars|+guerre des clones|+la guerre des clones"],
+  [1895,200505,"star wars 3|revanche des sith|revenge of the sith|+revenge of the sith|+la revanche des sith|+revanche des sith"],
+  [348350,201805,"solo a star wars story|solo une histoire de star wars|+solo a star wars story|+solo une histoire de star wars"],
+  [330459,201612,"rogue one|rogue one a star wars story|+rogue one|+rogue one a star wars story"],
+  [11,197705,"star wars|guerre des etoiles|guerre des etoiles 4|star wars 4|un nouvel espoir|a new hope|+star wars|+guerre des etoiles|+a new hope|+un nouvel espoir"],
+  [1891,198005,"the empire strikes back|star wars 5|empire strikes back|empire contre attaque|+the empire strikes back|+l empire contre attaque|+empire strikes back|+empire contre attaque"],
+  [1892,198305,"return of the jedi|retour du jedi|star wars 6|+return of the jedi|+le retour du jedi|+the return of the jedi|+retour du jedi"],
+  [1228710,202605,"the mandalorian grogu|mandalorian grogu|+the mandalorian grogu|+mandalorian grogu"],
+  [140607,201512,"reveil de la force|force awakens|star wars 7|the force awakens|+the force awakens|+le reveil de la force|+reveil de la force|+force awakens|+tfa"],
+  [181808,201712,"star wars 8|last jedi|the last jedi|+the last jedi|+les derniers jedi|+last jedi"],
+  [181812,201912,"star wars 9|rise of skywalker|the rise of skywalker|+the rise of skywalker|+l ascension de skywalker|+rise of skywalker"]
+ ] },
+ { "name": "Univers Marvel", "starts": ["captain america","iron man","thor","avengers","marvel","marvel s","gardiens de galaxie","gardiens de la galaxie","guardians of the galaxy","ant man","spider man","doctor strange","black panther","deadpool","hulk"], "films": [
+  [1771,201107,"capitaine america le 1 vengeur|the first avenger captain america|captain america 1|first avenger|the first avenger|+the first avenger|+first avenger|+capitaine america le 1 vengeur|+the first avenger captain america"],
+  [299537,201903,"captain marvel|+captain marvel"],
+  [1726,200804,"iron man|+iron man"],
+  [10138,201004,"iron man 2"],
+  [1724,200806,"the incredible hulk|incroyable hulk|incredible hulk|+the incredible hulk|+incroyable hulk|+incredible hulk"],
+  [10195,201104,"thor|+thor"],
+  [24428,201205,"=the avengers|avengers|+the avengers|+avengers|+assemble|+avengers assemble"],
+  [68721,201304,"iron man 3"],
+  [76338,201310,"the dark world|thor 2|+the dark world|+le monde des tenebres"],
+  [100402,201403,"captain america 2|+the winter soldier|+le soldat de l hiver"],
+  [118340,201407,"guardians of the galaxy|gardiens de la galaxie|gotg 1|guardians of the galaxy 1|+guardians of the galaxy|+gardiens de la galaxie|+gotg 1"],
+  [283995,201704,"guardians of the galaxy 2|gardiens de la galaxie 2|gotg 2|+gotg 2"],
+  [99861,201504,"age of ultron|the avengers 2|the avengers age of ultron|the avengers2|+age of ultron|+l ere d ultron|+the avengers 2|+the avengers age of ultron|+the avengers2"],
+  [102899,201507,"ant man|+ant man"],
+  [271110,201604,"civil war|captain america 3|the avengers2 5|+civil war|+the avengers2 5"],
+  [497698,202107,"black widow|+black widow"],
+  [284054,201802,"black panther|panthere noire|+black panther|+panthere noire"],
+  [315635,201706,"+homecoming"],
+  [284052,201607,"doctor strange|docteur strange|dr strange|+doctor strange|+docteur strange|+dr strange"],
+  [284053,201707,"thor 3|+ragnarok"],
+  [363088,201807,"ant man 2|+the wasp|+la guepe"],
+  [299536,201804,"avengers 3|+infinity war|+infinity war 1"],
+  [299534,201904,"avengers 4|+endgame|+infinity war 2|+phase finale"],
+  [566525,202109,"shang chi the legend of the ten rings|shang chi la legende des dix anneaux|shang chi|+shang chi the legend of the ten rings|+shang chi la legende des dix anneaux|+shang chi"],
+  [429617,201906,"+far from home|+loin des siens"],
+  [524434,202111,"eternals|eternels|+eternals|+eternels"],
+  [634649,202112,"no way home|+no way home|+sans retour"],
+  [453395,202205,"docteur strange dans le multivers de la folie|doctor strange 2|+in the multiverse of madness|+docteur strange dans le multivers de la folie"],
+  [505642,202211,"black panther 2|+wakanda forever"],
+  [616037,202207,"thor 4|+love thunder"],
+  [640146,202302,"ant man 3|+the wasp quantumania|+la guepe quantumania|+the wasp 3"],
+  [447365,202304,"guardians of the galaxy 3|gardiens de la galaxie 3|gotg 3|+gotg 3"],
+  [609681,202311,"the marvels|captain marvel 2|+the marvels|+captain marvel 2"],
+  [533535,202407,"deadpool wolverine|deadpool 3"],
+  [822119,202502,"captain america 4|+brave new world|+new world order"],
+  [986056,202505,"thunderbolts|the new avengers|thunderbolts the new avengers|+thunderbolts|+the new avengers|+thunderbolts the new avengers"],
+  [617126,202507,"the fantastic four first steps|fantastic four|the fantastic four|fantastic 4|fantastic four first steps|the fantastic 4|the fantastic 4 first steps|fantastic 4 first steps|4 fantastiques premiers pas|quatre fantastiques premiers pas|4 fantastiques first steps|+the fantastic four first steps|+fantastic four|+the fantastic four|+fantastic 4|+fantastic four first steps|+the fantastic 4|+the fantastic 4 first steps|+fantastic 4 first steps|+4 fantastiques premiers pas|+quatre fantastiques premiers pas|+4 fantastiques first steps"],
+  [969681,202607,"spider man|spider man 4|+brand new day|+spider man"],
+  [1003596,202612,"the kang dynasty|+doomsday|+the kang dynasty|+avengers 5|+avengers doomsday"]
+ ] },
+ { "name": "X-Men", "starts": ["10 men","wolverine","deadpool"], "films": [
+  [49538,201105,"+first class|+le commencement|+classe"],
+  [127585,201405,"days of future past|+days of future past|+jours d un avenir passe"],
+  [2080,200904,"+origins wolverine"],
+  [246655,201605,"+apocalypse"],
+  [320288,201906,"dark phoenix|+dark phoenix"],
+  [36657,200007,"10 men|+10 men"],
+  [36658,200305,"x2|10 men 2|+x2|+united"],
+  [36668,200605,"10 men 3|+the last stand|+l affrontement final|+l engagement ultime"],
+  [76170,201307,"the wolverine|+the wolverine|+le combat de l immortel"],
+  [293660,201602,"deadpool|+deadpool|+origins deadpool"],
+  [383498,201805,"deadpool 2|+two"],
+  [340102,202008,"the new mutants|nouveaux mutants|new mutants|+the new mutants|+nouveaux mutants|+new mutants"],
+  [263115,201702,"logan|logan noir|the wolverine 3|wolverine 3|+logan|+logan noir|+the wolverine 3"]
+ ] },
+ { "name": "Univers DC", "starts": ["wonder woman","aquaman","shazam","batman","superman","suicide squad","justice league","dc"], "films": [
+  [297762,201706,"=wonder woman|+wonder woman"],
+  [464052,202012,"wonder woman 1984|wonder woman 2"],
+  [49521,201306,"man of steel|the man of steel|+man of steel|+the man of steel"],
+  [209112,201603,"+superman dawn of justice|+superman l aube de la justice|+superman|+vs superman"],
+  [297761,201608,"suicide squad|+suicide squad"],
+  [141052,201711,"justice league|the justice league one|+justice league|+the justice league one"],
+  [297802,201811,"aquaman|+aquaman"],
+  [287947,201904,"shazam|+shazam"],
+  [495764,202002,"birds of prey|birds of prey the fantabulous emancipation of one harley quinn|birds of prey la fantabuleuse histoire de harley quinn|harley quinn birds of prey|+birds of prey|+birds of prey the fantabulous emancipation of one harley quinn|+birds of prey la fantabuleuse histoire de harley quinn|+harley quinn birds of prey"],
+  [436969,202107,"the suicide squad|suicide squad 2|+the suicide squad"],
+  [436270,202210,"black adam|+black adam"],
+  [594767,202303,"shazam 2|+fury of the gods|+la rage des dieux"],
+  [298618,202306,"the flash|+the flash"],
+  [572802,202312,"+the lost kingdom|+le royaume perdu"]
+ ] },
+ { "name": "Fast and Furious", "starts": ["fast furious","fast the furious","furious"], "films": [
+  [9799,200106,"the fast the furious|=fast furious|fast the furious|rapides dangereux|+the fast the furious|+fast furious|+fast the furious|+rapides dangereux"],
+  [584,200306,"2 fast 2 furious|the fast the furious 2|+2 fast 2 furious|+the fast the furious 2"],
+  [13804,200903,"=fast furious|fast furious 4|rapides dangereux 4|+fast furious|+brazil racers|+rapides dangereux 4"],
+  [51497,201104,"fast five|fast furious 5|fast 5|+fast five|+rio heist|+fast 5"],
+  [82992,201305,"fast furious 6|f f 6|fast six|+f f 6|+fast six"],
+  [9615,200606,"the fast the furious tokyo drift|fast the furious 3|fast furious 3|rapides dangereux tokyo drift|the fast furious tokyo drift|the fast the furious 3|+the fast the furious tokyo drift|+tokyo drift|+rapides dangereux tokyo drift|+the fast furious tokyo drift|+the fast the furious 3"],
+  [168259,201503,"furious 7|fast furious 7|fast the furious 7|+furious 7|+seven"],
+  [337339,201704,"the fate of the furious|fast furious 8|f8 of the furious|fast 8|fate of the furious|furious 8|+the fate of the furious|+f8 of the furious|+fast 8|+fate of the furious"],
+  [384018,201908,"hobbs shaw|+presents hobbs shaw|+presents|+hobbs shaw"],
+  [385128,202106,"f9|fast furious 9|furious 9|the fast the furious 9|f9 the fast saga|fast 9|+f9|+the fast the furious 9|+f9 the fast saga|+fast 9"],
+  [385687,202305,"fast 10|fast furious 10|rapides 10|+fast 10|+rapides 10"]
+ ] },
+ { "name": "La Terre du Milieu", "starts": ["seigneur des anneaux","hobbit","the lord of the rings","the hobbit","lord of the rings"], "films": [
+  [839033,202412,"+the war of the rohirrim|+la guerre des rohirrim"],
+  [49051,201211,"an unexpected journey|+an unexpected journey|+un voyage inattendu"],
+  [57158,201312,"the desolation of smaug|+the desolation of smaug|+la desolation de smaug"],
+  [122917,201412,"the hobbit 3|+the battle of the five armies|+la bataille des cinq armees"],
+  [120,200112,"communaute de l anneau|the fellowship of the ring|fellowship of the ring|+the fellowship of the ring|+la communaute de l anneau|+communaute de l anneau|+la communaute de l anneau le|+fellowship of the ring"],
+  [121,200212,"deux tours|the two towers|two towers|+the two towers|+les deux tours|+deux tours|+two towers"],
+  [122,200312,"retour du roi|return of the king|+the return of the king|+le retour du roi|+retour du roi|+return of the king"]
+ ] },
+ { "name": "Le monde des sorciers", "starts": ["harry potter","animaux fantastiques","fantastic beasts"], "films": [
+  [259316,201611,"animaux fantastiques|+where to find them|+animaux fantastiques"],
+  [338952,201811,"fantastic beasts 2|animaux fantastiques 2|+the crimes of grindelwald|+les crimes de grindelwald|+two"],
+  [338953,202204,"fantastic beasts 3|+the secrets of dumbledore|+les secrets de dumbledore"],
+  [671,200111,"+the philosopher s stone|+a l ecole des sorciers|+the sorcerer s stone"],
+  [672,200211,"+the chamber of secrets|+la chambre des secrets"],
+  [673,200405,"+the prisoner of azkaban|+le prisonnier d azkaban"],
+  [674,200511,"+the goblet of fire|+la coupe de feu"],
+  [675,200706,"+the order of the phoenix|+l ordre du phenix"],
+  [767,200907,"+the half blood prince|+le prince de sang mele"],
+  [12444,201011,"harry potter les reliques de la mort 1|harry potter 7|harry potter 7 1|+the deathly hallows 1|+the deathly hallows"],
+  [12445,201107,"harry potter les reliques de la mort 2|harry potter 7 2|+the deathly hallows 2"]
+ ] },
+ { "name": "Alien", "starts": ["alien"], "films": [
+  [70981,201205,"prometheus|+prometheus|+prequel"],
+  [126889,201705,"prometheus 2|+covenant|+prometheus 2"],
+  [348,197905,"alien|etranger le huitieme passager|+alien|+le huitieme passager|+etranger le huitieme passager"],
+  [945961,202408,"+romulus"],
+  [679,198607,"aliens|aliens le retour|+aliens|+aliens le retour"],
+  [8077,199205,"alien 3"],
+  [8078,199711,"alien 4|+resurrection|+la resurrection"]
+ ] },
+ { "name": "Predator", "starts": ["predator"], "films": [
+  [766507,202207,"prey|+prey"],
+  [106,198706,"predator|+predator"],
+  [169,199011,"predator 2"],
+  [34851,201007,"predators|+predators"],
+  [346910,201809,"the predator|+the predator"],
+  [1242898,202511,"+badlands"]
+ ] },
+ { "name": "Indiana Jones", "starts": ["indiana jones"], "films": [
+  [87,198405,"temple of doom|+the temple of doom|+le temple maudit|+temple of doom"],
+  [85,198106,"raiders of the lost ark|aventuriers de l arche perdue|+raiders of the lost ark|+aventuriers de l arche perdue|+les aventuriers de l arche perdue|+les aventurires de l arche perdue|+the raiders of the lost ark"],
+  [89,198905,"the last crusade|last crusade|+the last crusade|+la derniere croisade|+last crusade"],
+  [217,200805,"indiana jones 4|henry jones trois|kingdom of the crystal skull|+the kingdom of the crystal skull|+le royaume du crane de cristal|+henry jones trois|+la cite des dieux|+kingdom of the crystal skull"],
+  [335977,202305,"dial of destiny|indiana jones 5|+the dial of destiny|+le cadran de la destinee|+dial of destiny"]
+ ] },
+ { "name": "Hunger Games", "starts": ["hunger games","the hunger games"], "films": [
+  [695721,202311,"the ballad of songbirds snakes|+the ballad of songbirds snakes|+la ballade du serpent de l oiseau chanteur"],
+  [1300968,202610,"+sunrise on the reaping|+lever de soleil sur la moisson"],
+  [70160,201203,"the hunger games|hunger games|+the hunger games|+le film|+hunger games"],
+  [101299,201311,"+catching fire|+l embrasement"],
+  [131631,201411,"hunger games la revolte 1|mockingjay 1|hunger games 3 la revolte 1|+mockingjay 1"],
+  [131634,201511,"hunger games la revolte 2|mockingjay 2|hunger games la revolte derniere|hunger games 4 la revolte 2|+mockingjay 2"]
+ ] },
+ { "name": "Conjuring", "starts": ["conjuring","the conjuring","annabelle","nonne"], "films": [
+  [439079,201809,"the nun|nonne|+the nun|+nonne"],
+  [396422,201708,"annabelle 2|annabelle 2 la creation du mal|annabelle la creation du mal|+creation"],
+  [968051,202309,"the nun 2|the nun two|nonne 2|religieuse 2|+the nun 2|+la malediction de sainte lucie|+the nun two|+religieuse 2"],
+  [250546,201410,"annabelle|+annabelle"],
+  [138843,201306,"the conjuring|+the conjuring|+les dossiers warren"],
+  [521029,201906,"annabelle 3|+comes home|+la maison du mal|+three"],
+  [480414,201904,"the curse of la llorona|malediction de la dame blanche|the curse of the weeping woman|+the curse of la llorona|+malediction de la dame blanche|+the curse of the weeping woman"],
+  [259693,201606,"the conjuring 2|conjuring 2 le cas enfield|conjuring le cas enfield|conjuring 2|+the enfield poltergeist|+le poltergeist d enfield|+the enfield case"],
+  [423108,202106,"conjuration sous l emprise du diable|conjuring 3|+the devil made me do it|+sous l emprise du diable|+conjuration sous l emprise du diable"],
+  [1038392,202509,"the conjuring 4|conjuring 4|+last rites|+l heure du jugement"]
+ ] },
+ { "name": "Insidious", "starts": ["insidious"], "films": [
+  [280092,201506,"insidious 3"],
+  [406563,201801,"insidious 4|+the last key|+la derniere cle|+last key"],
+  [49018,201009,"insidious|+insidious"],
+  [91586,201309,"insidious 2"],
+  [614479,202306,"insidious 5|+the red door|+fear the dark"]
+ ] },
+ { "name": "Saw", "starts": ["saw"], "films": [
+  [176,200401,"saw|the saw|+saw|+the saw"],
+  [951491,202309,"saw 10"],
+  [215,200510,"saw 2|decadence 2|+decadence 2"],
+  [214,200610,"saw 3|decadence 3|+decadence 3"],
+  [663,200710,"saw 4|decadence 4|+decadence 4|+un nouveau jeu des nouveaux pieges les memes regles"],
+  [11917,200810,"saw 5|decadence 5|+decadence 5|+vous pensiez vraiment que c etait fini"],
+  [22804,200910,"saw 6|decadence 6|decandence 6|+decadence 6|+decandence 6|+le jeu revient aux origines"],
+  [41439,201010,"saw 7|+3d|+3d final|+the final"],
+  [298250,201710,"jigsaw|+jigsaw|+legacy"],
+  [602734,202105,"=spiral|spirale l heritage de saw|spiral from the book of saw|saw 9|+spiral|+spirale l heritage de saw|+spiral from the book of saw"]
+ ] },
+ { "name": "Destination finale", "starts": ["destination finale","destination ultime","final destination"], "films": [
+  [55779,201108,"final destination 5|destination finale 5"],
+  [9532,200003,"final destination|destination finale|+final destination|+destination finale"],
+  [9358,200301,"final destination 2|destination finale 2"],
+  [9286,200602,"final destination 3|destination finale 3|destination ultime 3"],
+  [19912,200908,"the final destination|destination finale 4|final destination 4|destination ultime 4|destination ultime|+the final destination|+destination ultime"],
+  [574475,202505,"final destination 6|+bloodlines"]
+ ] },
+ { "name": "Paranormal Activity", "starts": ["paranormal activity"], "films": [
+  [72571,201110,"paranormal activity 3"],
+  [41436,201010,"paranormal activity 2|activite paranormale 2|+activite paranormale 2"],
+  [23827,200710,"paranormal activity|+paranormal activity"],
+  [82990,201210,"paranormal activity 4"],
+  [227348,201401,"+the marked ones"],
+  [146301,201510,"paranormal activity 5 ghost dimension|paranormal activity ghost dimension|+the ghost dimension"]
+ ] },
+ { "name": "American Nightmare", "starts": ["american nightmare","the purge"], "films": [
+  [442249,201807,"the first purge|1 purge|first purge|purge the island|the 1 purge|american nightmare 4|+the first purge|+les origines|+1 purge|+first purge|+purge the island|+the 1 purge|+the island"],
+  [158015,201305,"=the purge|=american nightmare|+the purge|+american nightmare"],
+  [238636,201407,"purge anarchy|american nightmare 2|+anarchy|+purge anarchy"],
+  [316727,201609,"american nightmare 3|american nightmare 3 elections|american nightmare elections|+election year"],
+  [602223,202107,"the forever purge|american nightmare 5|+the forever purge|+sans limites"]
+ ] },
+ { "name": "La Malédiction", "starts": ["malediction","omen"], "films": [
+  [437342,202404,"the first omen|+the first omen|+l origine"],
+  [794,197606,"=the omen|=malediction|+the omen|+malediction"],
+  [10766,197806,"damien omen 2|damien la malediction 2|+damien omen 2|+damien la malediction 2"],
+  [10768,198103,"the final conflict|+the final conflict|+finale"]
+ ] },
+ { "name": "Underworld", "starts": ["underworld"], "films": [
+  [12437,200901,"monde infernal la revolte des lycans|+rise of the lycans|+le soulevement des lycans|+monde infernal la revolte des lycans"],
+  [277,200309,"underworld|monde infernal|+underworld|+monde infernal"],
+  [834,200601,"monde infernal evolution|+evolution|+monde infernal evolution"],
+  [52520,201201,"monde infernal l eveil|+awakening|+nouvelle ere|+monde infernal l eveil"],
+  [346672,201601,"blood wars|blood wars 3d|underworld 5|+blood wars|+blood wars 3d|+5 3d"]
+ ] },
+ { "name": "Transformers", "starts": ["transformers"], "films": [
+  [424783,201812,"bumblebee|bumblebee the movie|the bumblebee movie|transformers 6|+bumblebee|+bumblebee the movie|+the bumblebee movie|+universe bumblebee"],
+  [667538,202306,"+rise of the beasts"],
+  [1858,200706,"transformers|+transformers|+le film|+movie"],
+  [8373,200906,"revenge of the fallen|transformers 2|tf rotf|+revenge of the fallen|+la revanche|+la revanche des dechus|+rotf|+tf rotf"],
+  [38356,201106,"+dark of the moon|+la face cachee de la lune|+dark of the moon 3d"],
+  [91314,201406,"transformers 4|+age of extinction|+l age de l extinction|+l ere de l extinction"],
+  [335988,201706,"the last knight|transformers 5|+the last knight|+le dernier chevalier"]
+ ] },
+ { "name": "Moi, moche et méchant", "starts": ["moi moche mechant","minions","despicable me"], "films": [
+  [211672,201507,"minions|+minions"],
+  [438148,202206,"minions 2|+the rise of gru|+il etait une fois gru"],
+  [20352,201006,"despicable me|moi moche mechant|detestable moi|+despicable me|+moi moche mechant|+detestable moi"],
+  [93456,201306,"despicable me 2|moi moche mechant 2|detestable moi 2|+detestable moi 2"],
+  [324852,201706,"despicable me 3|moi moche mechant 3|despicable m3|+despicable m3|+three"],
+  [519182,202407,"despicable me 4|moi moche mechant 4|detestable moi 4|+detestable moi 4"]
+ ] },
+ { "name": "Monstres et Cie", "starts": ["monstres"], "films": [
+  [62211,201306,"monsters university|universite des monstres|+monsters university|+academy|+universite des monstres|+cie 2"],
+  [585,200110,"monsters inc|monstre compagnie|+monsters inc|+cie|+inc|+monstre compagnie|+compagnie"]
+ ] },
+ { "name": "Kingsman", "starts": ["kingsman"], "films": [
+  [476669,202112,"the king s man|the king s man 1 mission|+the king s man|+mission|+the king s man 1 mission|+first agent|+the great game"],
+  [207703,201410,"kingsman 1|kingsmen film|kingsmen the secret service|the secret service 2015 film|the secret service film|+the secret service|+services secrets|+film|+kingsmen film|+kingsmen the secret service|+the secret service 2015 film|+the secret service film"],
+  [343668,201709,"kingsman 2|kingsmen 2|kingsmen the golden circle|the golden circle film|+the golden circle|+le cercle d or|+film|+golden circle|+the secret service 2|+kingsmen 2|+kingsmen the golden circle|+the golden circle film"]
+ ] },
+ { "name": "John Wick", "starts": ["john wick"], "films": [
+  [245891,201410,"john wick|john wick 1|+john wick"],
+  [324552,201702,"john wick 2|+two"],
+  [458156,201905,"+parabellum"],
+  [541671,202506,"=ballerina|from the world of john wick ballerina|+ballerina|+from the world of john wick ballerina"],
+  [603692,202303,"john wick 4"]
+ ] },
+ { "name": "Sans un bruit", "starts": ["sans un bruit","a quiet place"], "films": [
+  [762441,202406,"+day one|+jour 1"],
+  [447332,201804,"a quiet place|sans un bruit|+a quiet place|+sans un bruit"],
+  [520763,202003,"a quiet place 2|sans un bruit 2"]
+ ] },
+ { "name": "Mad Max", "starts": ["mad max"], "films": [
+  [9659,197904,"mad max|bolides hurlants|matiere hurlante|+mad max|+bolides hurlants|+matiere hurlante"],
+  [8810,198112,"mad max 2|the road warrior|+le defi|+the road warrior"],
+  [9355,198507,"mad max 3|+beyond thunderdome|+au dela du dome du tonnerre"],
+  [786892,202405,"furiosa a mad max saga|furiosa|mad max 5|furiosa une saga mad max|+furiosa a mad max saga|+furiosa|+furiosa une saga mad max"],
+  [76341,201505,"fury road|mad max 4|+fury road"]
+ ] },
+ { "name": "Hannibal Lecter", "starts": ["hannibal lecter"], "films": [
+  [1248,200702,"hannibal rising|origines du mal|+hannibal rising|+les origines du mal|+origines du mal"],
+  [9533,200209,"red dragon|dragon rouge|+red dragon|+dragon rouge"],
+  [274,199101,"the silence of the lambs|silence des agneaux|silence of the lambs|+the silence of the lambs|+silence des agneaux|+silence of the lambs"],
+  [9740,200102,"=hannibal|+hannibal"]
+ ] },
+ { "name": "Star Trek", "starts": ["star trek"], "films": [
+  [13475,200905,"=star trek|star trek 11|star trek 2009|+star trek|+xi|+the future begins"],
+  [54138,201304,"suite non nommee de star trek|star trek 12|+into darkness|+sequel|+xii|+suite non nommee de star trek"],
+  [188927,201607,"star trek 13|star trek sans limites|+beyond|+xiii"],
+  [152,197912,"star trek 1|+the motion picture|+le film"],
+  [154,198206,"star trek 2|the wrath of khan|+the wrath of khan|+la colere de khan"],
+  [157,198406,"the search for spock|star trek 3|+the search for spock|+a la recherche de spock"],
+  [168,198611,"star trek 4|the voyage home|+the voyage home|+retour sur terre"],
+  [172,198906,"the final frontier|star trek 5|+the final frontier|+l ultime frontiere"],
+  [174,199112,"star trek 6|the undiscovered country|+the undiscovered country|+terre inconnue"],
+  [193,199411,"star trek 7|+generations"],
+  [199,199611,"first contact|st fc|star trek 8|+first contact|+contact|+st fc"],
+  [200,199812,"star trek 9|st 1|+insurrection|+st 1"],
+  [201,200212,"star trek 10|st n|+nemesis|+st n"]
+ ] },
+ { "name": "Godzilla et Kong", "starts": ["godzilla","kong"], "films": [
+  [293167,201703,"skull island|+skull island|+skull island 3d"],
+  [124905,201405,"=godzilla|+godzilla"],
+  [373571,201905,"godzilla 2|+king of the monsters|+roi des monstres"],
+  [399566,202103,"king kong vs godzilla|+vs kong|+king kong vs godzilla"],
+  [823464,202403,"gvk 2|+kong the new empire|+kong le nouvel empire|+vs kong 2|+gvk 2"]
+ ] },
+ { "name": "X", "starts": [], "films": [
+  [949423,202209,"pearl|+pearl"],
+  [760104,202203,"10 a sexy horror story|=10|+10 a sexy horror story"],
+  [1023922,202407,"maxxxine|+maxxxine"]
+ ] },
+ { "name": "Esther", "starts": ["esther"], "films": [
+  [760161,202207,"orphan first kill|esther 2|+orphan first kill|+les origines"],
+  [21208,200907,"orphan|esther|+orphan|+esther"]
+ ] },
+ { "name": "The Thing", "starts": [], "films": [
+  [60935,201110,"=the thing|+the thing"],
+  [1091,198206,"=the thing|+the thing"]
+ ] },
+ { "name": "Ouija", "starts": ["ouija"], "films": [
+  [335796,201610,"ouija 2|ouija les origines|ouija 2 les origines|+origin of evil"],
+  [242512,201410,"ouija|+ouija"]
+ ] },
+ { "name": "Le Roi lion", "starts": [], "films": [
+  [762509,202412,"mufasa the lion king|mufasa le roi lion|+mufasa the lion king|+mufasa le roi lion"],
+  [420818,201907,"=the lion king|=roi lion|lion king|+the lion king|+roi lion|+lion king"]
+ ] },
+ { "name": "Infernal Affairs", "starts": ["infernal affairs"], "films": [
+  [11647,200310,"infernal affairs 2"],
+  [10775,200212,"infernal affairs|+infernal affairs"],
+  [14310,200312,"infernal affairs 3"]
+ ] },
+ { "name": "Tremors", "starts": ["tremors"], "films": [
+  [10891,200412,"+the legend begins|+la legende commence"],
+  [9362,199001,"tremors|+tremors"],
+  [11069,199604,"tremors 2|+aftershocks|+les dents de la terre"],
+  [10829,200112,"+back to perfection|+le retour"],
+  [339530,201512,"+bloodlines|+bloodline"],
+  [496704,201805,"tremors 6|+a cold day in hell"],
+  [670266,202012,"+shrieker island"]
+ ] },
+ { "name": "Cube", "starts": ["cube"], "films": [
+  [438,200412,"+zero"],
+  [431,199712,"=cube|+cube"],
+  [437,200204,"cube 2|cube² hypercube|cube2 hypercube|+hypercube|+cube² hypercube|+cube2 hypercube"]
+ ] }
+]

@@ -122,7 +122,7 @@ function overview() {
   const reminders = store.reminders(session.accountId)
   return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), newWorks: store.actorNews(session.accountId).unopened, numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, tastes, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
-    grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
+    grouped: store.data.grouped !== false, storyOrder: Boolean(store.data.storyOrder), quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
     startLast: Boolean(store.data.startLast), atLogin: startup.on, senior: senior(), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
 }
 
@@ -440,6 +440,9 @@ const handlers = {
   setGrouped: on => store.set('grouped', Boolean(on)),
   /** Qualité de la dernière version choisie sur une fiche : c'est elle qu'on proposera d'abord. */
   setQuality: quality => store.set('quality', String(quality)),
+  sagas: () => require('./sagas.json'),
+  /** Les sagas connues dans l'ordre de l'histoire plutôt que dans celui des sorties. */
+  setStoryOrder: on => store.set('storyOrder', Boolean(on)),
   /** Minutes sans rien toucher avant l'écran de veille ; 0 : jamais. */
   setRest: minutes => store.set('rest', Number(minutes) || 0),
   setIntro: choice => store.set('intro', ['mute', 'off'].includes(choice) ? choice : 'sound'),

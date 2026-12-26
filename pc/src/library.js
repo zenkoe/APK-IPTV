@@ -1,4 +1,5 @@
 'use strict'
+const { categoryLabels } = require('./ui/categories')
 
 /** Catalogue tel que réglé par l'utilisateur : catégories choisies en tête, catégories masquées retirées avec leurs titres. */
 function arrange({ categories, items }, { pinned = [], hidden = [] } = {}) {
@@ -27,11 +28,12 @@ function sortReminders(reminders, now) {
  * Listes proposées dans le lecteur : celle qu'on regarde, mes chaînes (numérotées puis favorites), tout, puis chaque catégorie.
  * La liste qu'on regarde n'est ajoutée que si aucune autre ne lui correspond. `index` : liste à montrer d'abord.
  */
-function channelLists(playing, current, mine, { categories, items }) {
+function channelLists(playing, current, mine, { categories, all, items }) {
   const lists = [{ title: 'Mes chaînes', items: mine }, { title: 'Toutes les chaînes', items }]
   const groups = new Map(categories.map(c => [c.id, []]))
   for (const item of items) groups.get(item.category)?.push(item)
-  for (const c of categories) lists.push({ title: c.name, items: groups.get(c.id) })
+  const labels = categoryLabels(all ?? categories)
+  for (const c of categories) lists.push({ title: labels.get(c.id), items: groups.get(c.id) })
   const filled = lists.filter(l => l.items.length)
   const same = filled.findIndex(l => l.items.length === playing.length && l.items.every((item, i) => item.key === playing[i].key))
   if (same >= 0) return { lists: filled, index: same }

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.44",
+    "changes": [
+      "Sagas dans l'ordre de l'histoire : sur la fiche d'un film, la rangée « Dans la même saga » peut suivre le récit au lieu des dates de sortie. Star Wars, Marvel, Harry Potter, Fast and Furious… 37 sagas en tout.",
+      "Chaque film y porte son numéro, et celui que vous regardez est repéré par « Ce film ». Votre choix est gardé pour les autres sagas.",
+      "Catégories plus claires : « |FR| NOUVEAUTE 2026 » devient « Nouveautés 2026 ». Partout dans l'application : menus, EPG, liste des chaînes du lecteur et « Organiser »."
+    ]
+  },
+  {
     "version": "1.43",
     "changes": [
       "Séries : la fiche dit si la série est terminée (« Terminée en 2013 ») ou si une suite arrive (« Saison 3 annoncée »). Rien ne s'affiche quand ce n'est pas sûr.",

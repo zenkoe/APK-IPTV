@@ -267,9 +267,19 @@ async function prepare(user) {
   for (const kind of ['movie', 'series', 'live']) {
     await catalogOf(kind).then(sorted, () => {})
     if (state !== user) return
+    if (kind === 'movie' && sagaTable && films()) placesIn(films(), sagaTable) // long la première fois sur un grand catalogue
     if (kind === 'series') drawCounts()
   }
 }
+
+/** Noms à montrer pour les catégories, calculés une fois par liste (voir categories.js). */
+const labelled = new WeakMap()
+function labelsOf(all) {
+  if (!labelled.has(all)) labelled.set(all, categoryLabels(all))
+  return labelled.get(all)
+}
+/** Les catégories affichées, avec leur nom à montrer. */
+const shownCategories = catalog => catalog.categories.map(c => ({ id: c.id, name: labelsOf(catalog.all).get(c.id) }))
 
 /** Titres par catégorie et choix des filtres, calculés une fois par catalogue. */
 const sortedCatalogs = new WeakMap()
@@ -289,6 +299,11 @@ function sorted(catalog) {
 /** Films ou séries du catalogue, une fois celui-ci reçu : { films, of }. */
 const indexOf = kind => (kind !== 'live' && catalogs[kind] ? sorted(catalogs[kind].catalog).films : null)
 const films = () => indexOf('movie')
+/** Sagas dont on connaît l'histoire (voir sagas.js) ; null tant qu'elles ne sont pas lues. */
+let sagaTable = null
+api.sagas().then(list => { sagaTable = readSagas(list) }, () => {})
+/** La saga d'un film dans l'ordre des sorties et dans celui de l'histoire ; null si on ne la connaît pas. */
+const sagaLine = item => (sagaTable && item.kind === 'movie' && films() ? storyline(item, films(), sagaTable, state.user.quality) : null)
 /** Un titre avec toutes ses versions, d'après la clé de l'une d'elles ; rien si on préfère une affiche par version. */
 const titleOf = key => (key && state.user.grouped && indexOf(key.split(':')[0])?.of.get(key)) || null
 /** Toutes les versions d'un titre ; lui seul s'il n'en a pas d'autre. */
@@ -598,7 +613,9 @@ async function showTab(tab, from = null) {
 }
 
 /** Réglage des catégories : en premier, masquées. S'applique à la fermeture. */
-function organize(kind, all) {
+function organize(kind, categories) {
+  const labels = labelsOf(categories)
+  const all = categories.map(c => ({ id: c.id, name: labels.get(c.id), plain: plain(`${labels.get(c.id)} ${c.name}`) })) // « FR » trouve toujours « |FR| ACTION »
   const saved = state.user.categories[kind] ?? {}
   const known = new Set(all.map(c => c.id))
   let pinned = (saved.pinned ?? []).filter(id => known.has(id))
@@ -676,7 +693,7 @@ function catalogPage(kind, catalog, place) {
   const { byCategory, choices, counts } = sorted(catalog)
   const categories = [
     { id: '#all', name: 'Tout' }, { id: '#fav', name: 'Favoris' }, { id: '#recent', name: 'Vus récemment' },
-    ...(senior() ? [] : kind === 'series' ? [{ id: '#todo', name: 'Séries à finir' }] : []), ...(SEEN[kind] && !senior() ? [{ id: '#seen', name: SEEN[kind] }] : []), ...catalog.categories,
+    ...(senior() ? [] : kind === 'series' ? [{ id: '#todo', name: 'Séries à finir' }] : []), ...(SEEN[kind] && !senior() ? [{ id: '#seen', name: SEEN[kind] }] : []), ...shownCategories(catalog),
   ]
   if (!categories.some(c => c.id === view.category)) view.category = '#all'
   if (view.similar && !view.similar.items) view.similar = null // recherche interrompue
@@ -907,7 +924,8 @@ async function alikeTo(item, details, wanted) {
   const names = Object.fromEntries(catalog.all.map(c => [c.id, c.name]))
   const abroad = isForeign(item.name, names[item.category])
   if (!suitable([item], { names, started: () => false, foreign: () => false, everywhere: true }).length) return []
-  const family = new Set([...allOf(item), ...(kind === 'movie' ? saga(item, films(), state.user.quality) : [])].map(i => i.key))
+  const others = kind === 'movie' ? [...saga(item, films(), state.user.quality), ...(sagaLine(item)?.released ?? [])] : []
+  const family = new Set([...allOf(item), ...others.flatMap(allOf)].map(i => i.key))
   const started = begun(kind)
   const pool = offered(kind, catalog, abroad).items.filter(i => !family.has(i.key) && !started(i))
   sheets.set(item.key, sheetOf(details, item))
@@ -1275,7 +1293,7 @@ function guidePage(catalog) {
   const x = ms => (ms - start) / MINUTE * GUIDE.perMinute
   const width = x(end)
   const select = h('select', { 'aria-label': 'Catégorie' },
-    [{ id: '#all', name: 'Toutes les chaînes' }, { id: '#fav', name: 'Favoris' }, ...catalog.categories]
+    [{ id: '#all', name: 'Toutes les chaînes' }, { id: '#fav', name: 'Favoris' }, ...shownCategories(catalog)]
       .map(c => h('option', { value: c.id, selected: c.id === view.category }, c.name)))
   const times = h('.g-times', { style: `width:${width}px` },
     Array.from({ length: GUIDE.hours * 2 }, (_, i) => h('span', { style: `left:${i * 30 * GUIDE.perMinute}px` }, hour(start + i * 30 * MINUTE))))
@@ -1797,23 +1815,53 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     }))
   }
 
-  /** Les autres films de la même saga. */
-  const sagaRow = () => titleRow('Dans la même saga', films() ? saga(item, films(), state.user.quality) : [])
+  /** Les films de la même saga ; pour les plus connues, dans l'ordre des sorties ou dans celui de l'histoire, au choix. */
+  function sagaRow() {
+    const line = sagaLine(item)
+    if (!line) return titleRow('Dans la même saga', films() ? saga(item, films(), state.user.quality) : [])
+    const label = `Dans la même saga\u00A0: ${line.name}`
+    if (!line.story) return titleRow(label, line.released.filter(i => i.key !== item.key))
+    const row = titleRow(label, line.released)
+    const list = row.querySelector('.saga-list')
+    const show = () => {
+      const story = state.user.storyOrder
+      list.replaceChildren(...(story ? [...line.story, ...line.loose] : line.released).map((i, n) => titleCard(i, story && n < line.story.length ? n + 1 : null)))
+      for (const b of orders.children) b.setAttribute('aria-pressed', String((b.dataset.id === 'story') === story))
+      // Sa place dans la saga d'abord, avec les films d'avant et d'après.
+      requestAnimationFrame(() => {
+        const mine = list.querySelector('.here')
+        if (!list.contains(document.activeElement)) list.scrollLeft = mine.offsetLeft - (list.clientWidth - mine.offsetWidth) / 2
+      })
+    }
+    const order = (id, text) => h('button.pill', { 'data-id': id, onclick: () => {
+      state.user.storyOrder = id === 'story'
+      api.setStoryOrder(state.user.storyOrder).catch(() => {})
+      show()
+    } }, text)
+    const orders = h('.choices', { role: 'group', 'aria-label': 'Ordre des films' }, order('released', 'Ordre de sortie'), order('story', "Ordre de l'histoire"))
+    row.querySelector('h2').replaceWith(h('.saga-head', {}, h('h2', {}, label), orders))
+    show()
+    return row
+  }
 
   /** Rangée d'affiches vers d'autres fiches ; `Échap` ramène ici. */
-  function titleRow(label, list) {
-    return list.length > 0 && h('.saga', {}, h('h2', {}, label), h('.saga-list', {}, list.map(i => {
-      const here = detailsItem
-      return redrawn(h('button.saga-film', { 'data-id': `saga:${i.key}`, onclick: () => showDetails(i, { back: here }) }), i, () => {
+  const titleRow = (label, list) => list.length > 0 && h('.saga', {}, h('h2', {}, label), h('.saga-list', {}, list.map(i => titleCard(i))))
+
+  /** @param number place dans l'histoire de la saga */
+  function titleCard(i, number) {
+    const here = detailsItem
+    const same = i.key === item.key
+    const open = () => (same ? page.querySelector('[data-id=main]').focus() : showDetails(i, { back: here }))
+    return redrawn(h(same ? 'button.saga-film.here' : 'button.saga-film', { 'data-id': `saga:${i.key}`, 'aria-current': same ? 'true' : null, onclick: open }), i, () => {
         const film = indexOf(i.kind)?.of.get(i.key)
         const title = film ? film.title : shownName([i])
         const image = poster(imagesOf(i), shownName(film ? film.items : [i]), i.kind)
         const { ratio, watched } = i.kind === 'movie' ? filmProgress(i) : { watched: finished(trackOf(i), state.user.watched) }
         if (watched) image.append(h('.seen', {}, i.kind === 'movie' ? '✓ Vu' : '✓ Vue'))
         else if (ratio) image.append(progressBar(ratio))
-        return [image, h('b', {}, title), h('small.muted', {}, (film || i).year || '')]
-      })
-    })))
+        if (number) image.append(h('.rank', {}, number))
+        return [image, h('b', {}, title), h('small.muted', {}, same ? 'Ce film' : (film || i).year || '')]
+    })
   }
 
   /** Titres semblables : cherchés une fois la fiche affichée, et gardés pour quand on y revient. */

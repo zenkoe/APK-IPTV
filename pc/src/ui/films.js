@@ -44,7 +44,7 @@
     return { language: pick(tags, LANGUAGES), quality: pick(tags, QUALITIES), extras }
   }
 
-  const words = title => flat(title).split(/[^\p{L}\p{N}]+/u).filter(w => w && w !== 'et' && w !== 'and')
+  const words = title => flat(title).replace('³', ' 3').split(/[^\p{L}\p{N}]+/u).filter(w => w && w !== 'et' && w !== 'and')
   /** Le même pour tous les noms d'un titre : « Fast & Furious » et « Fast and Furious ». */
   const titleKey = title => words(title).join(' ')
 
@@ -142,6 +142,11 @@
     return { base, name: strong.length > 1 && strong[1] < 4 ? list.slice(0, strong[1] + 1).join(' ') : null }
   }
 
+  /** Version à proposer d'un autre film de la saga ; rien s'il n'est que dans une autre langue, sauf si `item` l'est aussi. */
+  function sagaVersion(film, item, own, quality) {
+    const one = best(film.items, film.names, quality)
+    return foreign(item.name, own.names[item.category]) || !foreign(one.name, film.names[one.category]) ? one : null
+  }
   /** Les autres films de la saga, du plus ancien au plus récent. */
   function saga(item, index, quality) {
     const film = index.of.get(item.key)
@@ -151,14 +156,13 @@
     const named = name ? index.films.filter(f => f.saga.name === name) : []
     const same = new Set([...index.films.filter(f => f.saga.base === base), ...(named.length > 2 ? named : [])])
     same.delete(film)
-    const abroad = foreign(item.name, film.names[item.category])
-    const list = [...same].map(f => ({ film: f, item: best(f.items, f.names, quality) })).filter(({ film: f, item: i }) => abroad || !foreign(i.name, f.names[i.category]))
+    const list = [...same].map(f => ({ film: f, item: sagaVersion(f, item, film, quality) })).filter(s => s.item)
     const dated = list.every(s => s.film.year)
     return list.sort((a, b) => (dated ? a.film.year - b.film.year : 0) || a.film.title.localeCompare(b.film.title, 'fr', { numeric: true, sensitivity: 'base' }))
       .slice(0, 24).map(s => s.item)
   }
 
-  const films = { readFilm, titleKey, filmIndex, oneEach, versions, posterTags, shownName, sagaOf, saga }
+  const films = { readFilm, titleKey, filmIndex, oneEach, versions, posterTags, shownName, sagaOf, sagaVersion, saga }
   if (typeof module !== 'undefined') module.exports = films
   else Object.assign(globalThis, films)
 }

@@ -1,0 +1,647 @@
+Star Wars : The Clone Wars;2008;Star Wars 3
+Star Wars, épisode I : La Menace fantôme;1999;Star Wars 1
+Star Wars : Episode II - L'Attaque des clones;2002;Star Wars 2
+Star Wars : Episode III - La Revanche des Sith;2005;Star Wars 4
+Solo: A Star Wars Story;2018;Star Wars 5
+Rogue One: A Star Wars Story;2016;Star Wars 6
+Star Wars : Episode IV - Un nouvel espoir;1977;Star Wars 7
+La Guerre des étoiles;1977;Star Wars 7
+Star Wars : Episode V - L'Empire contre-attaque;1980;Star Wars 8
+Star Wars : Episode VI - Le Retour du Jedi;1983;Star Wars 9
+Star Wars : Episode VII - Le Réveil de la Force;2015;Star Wars 11
+Star Wars: Le Réveil de la Force;2015;Star Wars 11
+Star Wars : Episode VIII - Les Derniers Jedi;2017;Star Wars 12
+Star Wars : Les derniers Jedi;2017;Star Wars 12
+Star Wars : Episode IX - L'Ascension de Skywalker;2019;Star Wars 13
+Star Wars: L'Ascension de Skywalker;2019;Star Wars 13
+Star Wars : The Mandalorian and Grogu;2026;Star Wars 10
+Captain America : First Avenger;2011;Univers Marvel 1
+Captain Marvel;2019;Univers Marvel 2
+Iron Man;2008;Univers Marvel 3
+Iron Man 2;2010;Univers Marvel 4
+L'Incroyable Hulk;2008;Univers Marvel 5
+Thor;2011;Univers Marvel 6
+Avengers;2012;Univers Marvel 7
+Iron Man 3;2013;Univers Marvel 8
+Thor : Le Monde des ténèbres;2013;Univers Marvel 9
+Captain America, le soldat de l'hiver;2014;Univers Marvel 10
+Captain America : Le Soldat de l'hiver;2014;Univers Marvel 10
+Les Gardiens de la Galaxie;2014;Univers Marvel 11
+Les Gardiens de la Galaxie Vol. 2;2017;Univers Marvel 12
+Les Gardiens de la Galaxie 2;2017;Univers Marvel 12
+Avengers : L'Ère d'Ultron;2015;Univers Marvel 13
+Ant-Man;2015;Univers Marvel 14
+Captain America : Civil War;2016;Univers Marvel 15
+Black Widow;2021;Univers Marvel 16
+Black Panther;2018;Univers Marvel 17
+Spider-Man : Homecoming;2017;Univers Marvel 18
+Doctor Strange;2016;Univers Marvel 19
+Thor : Ragnarok;2017;Univers Marvel 20
+Ant-Man et la Guêpe;2018;Univers Marvel 21
+Avengers : Infinity War;2018;Univers Marvel 22
+Avengers : Endgame;2019;Univers Marvel 23
+Shang-Chi et la Légende des Dix Anneaux;2021;Univers Marvel 24
+Spider-Man : Far from Home;2019;Univers Marvel 25
+Les Éternels;2021;Univers Marvel 26
+Spider-Man : No Way Home;2021;Univers Marvel 27
+Doctor Strange in the Multiverse of Madness;2022;Univers Marvel 28
+Black Panther : Wakanda Forever;2022;Univers Marvel 29
+Thor : Love and Thunder;2022;Univers Marvel 30
+Ant-Man et la Guêpe : Quantumania;2023;Univers Marvel 31
+Les Gardiens de la Galaxie Volume 3;2023;Univers Marvel 32
+Les Gardiens de la Galaxie : Volume 3;2023;Univers Marvel 32
+The Marvels;2023;Univers Marvel 33
+Deadpool & Wolverine;2024;Univers Marvel 34
+Captain America : Brave New World;2025;Univers Marvel 35
+Thunderbolts*;2025;Univers Marvel 36
+Les 4 Fantastiques : Premiers pas;2025;Univers Marvel 37
+Spider-Man : Brand New Day;2026;Univers Marvel 38
+Avengers : Doomsday;2026;Univers Marvel 39
+X-Men : Le Commencement;2011;X-Men 1
+X-Men : Days of Future Past;2014;X-Men 2
+X-Men Origins : Wolverine;2009;X-Men 3
+X-Men : Apocalypse;2016;X-Men 4
+X-Men : Dark Phoenix;2019;X-Men 5
+X-Men;2000;X-Men 6
+X-Men 2;2003;X-Men 7
+X-Men : L'Affrontement final;2006;X-Men 8
+X-Men 3 : L'Affrontement final;2006;X-Men 8
+Wolverine : Le Combat de l'immortel;2013;X-Men 9
+Deadpool;2016;X-Men 10
+Deadpool 2;2018;X-Men 11
+Les Nouveaux Mutants;2020;X-Men 12
+Logan;2017;X-Men 13
+Wonder Woman;2017;Univers DC 1
+Wonder Woman 1984;2020;Univers DC 2
+Man of Steel;2013;Univers DC 3
+Batman v Superman : L'Aube de la justice;2016;Univers DC 4
+Suicide Squad;2016;Univers DC 5
+Justice League;2017;Univers DC 6
+Aquaman;2018;Univers DC 7
+Shazam!;2019;Univers DC 8
+Birds of Prey et la fantabuleuse histoire de Harley Quinn;2020;Univers DC 9
+Birds of Prey (et la fantabuleuse histoire de Harley Quinn);2020;Univers DC 9
+The Suicide Squad;2021;Univers DC 10
+Black Adam;2022;Univers DC 11
+Shazam! La Rage des dieux;2023;Univers DC 12
+The Flash;2023;Univers DC 13
+Aquaman et le Royaume perdu;2023;Univers DC 14
+Fast and Furious;2001;Fast and Furious 1
+Fast & Furious;2001;Fast and Furious 1
+2 Fast 2 Furious;2003;Fast and Furious 2
+Fast and Furious 4;2009;Fast and Furious 3
+Fast & Furious 5;2011;Fast and Furious 4
+Fast and Furious 6;2013;Fast and Furious 5
+Fast & Furious : Tokyo Drift;2006;Fast and Furious 6
+Fast & Furious 3 : Tokyo Drift;2006;Fast and Furious 6
+Fast & Furious 7;2015;Fast and Furious 7
+Fast & Furious 8;2017;Fast and Furious 8
+Fast & Furious : Hobbs & Shaw;2019;Fast and Furious 9
+Fast & Furious 9;2021;Fast and Furious 10
+Fast & Furious X;2023;Fast and Furious 11
+Le Seigneur des Anneaux : La Guerre des Rohirrim;2024;La Terre du Milieu 1
+Le Hobbit : Un voyage inattendu;2012;La Terre du Milieu 2
+Le Hobbit : La Désolation de Smaug;2013;La Terre du Milieu 3
+Le Hobbit : La Bataille des Cinq Armées;2014;La Terre du Milieu 4
+Le Seigneur des anneaux : La Communauté de l'anneau;2001;La Terre du Milieu 5
+Le Seigneur des anneaux : Les Deux Tours;2002;La Terre du Milieu 6
+Le Seigneur des anneaux : Le Retour du roi;2003;La Terre du Milieu 7
+Les Animaux fantastiques;2016;Le monde des sorciers 1
+Les Animaux fantastiques : Les Crimes de Grindelwald;2018;Le monde des sorciers 2
+Les Animaux fantastiques : Les Secrets de Dumbledore;2022;Le monde des sorciers 3
+Harry Potter à l'école des sorciers;2001;Le monde des sorciers 4
+Harry Potter et la Chambre des secrets;2002;Le monde des sorciers 5
+Harry Potter et le Prisonnier d'Azkaban;2004;Le monde des sorciers 6
+Harry Potter et la Coupe de feu;2005;Le monde des sorciers 7
+Harry Potter et l'Ordre du phénix;2007;Le monde des sorciers 8
+Harry Potter et le Prince de sang-mêlé;2009;Le monde des sorciers 9
+Harry Potter et les Reliques de la mort : 1ère partie;2010;Le monde des sorciers 10
+Harry Potter et les Reliques de la mort - Partie 1;2010;Le monde des sorciers 10
+Harry Potter et les Reliques de la mort : 2ème partie;2011;Le monde des sorciers 11
+Harry Potter et les Reliques de la mort - Partie 2;2011;Le monde des sorciers 11
+Prometheus;2012;Alien 1
+Alien : Covenant;2017;Alien 2
+Alien, le huitième passager;1979;Alien 3
+Alien : Romulus;2024;Alien 4
+Aliens, le retour;1986;Alien 5
+Alien³;1992;Alien 6
+Alien 3;1992;Alien 6
+Alien, la résurrection;1997;Alien 7
+Alien : Resurrection;1997;Alien 7
+Prey;2022;Predator 1
+Predator;1987;Predator 2
+Predator 2;1990;Predator 3
+Predators;2010;Predator 4
+The Predator;2018;Predator 5
+Predator : Badlands;2025;Predator 6
+Indiana Jones et le Temple maudit;1984;Indiana Jones 1
+Les Aventuriers de l'arche perdue;1981;Indiana Jones 2
+Indiana Jones et les Aventuriers de l'arche perdue;1981;Indiana Jones 2
+Indiana Jones et la Dernière Croisade;1989;Indiana Jones 3
+Indiana Jones et le Royaume du crâne de cristal;2008;Indiana Jones 4
+Indiana Jones et le Cadran de la destinée;2023;Indiana Jones 5
+Hunger Games : La Ballade du serpent et de l'oiseau chanteur;2023;Hunger Games 1
+Hunger Games : Lever de soleil sur la moisson;2026;Hunger Games 2
+Hunger Games;2012;Hunger Games 3
+Hunger Games : L'Embrasement;2013;Hunger Games 4
+Hunger Games : La Révolte, 1re partie;2014;Hunger Games 5
+Hunger Games : La Révolte - Partie 1;2014;Hunger Games 5
+Hunger Games - La Révolte : Dernière partie;2015;Hunger Games 6
+Hunger Games : La Révolte, 2e partie;2015;Hunger Games 6
+La Nonne;2018;Conjuring 1
+Annabelle 2 : La Création du mal;2017;Conjuring 2
+La Nonne : La Malédiction de Sainte-Lucie;2023;Conjuring 3
+La Nonne 2 : La Malédiction de Sainte-Lucie;2023;Conjuring 3
+Annabelle;2014;Conjuring 4
+Conjuring : Les Dossiers Warren;2013;Conjuring 5
+Annabelle : La Maison du mal;2019;Conjuring 6
+La Malédiction de la dame blanche;2019;Conjuring 7
+Conjuring 2 : Le Cas Enfield;2016;Conjuring 8
+Conjuring : Sous l'emprise du diable;2021;Conjuring 9
+Conjuring 3 : Sous l'emprise du Diable;2021;Conjuring 9
+Conjuring : L'Heure du jugement;2025;Conjuring 10
+Insidious : Chapitre 3;2015;Insidious 1
+Insidious : La Dernière Clé;2018;Insidious 2
+Insidious;2010;Insidious 3
+Insidious : Chapitre 2;2013;Insidious 4
+Insidious : The Red Door;2023;Insidious 5
+Saw;2004;Saw 1
+Saw X;2023;Saw 2
+Saw 2;2005;Saw 3
+Saw II;2005;Saw 3
+Saw III;2006;Saw 4
+Saw 4;2007;Saw 5
+Saw V;2008;Saw 6
+Saw 6;2009;Saw 7
+Saw 3D : Chapitre final;2010;Saw 8
+Jigsaw;2017;Saw 9
+Spirale : L'Héritage de Saw;2021;Saw 10
+Destination finale 5;2011;Destination finale 1
+Destination finale;2000;Destination finale 2
+Destination finale 2;2003;Destination finale 3
+Destination finale 3;2006;Destination finale 4
+Destination finale 4;2009;Destination finale 5
+Destination finale : Bloodlines;2025;Destination finale 6
+Paranormal Activity 3;2011;Paranormal Activity 1
+Paranormal Activity 2;2010;Paranormal Activity 2
+Paranormal Activity;2009;Paranormal Activity 3
+Paranormal Activity 4;2012;Paranormal Activity 4
+Paranormal Activity : The Marked Ones;2014;Paranormal Activity 5
+Paranormal Activity 5 : Ghost Dimension;2015;Paranormal Activity 6
+American Nightmare 4 : Les Origines;2018;American Nightmare 1
+American Nightmare : Les Origines;2018;American Nightmare 1
+American Nightmare;2013;American Nightmare 2
+American Nightmare 2 : Anarchy;2014;American Nightmare 3
+American Nightmare 3 : Élections;2016;American Nightmare 4
+American Nightmare 5 : Sans limites;2021;American Nightmare 5
+La Malédiction : L'Origine;2024;La Malédiction 1
+La Malédiction;1976;La Malédiction 2
+Damien : La Malédiction 2;1978;La Malédiction 3
+La Malédiction finale;1981;La Malédiction 4
+Underworld 3 : Le Soulèvement des Lycans;2009;Underworld 1
+Underworld;2003;Underworld 2
+Underworld 2 : Évolution;2006;Underworld 3
+Underworld : Nouvelle Ère;2012;Underworld 4
+Underworld : Blood Wars;2016;Underworld 5
+Bumblebee;2018;Transformers 1
+Transformers : Rise of the Beasts;2023;Transformers 2
+Transformers;2007;Transformers 3
+Transformers 2 : La Revanche;2009;Transformers 4
+Transformers 3 : La Face cachée de la Lune;2011;Transformers 5
+Transformers : L'Âge de l'extinction;2014;Transformers 6
+Transformers : The Last Knight;2017;Transformers 7
+Les Minions;2015;Moi, moche et méchant 1
+Les Minions 2 : Il était une fois Gru;2022;Moi, moche et méchant 2
+Moi, moche et méchant;2010;Moi, moche et méchant 3
+Moi, moche et méchant 2;2013;Moi, moche et méchant 4
+Moi, moche et méchant 3;2017;Moi, moche et méchant 5
+Moi, moche et méchant 4;2024;Moi, moche et méchant 6
+Monstres Academy;2013;Monstres et Cie 1
+Monstres & Cie;2001;Monstres et Cie 2
+Monstres et Compagnie;2001;Monstres et Cie 2
+The King's Man : Première Mission;2021;Kingsman 1
+Kingsman : Services secrets;2014;Kingsman 2
+Kingsman : Le Cercle d'or;2017;Kingsman 3
+John Wick;2014;John Wick 1
+John Wick 2;2017;John Wick 2
+John Wick : Chapitre 2;2017;John Wick 2
+John Wick Parabellum;2019;John Wick 3
+John Wick 3 : Parabellum;2019;John Wick 3
+Ballerina;2025;John Wick 4
+John Wick : Chapitre 4;2023;John Wick 5
+Sans un bruit : Jour 1;2024;Sans un bruit 1
+Sans un bruit;2018;Sans un bruit 2
+Sans un bruit 2;2021;Sans un bruit 3
+Mad Max;1979;Mad Max 1
+Mad Max 2 : Le Défi;1981;Mad Max 2
+Mad Max : Au-delà du dôme du tonnerre;1985;Mad Max 3
+Mad Max 3 : Au-delà du dôme du tonnerre;1985;Mad Max 3
+Furiosa : Une saga Mad Max;2024;Mad Max 4
+Mad Max : Fury Road;2015;Mad Max 5
+Hannibal Lecter : Les Origines du mal;2007;Hannibal Lecter 1
+Dragon rouge;2002;Hannibal Lecter 2
+Le Silence des agneaux;1991;Hannibal Lecter 3
+Hannibal;2001;Hannibal Lecter 4
+Star Trek;2009;Star Trek 1
+Star Trek Into Darkness;2013;Star Trek 2
+Star Trek : Sans limites;2016;Star Trek 3
+Star Trek, le film;1979;Star Trek 4
+Star Trek 2 : La Colère de Khan;1982;Star Trek 5
+Star Trek II : La Colère de Khan;1982;Star Trek 5
+Star Trek III : À la recherche de Spock;1984;Star Trek 6
+Star Trek IV : Retour sur Terre;1986;Star Trek 7
+Star Trek V : L'Ultime Frontière;1989;Star Trek 8
+Star Trek VI : Terre inconnue;1991;Star Trek 9
+Star Trek : Générations;1994;Star Trek 10
+Star Trek : Premier Contact;1996;Star Trek 11
+Star Trek : Insurrection;1998;Star Trek 12
+Star Trek : Nemesis;2002;Star Trek 13
+Kong : Skull Island;2017;Godzilla et Kong 1
+Godzilla;2014;Godzilla et Kong 2
+Godzilla 2 : Roi des monstres;2019;Godzilla et Kong 3
+Godzilla : Roi des monstres;2019;Godzilla et Kong 3
+Godzilla vs Kong;2021;Godzilla et Kong 4
+Godzilla x Kong : Le Nouvel Empire;2024;Godzilla et Kong 5
+Pearl;2022;X 1
+X;2022;X 2
+MaXXXine;2024;X 3
+Esther 2 : Les Origines;2022;Esther 1
+Esther : Les Origines;2022;Esther 1
+Esther;2009;Esther 2
+The Thing;2011;The Thing 1
+The Thing;1982;The Thing 2
+Ouija : Les Origines;2016;Ouija 1
+Ouija;2014;Ouija 2
+Mufasa : Le Roi lion;2024;Le Roi lion 1
+Le Roi lion;2019;Le Roi lion 2
+Infernal Affairs II;2003;Infernal Affairs 1
+Infernal Affairs;2002;Infernal Affairs 2
+Infernal Affairs III;2003;Infernal Affairs 3
+Tremors 4 : La légende commence;2004;Tremors 1
+Tremors;1990;Tremors 2
+Tremors 2 : Les Dents de la terre;1996;Tremors 3
+Tremors 3 : Le Retour;2001;Tremors 4
+Tremors 5 : Bloodline;2015;Tremors 5
+Tremors 6 : A Cold Day in Hell;2018;Tremors 6
+Tremors 7 : Shrieker Island;2020;Tremors 7
+Cube Zero;2004;Cube 1
+Cube;1997;Cube 2
+Cube 2 : Hypercube;2002;Cube 3
+Star Wars : The Clone Wars;0;Star Wars 3
+Star Wars, épisode I : La Menace fantôme;0;Star Wars 1
+Star Wars : Episode II - L'Attaque des clones;0;Star Wars 2
+Star Wars : Episode III - La Revanche des Sith;0;Star Wars 4
+Solo: A Star Wars Story;0;Star Wars 5
+Rogue One: A Star Wars Story;0;Star Wars 6
+Star Wars : Episode IV - Un nouvel espoir;0;Star Wars 7
+La Guerre des étoiles;0;Star Wars 7
+Star Wars : Episode V - L'Empire contre-attaque;0;Star Wars 8
+Star Wars : Episode VI - Le Retour du Jedi;0;Star Wars 9
+Star Wars : Episode VII - Le Réveil de la Force;0;Star Wars 11
+Star Wars: Le Réveil de la Force;0;Star Wars 11
+Star Wars : Episode VIII - Les Derniers Jedi;0;Star Wars 12
+Star Wars : Les derniers Jedi;0;Star Wars 12
+Star Wars : Episode IX - L'Ascension de Skywalker;0;Star Wars 13
+Star Wars: L'Ascension de Skywalker;0;Star Wars 13
+Star Wars : The Mandalorian and Grogu;0;Star Wars 10
+Captain America : First Avenger;0;Univers Marvel 1
+Captain Marvel;0;Univers Marvel 2
+Iron Man;0;Univers Marvel 3
+Iron Man 2;0;Univers Marvel 4
+L'Incroyable Hulk;0;Univers Marvel 5
+Thor;0;Univers Marvel 6
+Avengers;0;Univers Marvel 7
+Iron Man 3;0;Univers Marvel 8
+Thor : Le Monde des ténèbres;0;Univers Marvel 9
+Captain America, le soldat de l'hiver;0;Univers Marvel 10
+Captain America : Le Soldat de l'hiver;0;Univers Marvel 10
+Les Gardiens de la Galaxie;0;Univers Marvel 11
+Les Gardiens de la Galaxie Vol. 2;0;Univers Marvel 12
+Les Gardiens de la Galaxie 2;0;Univers Marvel 12
+Avengers : L'Ère d'Ultron;0;Univers Marvel 13
+Ant-Man;0;Univers Marvel 14
+Captain America : Civil War;0;Univers Marvel 15
+Black Widow;0;Univers Marvel 16
+Black Panther;0;Univers Marvel 17
+Spider-Man : Homecoming;0;Univers Marvel 18
+Doctor Strange;0;Univers Marvel 19
+Thor : Ragnarok;0;Univers Marvel 20
+Ant-Man et la Guêpe;0;Univers Marvel 21
+Avengers : Infinity War;0;Univers Marvel 22
+Avengers : Endgame;0;Univers Marvel 23
+Shang-Chi et la Légende des Dix Anneaux;0;Univers Marvel 24
+Spider-Man : Far from Home;0;Univers Marvel 25
+Les Éternels;0;Univers Marvel 26
+Spider-Man : No Way Home;0;Univers Marvel 27
+Doctor Strange in the Multiverse of Madness;0;Univers Marvel 28
+Black Panther : Wakanda Forever;0;Univers Marvel 29
+Thor : Love and Thunder;0;Univers Marvel 30
+Ant-Man et la Guêpe : Quantumania;0;Univers Marvel 31
+Les Gardiens de la Galaxie Volume 3;0;Univers Marvel 32
+Les Gardiens de la Galaxie : Volume 3;0;Univers Marvel 32
+The Marvels;0;Univers Marvel 33
+Deadpool & Wolverine;0;Univers Marvel 34
+Captain America : Brave New World;0;Univers Marvel 35
+Thunderbolts*;0;Univers Marvel 36
+Les 4 Fantastiques : Premiers pas;0;Univers Marvel 37
+Spider-Man : Brand New Day;0;Univers Marvel 38
+Avengers : Doomsday;0;Univers Marvel 39
+X-Men : Le Commencement;0;X-Men 1
+X-Men : Days of Future Past;0;X-Men 2
+X-Men Origins : Wolverine;0;X-Men 3
+X-Men : Apocalypse;0;X-Men 4
+X-Men : Dark Phoenix;0;X-Men 5
+X-Men;0;X-Men 6
+X-Men 2;0;X-Men 7
+X-Men : L'Affrontement final;0;X-Men 8
+X-Men 3 : L'Affrontement final;0;X-Men 8
+Wolverine : Le Combat de l'immortel;0;X-Men 9
+Deadpool;0;X-Men 10
+Deadpool 2;0;X-Men 11
+Les Nouveaux Mutants;0;X-Men 12
+Logan;0;-
+Wonder Woman;0;-
+Wonder Woman 1984;0;Univers DC 2
+Man of Steel;0;Univers DC 3
+Batman v Superman : L'Aube de la justice;0;Univers DC 4
+Suicide Squad;0;Univers DC 5
+Justice League;0;Univers DC 6
+Aquaman;0;Univers DC 7
+Shazam!;0;Univers DC 8
+Birds of Prey et la fantabuleuse histoire de Harley Quinn;0;Univers DC 9
+Birds of Prey (et la fantabuleuse histoire de Harley Quinn);0;Univers DC 9
+The Suicide Squad;0;Univers DC 10
+Black Adam;0;Univers DC 11
+Shazam! La Rage des dieux;0;Univers DC 12
+The Flash;0;Univers DC 13
+Aquaman et le Royaume perdu;0;Univers DC 14
+Fast and Furious;0;-
+Fast & Furious;0;-
+2 Fast 2 Furious;0;Fast and Furious 2
+Fast and Furious 4;0;Fast and Furious 3
+Fast & Furious 5;0;Fast and Furious 4
+Fast and Furious 6;0;Fast and Furious 5
+Fast & Furious : Tokyo Drift;0;Fast and Furious 6
+Fast & Furious 3 : Tokyo Drift;0;Fast and Furious 6
+Fast & Furious 7;0;Fast and Furious 7
+Fast & Furious 8;0;Fast and Furious 8
+Fast & Furious : Hobbs & Shaw;0;Fast and Furious 9
+Fast & Furious 9;0;Fast and Furious 10
+Fast & Furious X;0;Fast and Furious 11
+Le Seigneur des Anneaux : La Guerre des Rohirrim;0;La Terre du Milieu 1
+Le Hobbit : Un voyage inattendu;0;La Terre du Milieu 2
+Le Hobbit : La Désolation de Smaug;0;La Terre du Milieu 3
+Le Hobbit : La Bataille des Cinq Armées;0;La Terre du Milieu 4
+Le Seigneur des anneaux : La Communauté de l'anneau;0;La Terre du Milieu 5
+Le Seigneur des anneaux : Les Deux Tours;0;La Terre du Milieu 6
+Le Seigneur des anneaux : Le Retour du roi;0;La Terre du Milieu 7
+Les Animaux fantastiques;0;Le monde des sorciers 1
+Les Animaux fantastiques : Les Crimes de Grindelwald;0;Le monde des sorciers 2
+Les Animaux fantastiques : Les Secrets de Dumbledore;0;Le monde des sorciers 3
+Harry Potter à l'école des sorciers;0;Le monde des sorciers 4
+Harry Potter et la Chambre des secrets;0;Le monde des sorciers 5
+Harry Potter et le Prisonnier d'Azkaban;0;Le monde des sorciers 6
+Harry Potter et la Coupe de feu;0;Le monde des sorciers 7
+Harry Potter et l'Ordre du phénix;0;Le monde des sorciers 8
+Harry Potter et le Prince de sang-mêlé;0;Le monde des sorciers 9
+Harry Potter et les Reliques de la mort : 1ère partie;0;Le monde des sorciers 10
+Harry Potter et les Reliques de la mort - Partie 1;0;Le monde des sorciers 10
+Harry Potter et les Reliques de la mort : 2ème partie;0;Le monde des sorciers 11
+Harry Potter et les Reliques de la mort - Partie 2;0;Le monde des sorciers 11
+Prometheus;0;Alien 1
+Alien : Covenant;0;Alien 2
+Alien, le huitième passager;0;Alien 3
+Alien : Romulus;0;Alien 4
+Aliens, le retour;0;Alien 5
+Alien³;0;Alien 6
+Alien 3;0;Alien 6
+Alien, la résurrection;0;Alien 7
+Alien : Resurrection;0;Alien 7
+Prey;0;-
+Predator;0;Predator 2
+Predator 2;0;Predator 3
+Predators;0;Predator 4
+The Predator;0;Predator 5
+Predator : Badlands;0;Predator 6
+Indiana Jones et le Temple maudit;0;Indiana Jones 1
+Les Aventuriers de l'arche perdue;0;Indiana Jones 2
+Indiana Jones et les Aventuriers de l'arche perdue;0;Indiana Jones 2
+Indiana Jones et la Dernière Croisade;0;Indiana Jones 3
+Indiana Jones et le Royaume du crâne de cristal;0;Indiana Jones 4
+Indiana Jones et le Cadran de la destinée;0;Indiana Jones 5
+Hunger Games : La Ballade du serpent et de l'oiseau chanteur;0;Hunger Games 1
+Hunger Games : Lever de soleil sur la moisson;0;Hunger Games 2
+Hunger Games;0;Hunger Games 3
+Hunger Games : L'Embrasement;0;Hunger Games 4
+Hunger Games : La Révolte, 1re partie;0;Hunger Games 5
+Hunger Games : La Révolte - Partie 1;0;Hunger Games 5
+Hunger Games - La Révolte : Dernière partie;0;Hunger Games 6
+Hunger Games : La Révolte, 2e partie;0;Hunger Games 6
+La Nonne;0;Conjuring 1
+Annabelle 2 : La Création du mal;0;Conjuring 2
+La Nonne : La Malédiction de Sainte-Lucie;0;Conjuring 3
+La Nonne 2 : La Malédiction de Sainte-Lucie;0;Conjuring 3
+Annabelle;0;Conjuring 4
+Conjuring : Les Dossiers Warren;0;Conjuring 5
+Annabelle : La Maison du mal;0;Conjuring 6
+La Malédiction de la dame blanche;0;Conjuring 7
+Conjuring 2 : Le Cas Enfield;0;Conjuring 8
+Conjuring : Sous l'emprise du diable;0;Conjuring 9
+Conjuring 3 : Sous l'emprise du Diable;0;Conjuring 9
+Conjuring : L'Heure du jugement;0;Conjuring 10
+Insidious : Chapitre 3;0;Insidious 1
+Insidious : La Dernière Clé;0;Insidious 2
+Insidious;0;Insidious 3
+Insidious : Chapitre 2;0;Insidious 4
+Insidious : The Red Door;0;Insidious 5
+Saw;0;Saw 1
+Saw X;0;Saw 2
+Saw 2;0;Saw 3
+Saw II;0;Saw 3
+Saw III;0;Saw 4
+Saw 4;0;Saw 5
+Saw V;0;Saw 6
+Saw 6;0;Saw 7
+Saw 3D : Chapitre final;0;Saw 8
+Jigsaw;0;-
+Spirale : L'Héritage de Saw;0;Saw 10
+Destination finale 5;0;Destination finale 1
+Destination finale;0;Destination finale 2
+Destination finale 2;0;Destination finale 3
+Destination finale 3;0;Destination finale 4
+Destination finale 4;0;Destination finale 5
+Destination finale : Bloodlines;0;Destination finale 6
+Paranormal Activity 3;0;Paranormal Activity 1
+Paranormal Activity 2;0;Paranormal Activity 2
+Paranormal Activity;0;Paranormal Activity 3
+Paranormal Activity 4;0;Paranormal Activity 4
+Paranormal Activity : The Marked Ones;0;Paranormal Activity 5
+Paranormal Activity 5 : Ghost Dimension;0;Paranormal Activity 6
+American Nightmare 4 : Les Origines;0;American Nightmare 1
+American Nightmare : Les Origines;0;American Nightmare 1
+American Nightmare;0;-
+American Nightmare 2 : Anarchy;0;American Nightmare 3
+American Nightmare 3 : Élections;0;American Nightmare 4
+American Nightmare 5 : Sans limites;0;American Nightmare 5
+La Malédiction : L'Origine;0;La Malédiction 1
+La Malédiction;0;-
+Damien : La Malédiction 2;0;La Malédiction 3
+La Malédiction finale;0;La Malédiction 4
+Underworld 3 : Le Soulèvement des Lycans;0;Underworld 1
+Underworld;0;Underworld 2
+Underworld 2 : Évolution;0;Underworld 3
+Underworld : Nouvelle Ère;0;Underworld 4
+Underworld : Blood Wars;0;Underworld 5
+Bumblebee;0;Transformers 1
+Transformers : Rise of the Beasts;0;Transformers 2
+Transformers;0;Transformers 3
+Transformers 2 : La Revanche;0;Transformers 4
+Transformers 3 : La Face cachée de la Lune;0;Transformers 5
+Transformers : L'Âge de l'extinction;0;Transformers 6
+Transformers : The Last Knight;0;Transformers 7
+Les Minions;0;Moi, moche et méchant 1
+Les Minions 2 : Il était une fois Gru;0;Moi, moche et méchant 2
+Moi, moche et méchant;0;Moi, moche et méchant 3
+Moi, moche et méchant 2;0;Moi, moche et méchant 4
+Moi, moche et méchant 3;0;Moi, moche et méchant 5
+Moi, moche et méchant 4;0;Moi, moche et méchant 6
+Monstres Academy;0;Monstres et Cie 1
+Monstres & Cie;0;Monstres et Cie 2
+Monstres et Compagnie;0;Monstres et Cie 2
+The King's Man : Première Mission;0;Kingsman 1
+Kingsman : Services secrets;0;Kingsman 2
+Kingsman : Le Cercle d'or;0;Kingsman 3
+John Wick;0;John Wick 1
+John Wick 2;0;John Wick 2
+John Wick : Chapitre 2;0;John Wick 2
+John Wick Parabellum;0;John Wick 3
+John Wick 3 : Parabellum;0;John Wick 3
+Ballerina;0;-
+John Wick : Chapitre 4;0;John Wick 5
+Sans un bruit : Jour 1;0;Sans un bruit 1
+Sans un bruit;0;Sans un bruit 2
+Sans un bruit 2;0;Sans un bruit 3
+Mad Max;0;Mad Max 1
+Mad Max 2 : Le Défi;0;Mad Max 2
+Mad Max : Au-delà du dôme du tonnerre;0;Mad Max 3
+Mad Max 3 : Au-delà du dôme du tonnerre;0;Mad Max 3
+Furiosa : Une saga Mad Max;0;Mad Max 4
+Mad Max : Fury Road;0;Mad Max 5
+Hannibal Lecter : Les Origines du mal;0;Hannibal Lecter 1
+Dragon rouge;0;Hannibal Lecter 2
+Le Silence des agneaux;0;Hannibal Lecter 3
+Hannibal;0;-
+Star Trek;0;-
+Star Trek Into Darkness;0;Star Trek 2
+Star Trek : Sans limites;0;Star Trek 3
+Star Trek, le film;0;Star Trek 4
+Star Trek 2 : La Colère de Khan;0;Star Trek 5
+Star Trek II : La Colère de Khan;0;Star Trek 5
+Star Trek III : À la recherche de Spock;0;Star Trek 6
+Star Trek IV : Retour sur Terre;0;Star Trek 7
+Star Trek V : L'Ultime Frontière;0;Star Trek 8
+Star Trek VI : Terre inconnue;0;Star Trek 9
+Star Trek : Générations;0;Star Trek 10
+Star Trek : Premier Contact;0;Star Trek 11
+Star Trek : Insurrection;0;Star Trek 12
+Star Trek : Nemesis;0;Star Trek 13
+Kong : Skull Island;0;Godzilla et Kong 1
+Godzilla;0;-
+Godzilla 2 : Roi des monstres;0;Godzilla et Kong 3
+Godzilla : Roi des monstres;0;Godzilla et Kong 3
+Godzilla vs Kong;0;Godzilla et Kong 4
+Godzilla x Kong : Le Nouvel Empire;0;Godzilla et Kong 5
+Pearl;0;-
+X;0;-
+MaXXXine;0;X 3
+Esther 2 : Les Origines;0;Esther 1
+Esther : Les Origines;0;Esther 1
+Esther;0;Esther 2
+The Thing;0;-
+Ouija : Les Origines;0;Ouija 1
+Ouija;0;Ouija 2
+Mufasa : Le Roi lion;0;Le Roi lion 1
+Le Roi lion;0;-
+Infernal Affairs II;0;Infernal Affairs 1
+Infernal Affairs;0;Infernal Affairs 2
+Infernal Affairs III;0;Infernal Affairs 3
+Tremors 4 : La légende commence;0;Tremors 1
+Tremors;0;Tremors 2
+Tremors 2 : Les Dents de la terre;0;Tremors 3
+Tremors 3 : Le Retour;0;Tremors 4
+Tremors 5 : Bloodline;0;Tremors 5
+Tremors 6 : A Cold Day in Hell;0;Tremors 6
+Tremors 7 : Shrieker Island;0;Tremors 7
+Cube Zero;0;Cube 1
+Cube;0;-
+Cube 2 : Hypercube;0;Cube 3
+Prey;2019;-
+Pearl;2016;-
+X;1981;-
+Ballerina;2023;-
+Ballerina;2016;-
+Le Roi lion;1994;-
+The Thing;1951;-
+Thor : God of Thunder;2022;-
+Hulk;2003;-
+Spider-Man;2002;-
+Spider-Man 2;2004;-
+Spider-Man 3;2007;-
+The Amazing Spider-Man;2012;-
+Batman Begins;2005;-
+Batman;1989;-
+The Batman;2022;-
+Superman;2025;-
+Superman;1978;-
+Godzilla;1998;-
+Godzilla Minus One;2023;-
+Godzilla;1954;-
+Shin Godzilla;2016;-
+King Kong;2005;-
+Alien vs. Predator;2004;-
+Aliens vs. Predator : Requiem;2007;-
+La Malédiction;2006;-
+Cube;2021;-
+Deadpool 3;0;Univers Marvel 34
+Star Wars : Visions;2021;-
+Star Wars : Les Ewoks;1984;-
+Iron Man : Rise of Technovore;2013;-
+Thor;1987;-
+Wonder Woman;2009;-
+Justice League : Dark;2017;-
+Justice League vs Teen Titans;2016;-
+Suicide Squad : Hell to Pay;2018;-
+Zack Snyder's Justice League;2021;-
+Black Panther;1977;-
+The Flash;2014;-
+Esther;1999;-
+Logan Lucky;2017;-
+Predator : Killer of Killers;2025;-
+Solo;2018;-
+Solo;2006;-
+Le Dragon rouge;2002;Hannibal Lecter 2
+Saw 11;2026;-
+Conjuring;2013;-
+Hunger Games 3;0;-
+Black Widow;1987;-
+Minions & Monstres;2026;-
+Les Minions 3;2026;-
+Scream 2;1997;-
+Kong;2017;-
+Transformers One;2024;-
+Transformers : le film;1986;-
+Alien Nation;1988;-
+Alien Autopsy;2006;-
+Retour du roi;1980;-
+Civil War;2024;-
+Le Seigneur des anneaux;1978;-
+Endgame;2019;-
+Infinity War;0;-
+Underworld;1985;-
+Annabelle Ethan;2015;-
+Paranormal Activity : Next of Kin;2021;-
+Insidious : Out of the Further;2026;-
+Eternals;2021;Univers Marvel 26
+Avengers;1998;-
+Avengers Grimm;2015;-
+Avengers Confidential : La Veuve Noire et Le Punisher;2014;-
