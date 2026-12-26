@@ -77,6 +77,13 @@ nav svg { width: 34px; height: 34px; color: var(--accent); }
 .art { position: relative; overflow: hidden; background: var(--panel); display: grid; place-items: center; color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; }
 .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--panel); }
 .art span { padding: 6px; overflow-wrap: anywhere; }
+/* Affiche dessinée quand l'image manque ; ses mesures suivent sa largeur, une vignette ne garde que le motif. */
+.dessin { position: absolute; inset: 0; container-type: inline-size; overflow: hidden; padding: 20% 7% 26%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; color: #fff; background: radial-gradient(circle at 88% 4%, #ffffff30, #fff0 52%), linear-gradient(165deg, var(--clair), var(--fonce) 92%); }
+.art.art .dessin svg { position: absolute; right: -14cqw; bottom: -4cqw; width: 84cqw; height: 84cqw; color: #fff; opacity: .11; transform: rotate(-12deg); }
+.dessin i { position: relative; font-style: normal; } .dessin .titre { max-width: 100%; font-size: var(--taille); font-weight: 800; line-height: 1.14; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; text-shadow: 0 1px 8px #0000004d; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.dessin .titre + i { font-size: max(10px, 9cqw); font-weight: 600; color: #ffffffb8; } .dessin .titre + i:empty { display: none; }
+@container (max-width: 76px) { .dessin.dessin > i { display: none; } .art.art .dessin svg { inset: 0; margin: auto; width: 62cqw; height: 62cqw; opacity: .75; transform: none; } }
+.episode .dessin.dessin > i { display: none; } .episode .dessin { container-type: size; padding: 0; } .art.art.art .dessin svg { max-height: 130%; }
 .poster .open { width: 100%; padding: 0; border-radius: 10px; }
 .poster .art { width: 100%; aspect-ratio: 2/3; border-radius: 10px; }
 .poster .open:hover .art { box-shadow: 0 0 0 2px var(--accent); }
@@ -115,6 +122,11 @@ kbd { font: inherit; font-size: 13px; background: var(--high); border-radius: 5p
 .tile { border-radius: 14px; color: #fff; background: #2a292f; border: 1px solid #403d49; font-size: 24px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 0; transition: transform .15s, filter .15s; }
 .tile:hover, .tile:focus-visible { transform: scale(1.025); filter: brightness(1.1); }
 .tile:focus-visible { outline: 3px solid #fff; outline-offset: 0; }
+/* Petit chiffre : ce qui est arrivé depuis la dernière visite. */
+.count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; background: var(--accent); color: #180b33; font-size: 13px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.tile { position: relative; } .tile .count { position: absolute; right: 14px; top: 14px; min-width: 34px; height: 34px; padding: 0 10px; border-radius: 17px; font-size: 18px; } .small .tile .count { right: 8px; top: 8px; min-width: 24px; height: 24px; padding: 0 7px; font-size: 13px; }
+.category .count { flex: none; }
+.face { position: relative; } .face .count { display: grid; position: absolute; left: calc(50% + 28px); top: 8px; max-width: none; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; font-size: 15px; box-shadow: 0 0 0 3px var(--bg, #121116); }
 .tile svg { width: clamp(56px, 9vw, 116px); min-height: 0; color: var(--accent); }
 .tile.live { grid-row: span 2; }
 .tile.live svg { width: clamp(80px, 13vw, 170px); }
@@ -199,6 +211,7 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 
 .progress { height: 5px; border-radius: 3px; background: #ffffff38; overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent); }
 .art .progress { position: absolute; left: 8px; right: 8px; bottom: 8px; background: #000a; box-shadow: 0 0 0 1px #0008; }
+.neuf { position: absolute; left: 6px; top: 6px; padding: 3px 9px; border-radius: 20px; background: #fff; color: #1d1140; font-size: 12px; font-weight: 700; } .seen ~ .neuf { top: 34px; }
 .seen { position: absolute; left: 6px; top: 6px; padding: 3px 9px; border-radius: 20px; background: var(--accent); color: #180b33; font-size: 12px; font-weight: 700; }
 .poster .name.short { height: 1.3em; display: block; white-space: nowrap; text-overflow: ellipsis; } .poster .left { font-size: 12px; line-height: 1.4; color: var(--accent); font-weight: 600; }
 .near { min-width: 0; } .near:empty { display: none; } .ends { font-variant-numeric: tabular-nums; }

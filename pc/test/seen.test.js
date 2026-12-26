@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { seenFilms, seenSeries, seenElsewhere, oneVersion, finished, upNext, toResume, unfinished } = require('../src/ui/seen')
+const { seenFilms, seenSeries, seenElsewhere, oneVersion, finished, upNext, newCount, toResume, unfinished } = require('../src/ui/seen')
 
 test('films déjà vus : le dernier vu en premier, même sans date', () => {
   const films = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, key: `movie:${id}` }))
@@ -21,6 +21,21 @@ test('séries déjà vues : dès un épisode vu, et finies quand tous le sont', 
 
 /** Avancement d'après les épisodes vus, et ceux en cours. */
 const progressOf = (watched, positions = {}) => key => ({ position: positions[key] ?? 0, watched: !positions[key] && Boolean(watched[key]) })
+
+test('petit chiffre : les nouveaux épisodes pas encore vus d\'une série à finir', () => {
+  const serie = { ids: ['1', '2', '3', '4'], codes: ['1-1', '1-2', '2-1', '2-2'], unopened: ['2-1', '2-2'] }
+  const count = (watched, positions, more) => newCount({ ...serie, ...more }, progressOf(Object.fromEntries(watched.map(e => [`episode:${e}`, 1])), positions))
+  assert.equal(count([1, 2]), 2)
+  assert.equal(count([1, 2, 3]), 1)
+  assert.equal(count([1, 2], { 'episode:3': 60 }), 1) // commencé : on l'a trouvé
+  assert.equal(count([1, 2, 3, 4]), 0)
+  assert.equal(count([]), 0) // jamais regardée
+  assert.equal(count([1, 2], {}, { off: true }), 0)
+  assert.equal(count([1, 2], {}, { unopened: [] }), 0)
+  assert.equal(count([1, 2], {}, { unopened: ['2-2', '9-9'] }), 1) // épisode disparu depuis
+  assert.equal(count([1, 2], {}, { also: new Map([['2-1', ['episode:80']]]) }), 1) // vu dans une autre version
+  assert.equal(newCount(undefined, progressOf({})), 0)
+})
 
 test('prochain épisode : celui en cours, sinon celui qui suit le dernier vu', () => {
   const serie = { ids: ['1', '2', '3', '4'], codes: ['1-1', '1-2', '2-1', '2-2'] }

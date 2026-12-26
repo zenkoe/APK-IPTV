@@ -66,6 +66,17 @@ function upNext({ ids, codes, off, also } = {}, progress) {
   return { season, number, left: ids.length - next, ratio: all.filter(p => p.watched).length / ids.length }
 }
 
+/** Combien d'épisodes sont arrivés depuis la dernière ouverture de la fiche, sans compter ceux déjà commencés ou vus. Aucun si la série n'est pas « à finir » : on ne les y trouverait pas. */
+function newCount(entry, progress) {
+  if (!entry?.unopened?.length || !upNext(entry, progress)) return 0
+  return entry.unopened.filter(code => {
+    const i = entry.codes.indexOf(code)
+    if (i < 0 || entry.also?.has(code)) return false
+    const { position, watched } = progress(`episode:${entry.ids[i]}`)
+    return !position && !watched
+  }).length
+}
+
 /**
  * Dernier titre qu'on peut reprendre : un film en cours, ou une série dont il reste un épisode à voir.
  * { item, next, position, ratio }, `next` venant de upNext pour une série ; null s'il n'y en a pas.
@@ -90,4 +101,4 @@ function unfinished(items, episodes, progress, watched, recents) {
     .sort((a, b) => (a.recent === b.recent ? b.seen - a.seen : b.recent - a.recent)).map(e => e.item)
 }
 
-if (typeof module !== 'undefined') module.exports = { seenFilms, seenSeries, seenElsewhere, oneVersion, finished, upNext, toResume, unfinished }
+if (typeof module !== 'undefined') module.exports = { seenFilms, seenSeries, seenElsewhere, oneVersion, finished, upNext, newCount, toResume, unfinished }

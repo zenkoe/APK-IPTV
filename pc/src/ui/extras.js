@@ -168,7 +168,7 @@ function retroPage(year = Math.max(new Date().getFullYear(), ...Object.keys(stat
   const podium = (label, kind) => {
     const [first, ...rest] = data.top[kind]
     return first && h(`section.podium.${kind}`, {}, h('h2', {}, label),
-      h('.first', {}, art(first.image, nameOf(first)), h('div', {}, h('b', {}, nameOf(first)), h('span', {}, spent(first.seconds)), first.episodes > 0 && h('small.muted', {}, many(first.episodes, 'épisode')))),
+      h('.first', {}, kind === 'live' ? art(first.image, nameOf(first)) : poster([first.image], nameOf(first), kind), h('div', {}, h('b', {}, nameOf(first)), h('span', {}, spent(first.seconds)), first.episodes > 0 && h('small.muted', {}, many(first.episodes, 'épisode')))),
       rest.length > 0 && h('ol', { start: 2 }, rest.map(i => h('li', {}, h('span', {}, nameOf(i)), h('small', {}, spent(i.seconds))))))
   }
   const [y, m, d] = data.best.day.split('-').map(Number)

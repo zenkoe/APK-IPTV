@@ -75,8 +75,8 @@ class Store {
     return actors
   }
 
-  /** Titres connus de chaque acteur préféré, pour annoncer les nouveaux : { at, known, pending }. */
-  actorNews(id) { return this.user(id).actorNews ?? { at: 0, known: {}, pending: [] } }
+  /** Titres connus de chaque acteur préféré, pour annoncer les nouveaux : { at, known, pending, unopened }, `unopened` étant ceux qu'on n'est pas encore allé voir. */
+  actorNews(id) { return { at: 0, known: {}, pending: [], unopened: [], ...this.user(id).actorNews } }
 
   setActorNews(id, news) {
     this.user(id).actorNews = news

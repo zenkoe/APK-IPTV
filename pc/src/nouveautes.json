@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.42",
+    "changes": [
+      "Une belle affiche quand il en manque une : le titre et l'année sur un fond de couleur, à la place d'une case grise. Si une autre version du film a une vraie affiche, c'est elle qui s'affiche.",
+      "Un petit chiffre sur « Séries », à l'accueil : le nombre de nouveaux épisodes de vos séries en cours. Retrouvez-les dans « Séries à finir ». Il baisse quand vous ouvrez la fiche ou regardez l'épisode.",
+      "Le même chiffre sur « Mes acteurs » quand un film ou une série arrive avec l'un de vos acteurs préférés."
+    ]
+  },
+  {
     "version": "1.41",
     "changes": [
       "Mode senior, dans Paramètres : un accueil avec quatre grands boutons, tout en plus gros et beaucoup moins de choix à l'écran. Rien n'est perdu : tout revient quand vous le désactivez.",

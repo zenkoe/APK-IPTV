@@ -116,14 +116,14 @@ function overview() {
   const { name, server, username } = session.api.account
   const { favorites, recents, positions, durations = {}, watched = {}, categories = {}, tastes = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, tastes, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
+  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), newWorks: store.actorNews(session.accountId).unopened, numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, tastes, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
     grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
     startLast: Boolean(store.data.startLast), senior: senior(), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
 }
 
 /** Épisodes de chaque série commencée ; `off` : on ne veut plus la suivre. */
-const seriesEpisodes = accountId => Object.fromEntries(Object.entries(store.followed(accountId)).filter(([, e]) => e.ids).map(([id, e]) => [id, { ids: e.ids, codes: followed.codesOf(e), off: Boolean(e.off) }]))
+const seriesEpisodes = accountId => Object.fromEntries(Object.entries(store.followed(accountId)).filter(([, e]) => e.ids).map(([id, e]) => [id, { ids: e.ids, codes: followed.codesOf(e), off: Boolean(e.off), ...(e.unopened?.length && { unopened: e.unopened }) }]))
 
 /** Historique et positions, après un changement. */
 function progress() {
@@ -217,10 +217,12 @@ function follow(item) {
 function seriesToCheck({ accountId }, byId) {
   const known = store.followed(accountId)
   const now = Date.now()
+  const changed = id => Boolean(known[id]) && known[id].modified !== byId.get(id).added
   // Séries regardées avant que l'app ne les suive : on note seulement ce qui existe.
   const seen = [...store.user(accountId).recents.filter(i => i.kind === 'series').map(i => i.id), ...watchedSeries(store.stats(accountId)), ...Object.keys(known)]
   return [...new Set(seen)].filter(id => byId.has(id) && (!known[id] || followed.needsCheck(known[id], byId.get(id), now)))
-    .sort((a, b) => Boolean(known[b]?.ids) - Boolean(known[a]?.ids))
+    // D'abord celles que le serveur vient de modifier.
+    .sort((a, b) => Boolean(known[b]?.ids) - Boolean(known[a]?.ids) || changed(b) - changed(a))
 }
 
 /** Regarde les 60 séries suivantes ; trois demandes à la fois, les échecs attendront la prochaine visite. Il en reste tant que `current.waiting` n'est pas vide. */
@@ -337,9 +339,16 @@ const handlers = {
     const all = store.followed(need().accountId)
     store.setFollowed(need().accountId, Object.fromEntries(ids.filter(id => all[id]).map(id => [id, { ...all[id], pending: [] }])))
   },
+  /** La fiche de ces séries a été ouverte : leurs nouveaux épisodes ne sont plus à compter. */
+  opened(ids) {
+    const { accountId } = need()
+    const all = store.followed(accountId)
+    store.setFollowed(accountId, Object.fromEntries(ids.filter(id => all[id]?.unopened?.length).map(id => [id, { ...all[id], unopened: [] }])))
+    return seriesEpisodes(accountId)
+  },
   unfollow(id) {
     const { accountId } = need()
-    store.setFollowed(accountId, { [id]: { ...store.followed(accountId)[id], off: true, pending: [], fresh: [] } })
+    store.setFollowed(accountId, { [id]: { ...store.followed(accountId)[id], off: true, pending: [], fresh: [], unopened: [] } })
     return seriesEpisodes(accountId)
   },
   /** On la suit de nouveau : la série revient dans « Séries à finir ». */
@@ -374,7 +383,19 @@ const handlers = {
   actorNews: () => store.actorNews(need().accountId),
   /** Attend la liste plus récente, si elle est en train d'arriver. */
   updated: kind => need().catalogs.updated(kind),
-  setActorNews: ({ at, known, pending }) => store.setActorNews(need().accountId, { at, known, pending }),
+  /** Sans `unopened`, les titres qu'on n'est pas encore allé voir restent les mêmes. */
+  setActorNews({ at, known, pending, unopened }) {
+    const { accountId } = need()
+    store.setActorNews(accountId, { at, known, pending, unopened: unopened ?? store.actorNews(accountId).unopened })
+  },
+  /** Ces titres ont été ouverts, ou la page de cet acteur : ils ne sont plus à compter. Rend ceux qui restent. */
+  openedWorks({ keys = [], actor }) {
+    const { accountId } = need()
+    const news = store.actorNews(accountId)
+    const unopened = news.unopened.filter(n => !keys.includes(n.item.key) && !n.actors.includes(actor))
+    store.setActorNews(accountId, { ...news, unopened })
+    return unopened
+  },
   /** Numéro d'une chaîne, ou rien pour le retirer ; renvoie tous les numéros. */
   setNumber(item, number) {
     if (item.kind !== 'live' || (number && !(Number.isInteger(number) && number <= MAX_NUMBER && number > 0))) throw new Error('numéro')

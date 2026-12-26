@@ -1,7 +1,7 @@
 {
   "name": "iptv-player",
   "productName": "Iptv-Zko",
-  "version": "1.41.0",
+  "version": "1.42.0",
   "description": "Lecteur IPTV pour comptes Xtream Codes",
   "author": "Iptv-Zko",
   "private": true,

@@ -69,6 +69,7 @@ const clock = s => (s >= 3600 ? [s / 3600, s / 60 % 60, s % 60] : [s / 60, s % 6
 const spinner = label => h('.center', {}, h('.spinner'), label && h('p', {}, label))
 const failure = (message, retry) => h('.center', {}, h('p', {}, message), h('button.pill.primary', { onclick: retry }, 'Réessayer'))
 
+/** Image, ou son texte si elle manque. */
 function art(url, label) {
   const box = h('.art', {}, h('span', {}, label))
   if (url) {
@@ -78,6 +79,29 @@ function art(url, label) {
   }
   return box
 }
+
+/** Première image qui répond ; s'il n'y en a pas, une affiche dessinée avec le titre (voir posters.js). */
+function poster(urls, name, kind) {
+  const box = h('.art')
+  const [first, ...others] = new Set(urls.filter(Boolean))
+  const show = url => {
+    if (!url) return box.prepend(drawnPoster(name, kind))
+    const img = h('img', { alt: '', loading: 'lazy', onerror: () => { img.remove(); show(others.shift()) } })
+    img.src = url
+    box.prepend(img)
+  }
+  show(first)
+  return box
+}
+function drawnPoster(name, kind) {
+  const { title, year, color, size } = posterOf(name)
+  const [light, dark] = POSTER_COLORS[color]
+  const box = h('.dessin', { 'aria-hidden': 'true' }, icon(kind), h('i.titre', {}, title), h('i', {}, year))
+  box.style.cssText = `--clair: ${light}; --fonce: ${dark}; --taille: ${size}cqw`
+  return box
+}
+/** Les images d'un titre : la sienne, puis celles de ses autres versions. */
+const imagesOf = item => [item.image, ...allOf(item).map(i => i.image)].slice(0, 6)
 
 let toastTimer
 /** @param label bouton à droite du message ; @param action ce qu'il fait */
@@ -164,6 +188,7 @@ let state // {user, tab, query, views:{kind:{category, query, scroll}}, favorite
 function home(user, first) {
   catalogs = {}
   sheets.clear()
+  seeing.clear()
   state = { user, query: '', views: {}, favorites: new Set(user.favorites.map(f => f.key)) }
   dress()
   showTab('home')
@@ -181,7 +206,10 @@ async function greet(user, first) {
   if (first && user.user.startLast) openLast(user.user)
   else announceWorks()
   // Le temps que les listes gardées sur ce PC se remettent à jour.
-  setTimeout(() => watchActors(user).then(found => found && announceWorks(), () => {}), 20_000)
+  setTimeout(() => {
+    watchActors(user).then(found => { if (state === user) drawCounts(); return found && announceWorks() }, () => {})
+    countEpisodes(user)
+  }, 20_000)
 }
 
 const ending = info => { const days = daysLeft(info.expiresAt, Date.now()); return days !== null && days <= EXPIRY_WARNING ? days : null }
@@ -239,6 +267,7 @@ async function prepare(user) {
   for (const kind of ['movie', 'series', 'live']) {
     await catalogOf(kind).then(sorted, () => {})
     if (state !== user) return
+    if (kind === 'series') drawCounts()
   }
 }
 
@@ -293,6 +322,49 @@ function tracked() {
 }
 /** Ce qu'on sait d'une série, quelle que soit la version regardée. */
 const trackOf = item => { const all = tracked(); return all[item.id] ?? all[allOf(item).find(i => all[i.id])?.id] }
+const trackOfSeries = item => (item.kind === 'series' ? trackOf(item) : null)
+/** Nouveaux épisodes de toutes les séries à finir ; les catégories masquées ne comptent pas. */
+function newEpisodeCount() {
+  const fresh = Object.entries(tracked()).filter(([, e]) => e.unopened)
+  const known = fresh.length && catalogs.series && new Set(catalogs.series.catalog.items.map(i => i.id))
+  return fresh.reduce((sum, [id, e]) => sum + (!known || known.has(id) ? newCount(e, progressOf) : 0), 0)
+}
+/** Nouveaux titres d'un acteur préféré, ou de tous, qu'on n'est pas encore allé voir. */
+const newWorksOf = (people = state.user.actors) => state.user.newWorks.filter(n => people.some(p => n.actors.includes(p.name)))
+const seeing = new Set() // nouveaux titres d'un acteur dont on vient d'ouvrir la page : ils y restent signalés
+const isNewWork = items => items.some(i => seeing.has(i.key) || state.user.newWorks.some(n => n.item.key === i.key))
+/** La fiche d'un titre est ouverte : plus rien à y signaler. */
+function openedTitle(item) {
+  const all = allOf(item)
+  all.forEach(i => seeing.delete(i.key))
+  const ids = all.map(i => i.id).filter(id => state.user.episodes[id]?.unopened)
+  if (item.kind === 'series' && ids.length) api.opened(ids).then(episodes => { state.user.episodes = episodes }, () => {})
+  if (isNewWork(all)) api.openedWorks({ keys: all.map(i => i.key) }).then(left => { state.user.newWorks = left }, () => {})
+}
+/** Petit chiffre dans le coin d'un bouton ; rien s'il est nul. */
+function setCount(button, n, title) {
+  if (!button) return
+  button.querySelector('.count')?.remove()
+  button.title = n ? title : ''
+  if (n) button.append(h('b.count', { 'aria-label': title }, n > 99 ? '99+' : n))
+}
+/** Les chiffres de l'accueil, s'il est à l'écran. */
+function drawCounts() {
+  const menu = root.querySelector('.menu')
+  if (!menu || senior()) return
+  const [episodes, works] = [newEpisodeCount(), newWorksOf().length]
+  setCount(menu.querySelector('.tile.series'), episodes, episodes > 1 ? `${episodes} nouveaux épisodes` : '1 nouvel épisode')
+  setCount(menu.querySelector('.tile.actors'), works, works > 1 ? `${works} nouveaux titres avec vos acteurs` : '1 nouveau titre avec vos acteurs')
+}
+/** Cherche les nouveaux épisodes sans attendre qu'on ouvre les séries : à la connexion, puis sur l'accueil une fois par heure au plus. */
+async function countEpisodes(user) {
+  if (state !== user || user.user.senior || Date.now() - (user.counted ?? 0) < 3600_000) return
+  user.counted = Date.now()
+  await api.newEpisodes().catch(() => {})
+  if (state !== user) return
+  await refreshSaved()
+  if (state === user) drawCounts()
+}
 /** Épisodes vus dans une autre version de cette série : leur saison et numéro → leurs clés. */
 const elsewhere = item => seenElsewhere(item.id, allOf(item).map(i => i.id), state.user.episodes, state.user.watched)
 /** Avancement des épisodes d'une série ; ceux qu'on a vus dans une autre version comptent aussi. */
@@ -438,7 +510,7 @@ function resumeTile() {
   const name = `${next ? `S${next.season} É${next.number} · ` : ''}${shownName([item])}`
   box.classList.add('living')
   if (!senior()) box.title = `${name}\nClic droit : relancer tout de suite`
-  box.replaceChildren(art(item.image, icon(TILE_ICONS.recents ?? 'recents')), h('span', {}, h('b', {}, 'Reprendre'), h('small', {}, name), progressBar(ratio)))
+  box.replaceChildren(poster(imagesOf(item), shownName([item]), item.kind), h('span', {}, h('b', {}, 'Reprendre'), h('small', {}, name), progressBar(ratio)))
   if (!senior()) box.addEventListener('contextmenu', e => { e.preventDefault(); box.title = ''; relaunch(item) })
   return box
 }
@@ -499,7 +571,9 @@ async function showTab(tab, from = null) {
   detailsItem = null
   if (tab === 'home') {
     root.replaceChildren(homePage())
+    drawCounts()
     root.querySelector('.tile').focus({ focusVisible: false, preventScroll: true })
+    if (state.counted) countEpisodes(state)
     return announceWorks()
   }
   if (PAGES[tab]) {
@@ -654,6 +728,13 @@ function catalogPage(kind, catalog, place) {
     if (focused) ideas.firstChild?.focus()
   }
 
+  /** Nouveaux épisodes, à côté de « Séries à finir ». */
+  function countTodo() {
+    const i = categories.findIndex(c => c.id === '#todo')
+    if (i < 0) return
+    const n = newEpisodeCount()
+    setCount(buttons[i], n, n > 1 ? `${n} nouveaux épisodes` : '1 nouvel épisode')
+  }
   const inSeen = () => view.category === '#seen' && !view.query.trim()
   const inTodo = () => view.category === '#todo' && !view.query.trim()
   /** Met à la place de la liste des titres jamais vus, qui ressemblent à ceux qu'on a vus. */
@@ -688,6 +769,7 @@ function catalogPage(kind, catalog, place) {
   }
 
   function refresh() {
+    countTodo()
     buttons.forEach((b, i) => b.setAttribute('aria-current', String(!view.query.trim() && categories[i].id === view.category)))
     if (!inSeen()) view.similar = null
     const shown = items()
@@ -753,8 +835,9 @@ function catalogPage(kind, catalog, place) {
   /** Les séries vues viennent d'être complétées : la liste ne bouge que si elle a changé. */
   let listed = ''
   /** Ce qui est affiché dans les catégories qui se complètent toutes seules. */
-  const signature = shown => (inTodo() ? shown.map(i => i.key + JSON.stringify(upNext(tracked()[i.id], progressOf))) : view.category === '#seen' ? shown.map(i => i.key) : []).join()
+  const signature = shown => (inTodo() ? shown.map(i => i.key + JSON.stringify([upNext(tracked()[i.id], progressOf), tracked()[i.id].unopened])) : view.category === '#seen' ? shown.map(i => i.key) : []).join()
   page.renew = () => {
+    countTodo()
     if (!inSeen() && !inTodo() || view.similar || signature(items()) === listed) return
     const at = placeIn(list)
     refresh()
@@ -886,7 +969,7 @@ async function announceEpisodes(token) {
     more = next.more
     // Les épisodes de ces séries viennent d'arriver : on sait lesquelles sont vues.
     await refreshSaved()
-    if (token === screen) document.querySelector('.catalog')?.renew()
+    if (token === screen) next.found.length ? redrawPosters() : document.querySelector('.catalog')?.renew()
     if (!senior()) showNewEpisodes(next.found, token)
   }
 }
@@ -901,12 +984,13 @@ function showNewEpisodes(all, token) {
     const more = episodes.length - 3
     const line = h('.new-row', {},
       h('button.new-open', { onclick: () => { handled = true; box.close(); detailsCache.delete(item.key); showDetails(item, { season: episodes[0].season }) } },
-        art(item.image, ''),
+        poster(imagesOf(item), shownName([item]), 'series'),
         h('.grow', {}, h('b.clip', {}, shownName([item])),
           h('small', {}, `${episodes.length > 1 ? `${episodes.length} épisodes` : '1 épisode'} · ${names}${more > 0 ? ` et ${more} autre${more > 1 ? 's' : ''}` : ''}`)),
         h('span.go', { 'aria-hidden': 'true' }, '›')),
       h('button.quiet', { title: 'Ne plus annoncer cette série', 'aria-label': `Ne plus suivre ${shownName([item])}`, onclick: async () => {
         await leaveSeries(allOf(item)).catch(e => toast(e.message))
+        redrawPosters()
         line.remove()
         if (!box.querySelector('.new-row')) box.close()
       } }, 'Ne plus suivre'))
@@ -1001,7 +1085,7 @@ function star(item) {
 /** Le catalogue chargé a pu mettre à jour les favoris et l'historique enregistrés. */
 async function refreshSaved() {
   const user = await api.overview()
-  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents, numbers: user.numbers, actors: user.actors, watched: user.watched, episodes: user.episodes })
+  if (user && state) Object.assign(state.user, { favorites: user.favorites, recents: user.recents, numbers: user.numbers, actors: user.actors, newWorks: user.newWorks, watched: user.watched, episodes: user.episodes })
 }
 
 const isFavorite = item => allOf(item).some(i => state.favorites.has(i.key))
@@ -1133,13 +1217,16 @@ function posterCell(item, open = openPoster, corner = star, nextOf) {
 function posterParts(item, open, corner, next) {
   const all = allOf(item)
   const name = shownName(all)
-  const image = art(item.image, name)
+  const image = poster(imagesOf(item), name, item.kind)
   if (item.kind === 'movie') {
     const { ratio, watched } = filmProgress(item)
     if (watched) image.append(h('.seen', {}, '✓ Vu'))
     else if (ratio) image.append(progressBar(ratio))
   } else if (next) image.append(h('.seen', { title: 'Prochain épisode' }, `▶ S${next.season} É${next.number}`), progressBar(next.ratio) || '')
   else if (finished(trackOf(item), state.user.watched)) image.append(h('.seen', {}, '✓ Vue'))
+  const fresh = senior() ? 0 : newCount(trackOfSeries(item), progressOf)
+  if (fresh) image.append(h('.neuf', {}, fresh > 1 ? `${fresh} nouveaux` : '1 nouveau'))
+  else if (!senior() && isNewWork(all)) image.append(h('.neuf', {}, 'Nouveau'))
   const marks = posterTags(all).join(' · ')
   if (all.length > 1) image.append(h('.mark', {}, marks ? `${marks} ×${all.length}` : `${all.length} versions`))
   else if (marks) image.append(h('.mark', {}, marks))
@@ -1500,7 +1587,12 @@ function actorsPage() {
   const { actors } = state.user
   return h('.page', {}, h('h1', {}, 'Mes acteurs'),
     !actors.length && h('p.muted', {}, "Aucun acteur préféré. Ouvrez la page d'un acteur, depuis la fiche d'un film ou la recherche, puis cliquez sur « ☆ Ajouter à mes acteurs »."),
-    h('.troupe', {}, actors.map(person => face(person, () => showPerson(person))),
+    h('.troupe', {}, actors.map(person => {
+      const box = face(person, () => showPerson(person))
+      const n = newWorksOf([person]).length
+      setCount(box, n, n > 1 ? `${n} nouveaux titres` : '1 nouveau titre')
+      return box
+    }),
       h('button.face.more', { onclick: () => showTab('search') }, h('.portrait', {}, '+'), h('b', {}, 'Chercher un acteur'))))
 }
 
@@ -1594,9 +1686,9 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   root.replaceChildren(page)
 
   /** Grande image du titre, fondue vers la gauche où se trouve le texte ; à défaut, l'affiche rendue floue. */
-  function background(poster, backdrop) {
+  function background(picture, backdrop) {
     const image = (url, name) => { const img = h(`img${name}`, { alt: '', onerror: () => img.remove() }); img.src = url; return img }
-    return h('.fond', {}, poster && image(poster, '.flou'), backdrop && image(backdrop, ''))
+    return h('.fond', {}, picture && image(picture, '.flou'), backdrop && image(backdrop, ''))
   }
 
   /** Résumé en quelques lignes ; s'il est coupé, un bouton l'affiche en entier. */
@@ -1613,7 +1705,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   }
 
   function render(details, error) {
-    const poster = item.image ?? details?.image
+    const picture = item.image ?? details?.image
     const rating = details?.rating ?? item.rating
     // Plusieurs versions : le titre est celui du film, et leurs boutons disent le reste.
     const film = indexOf(item.kind)?.of.get(item.key)
@@ -1663,9 +1755,9 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     const others = !series && !senior() && sagaRow()
     const cast = senior() ? null : castRow(details, item)
     page.classList.toggle('with-saga', Boolean(others || (cast && !cast.hidden)))
-    page.replaceChildren(background(poster, details?.backdrop),
+    page.replaceChildren(background(picture, details?.backdrop),
       h('button.retour', { 'aria-label': 'Retour', onclick: leaveDetails }, icon('back')),
-      h('.corps', {}, h('.presentation', {}, art(poster, name.title), h('.about', {}, about)), series ? details?.seasons && episodes(details, poster) : null, cast, others, near))
+      h('.corps', {}, h('.presentation', {}, poster([picture, ...imagesOf(item)], shownName(allOf(item)), item.kind), h('.about', {}, about)), series ? details?.seasons && episodes(details, picture) : null, cast, others, near))
     lookAlike(details)
     ;(page.querySelector(`[data-id="${focused}"]`) ?? page.querySelector('[data-id=main]')).focus()
   }
@@ -1699,7 +1791,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
       return redrawn(h('button.saga-film', { 'data-id': `saga:${i.key}`, onclick: () => showDetails(i, { back: here }) }), i, () => {
         const film = indexOf(i.kind)?.of.get(i.key)
         const title = film ? film.title : shownName([i])
-        const image = art(i.image, title)
+        const image = poster(imagesOf(i), shownName(film ? film.items : [i]), i.kind)
         const { ratio, watched } = i.kind === 'movie' ? filmProgress(i) : { watched: finished(trackOf(i), state.user.watched) }
         if (watched) image.append(h('.seen', {}, i.kind === 'movie' ? '✓ Vu' : '✓ Vue'))
         else if (ratio) image.append(progressBar(ratio))
@@ -1741,7 +1833,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   }
 
   /** Saisons, puis les épisodes en vignettes, ouverts sur celui à regarder. */
-  function episodes({ seasons, fresh = [], backdrop }, poster) {
+  function episodes({ seasons, fresh = [], backdrop }, picture) {
     if (!seasons.length) return h('p.muted.empty', {}, 'Aucun épisode disponible.')
     const queue = episodeQueue(item, seasons)
     const place = h('.saisons')
@@ -1751,7 +1843,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     function card(e, number) {
       const key = keyOf(e)
       const { position, ratio, watched } = episodeProgress(item)(e, number)
-      const image = art(e.image ?? backdrop ?? poster, '')
+      const image = poster([e.image, backdrop, picture], name.title, 'series')
       image.append(h('b.number', {}, e.number))
       if (!watched && !position && fresh.includes(`${number}-${e.number}`)) image.append(h('span.badge', {}, 'Nouveau'))
       if (ratio) image.append(progressBar(ratio))
@@ -1817,12 +1909,14 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
   render(shown ?? like) // affiché tout de suite, la fiche complète suivra
   // Ouverte depuis les favoris, avant l'arrivée du catalogue : versions et saga s'ajoutent ensuite.
   if (!indexOf(item.kind)) catalogOf(item.kind).then(() => { if (token === screen) render(shown) }, () => {})
-  if (shown) return
+  if (shown) return openedTitle(item)
   try {
     const details = await api.details(item.kind, item.id)
     detailsCache.set(item.key, details)
     shown = details
-    if (token === screen) render(details)
+    if (token !== screen) return
+    render(details)
+    openedTitle(item)
   } catch (e) {
     if (token === screen) render(null, e.message)
   }
@@ -1957,7 +2051,10 @@ async function watchActors(user) {
       pending.push({ actors: [actor.name], item: bare(oneEach(film.items, lists[kind].index, { quality: state.user.quality })[0]) })
     }
   }
-  await api.setActorNews({ at: late ? now : news.at, known, pending: pending.slice(-20) })
+  const added = pending.filter(p => !news.pending.includes(p))
+  const unopened = [...(await api.actorNews()).unopened.filter(n => !added.some(a => a.item.key === n.item.key)), ...added].slice(-50)
+  await api.setActorNews({ at: late ? now : news.at, known, pending: pending.slice(-20), unopened })
+  if (mine()) state.user.newWorks = unopened
   return pending.length > 0
 }
 
@@ -1970,10 +2067,10 @@ async function announceWorks() {
   let left = [] // en ouvrir un garde les autres pour le retour
   const box = h('dialog.programme.news-box', {
     onclick: e => { if (e.target === box) box.close() },
-    onclose: () => { box.remove(); api.setActorNews({ ...news, pending: left }).catch(() => {}) },
+    onclose: () => { box.remove(); api.setActorNews({ at: news.at, known: news.known, pending: left }).catch(() => {}) },
   }, h('div', {}, h('.new-head', {}, h('h1', {}, 'Du nouveau avec vos acteurs'), h('button.quiet', { 'aria-label': 'Fermer', onclick: () => box.close() }, '✕')),
     h('.new-list', {}, found.map(({ actors, item }) => h('.new-row', {}, h('button.new-open', { onclick: () => { left = found.filter(p => p.item !== item); box.close(); openPoster(item) } },
-      art(item.image, ''),
+      poster(imagesOf(item), shownName([item]), item.kind),
       h('.grow', {}, h('b.clip', {}, shownName([item])), h('small.clip', {}, `${item.kind === 'series' ? 'Série' : 'Film'} avec ${new Intl.ListFormat('fr').format(actors)}`)),
       h('span.go', { 'aria-hidden': 'true' }, '›')))))))
   document.body.append(box)
@@ -2007,6 +2104,12 @@ async function showPerson(person, { back, focus } = {}) {
   if (loved()) api.renewActor(person).then(actors => { state.user.actors = actors; label() }, () => {})
   const { movie, series, missing, error } = await ofActor(person, undefined, back?.item)
   if (token !== screen) return
+  // Ses nouveaux titres ne sont plus à compter, leurs affiches restent signalées ici. Sans sa filmographie, ils n'y sont pas : on les compte encore.
+  const fresh = error || lost ? [] : newWorksOf([person])
+  if (fresh.length) {
+    fresh.forEach(n => seeing.add(n.item.key))
+    api.openedWorks({ actor: person.name }).then(left => { state.user.newWorks = left }, () => {})
+  }
   const count = (n, one, many) => n > 0 && `${n} ${n > 1 ? many : one}`
   const mine = [count(movie.length, 'film', 'films'), count(series.length, 'série', 'séries')].filter(Boolean).join(' et ')
   note.textContent = mine ? `${mine} dans votre catalogue` : 'Aucun titre dans votre catalogue'

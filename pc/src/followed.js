@@ -17,7 +17,7 @@ function codesOf({ ids, codes, known }) {
 /** Série commencée : ce qui existe déjà n'est pas nouveau. */
 const start = (item, episodes, now) => ({ item, ...listed(episodes), known: episodes.map(e => e.code), fresh: [], pending: [], modified: item.added, checked: now })
 
-/** Compare avec la liste d'épisodes à jour. `fresh` : à signaler sur la fiche ; `pending` : à annoncer. */
+/** Compare avec la liste d'épisodes à jour. `fresh` : à signaler sur la fiche ; `pending` : à annoncer ; `unopened` : à compter tant que la fiche n'est pas ouverte. */
 function update(entry, episodes, item, now) {
   const known = new Set(entry.known)
   const added = episodes.filter(e => !known.has(e.code))
@@ -26,6 +26,7 @@ function update(entry, episodes, item, now) {
     known: [...entry.known, ...added.map(e => e.code)],
     fresh: [...entry.fresh, ...added.map(e => e.code)],
     pending: [...entry.pending, ...added],
+    unopened: [...entry.unopened ?? [], ...added.map(e => e.code)],
   }
 }
 
