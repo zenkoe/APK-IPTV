@@ -9,7 +9,7 @@ const { arrange, channelLists } = require('../src/library')
 const labels = (...names) => [...categoryLabels(names.map((name, i) => ({ id: String(i), name }))).values()]
 
 test('un nom lisible, quelle que soit la façon d\'écrire du fournisseur', () => {
-  const lines = fs.readFileSync(path.join(__dirname, 'noms-categories.txt'), 'utf8').trimEnd().split('\n')
+  const lines = fs.readFileSync(path.join(__dirname, 'noms-categories.txt'), 'utf8').trimEnd().split(/\r?\n/)
   assert.ok(lines.length > 130)
   assert.deepEqual(lines.map(l => l.split(' => ')[0]).map(name => `${name} => ${labels(name)[0]}`), lines)
 })

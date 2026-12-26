@@ -21,7 +21,7 @@ test('les façons d\'écrire un numéro ou un épisode se valent', () => {
 })
 
 test('chaque film est reconnu comme les fournisseurs l\'écrivent, et pas un autre du même nom', () => {
-  const lines = fs.readFileSync(path.join(__dirname, 'titres-sagas.txt'), 'utf8').trim().split('\n').map(l => l.split(';'))
+  const lines = fs.readFileSync(path.join(__dirname, 'titres-sagas.txt'), 'utf8').trim().split(/\r?\n/).map(l => l.split(';'))
   assert.ok(lines.length > 500)
   assert.deepEqual(lines.map(([name, year]) => `${name};${year};${place(name, Number(year))}`), lines.map(l => l.join(';')))
   // Avec son année, chacun des films connus.
