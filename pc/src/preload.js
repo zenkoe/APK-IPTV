@@ -6,7 +6,7 @@ const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'delete
   'latest', 'setCategories', 'toggleReminder',
   'newEpisodes', 'announced', 'unfollow', 'refollow', 'forget', 'restore',
   'version', 'checkUpdate', 'installUpdate', 'postponeUpdate', 'versions', 'news', 'newsRead',
-  'setStartLast', 'lastChannel', 'expiryRead', 'trailer',
+  'setStartLast', 'knownChannels', 'welcomed', 'lastChannel', 'expiryRead', 'trailer',
   'cast', 'people', 'works', 'toggleActor', 'renewActor', 'actorNews', 'updated', 'setActorNews', 'setGrouped', 'setQuality', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']
 
 contextBridge.exposeInMainWorld('iptv', {

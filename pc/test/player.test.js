@@ -148,3 +148,34 @@ test('image stable : la chaîne part une fois sa réserve faite, pas avant', asy
   assert.equal(paused(), false)
   player.stopTimers(); player.controls.reset()
 })
+
+test('film : on change de version en cours de lecture, au même endroit', () => {
+  const user = { positions: { 'movie:1': 600 }, durations: { 'movie:1': 6000 }, recents: ['movie:1'] }
+  const data = { format: 'ts' }
+  const store = {
+    data, user: () => user, set(k, v) { data[k] = v }, addRecent: (_, item) => user.recents.unshift(item.key),
+    forget(_, keys) { for (const k of keys) { delete user.positions[k]; delete user.durations[k]; user.recents = user.recents.filter(r => r !== k) } },
+    setPosition(_, key, at, length) { if (at) { user.positions[key] = at; user.durations[key] = length } },
+  }
+  const player = new Player({ binary: 'mpv', store })
+  const urls = [], said = []
+  player.mpv = { alive: true, send: (...a) => { if (a[0] === 'show-text') said.push(a[1]) }, command: async (name, url) => { if (name === 'loadfile') urls.push(url) } }
+  const version = (id, label, quality) => ({ label, quality, id, ext: 'mkv', key: `movie:${id}`, item: { kind: 'movie', id, key: `movie:${id}` } })
+  const versions = [version('2', 'VF Full HD', 'Full HD'), version('1', 'VF 4K', '4K')]
+  const session = { accountId: 'a', info: { formats: ['ts'] }, api: { streamUrl: (type, id, ext) => `${type}/${id}.${ext}` } }
+  player.open(session, [{ type: 'movie', title: 'Dune', ...versions[1], versions }], 0)
+  assert.equal(player.controls.state.subtitle, 'VF 4K')
+  Object.assign(player, { time: 1234.6, duration: 6100 })
+  player.act('version', 'movie:2')
+  assert.deepEqual(urls, ['movie/1.mkv', 'movie/2.mkv'])
+  assert.deepEqual([user.positions, user.durations, user.recents], [{ 'movie:2': 1234 }, { 'movie:2': 6100 }, ['movie:2']])
+  assert.deepEqual([player.current.key, player.current.title, player.controls.state.subtitle, data.quality, said.at(-1)], ['movie:2', 'Dune', 'VF Full HD', 'Full HD', 'Version : VF Full HD'])
+  assert.deepEqual(player.controls.state.versions.map(v => v.on), [true, false])
+  // Une version en panne n'a pas avancé : on repart de l'endroit retenu.
+  player.key('version+')
+  assert.deepEqual([player.current.key, user.positions], ['movie:1', { 'movie:1': 1234 }])
+  player.act('version', 'movie:1')
+  assert.equal(urls.length, 3) // déjà celle-ci
+  player.stopTimers()
+  player.controls.reset()
+})

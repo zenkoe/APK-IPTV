@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.40",
+    "changes": [
+      {
+        "pc": "Changer de version pendant un film : le bouton « Version » du lecteur (ou la touche V) passe de la 4K à la HD, ou à la VOSTFR, et reprend au même endroit.",
+        "android": "Changer de version pendant un film : le bouton « Version » du lecteur passe de la 4K à la HD, ou à la VOSTFR, et reprend au même endroit."
+      },
+      "Si un film ne se lance pas, « Autre version » propose tout de suite les autres.",
+      {
+        "pc": "« Reprendre », sur l'accueil, montre l'affiche de votre dernier film ou épisode et où vous en êtes. Un clic droit le relance directement.",
+        "android": "« Reprendre », sur l'accueil, montre l'affiche de votre dernier film ou épisode et où vous en êtes. Un appui long le relance directement."
+      },
+      "Réglage guidé : trois questions pour régler les affiches, le démarrage et vos chaînes préférées. Il s'ouvre à la première connexion ; sinon, il est dans Paramètres, à « Démarrage »."
+    ]
+  },
+  {
     "version": "1.39",
     "changes": [
       {

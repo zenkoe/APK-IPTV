@@ -13,6 +13,7 @@ const { toggleActor, renewActor } = require('./ui/actors')
 const followed = require('./followed')
 const { watchedSeries } = require('./ui/retro')
 const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
+const { knownChannels } = require('./welcome')
 const { Updates } = require('./update')
 const { mpvKey } = require('./keys')
 const { canEmbed, raise } = require('./native')
@@ -96,6 +97,7 @@ class Session {
 async function connect(account) {
   const api = new XtreamApi(account, (url, options) => net.fetch(url, options))
   const info = await api.login()
+  if (store.data.welcome === undefined && !store.accounts().length) store.set('welcome', true)
   const accountId = store.saveAccount(account)
   session = new Session(api, info, accountId)
   return overview()
@@ -112,7 +114,7 @@ function overview() {
   return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
     grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
-    startLast: Boolean(store.data.startLast), warned: store.data.warned === warning() }
+    startLast: Boolean(store.data.startLast), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
 }
 
 /** Épisodes de chaque série commencée ; `off` : on ne veut plus la suivre. */
@@ -393,6 +395,12 @@ const handlers = {
   setFolded: kinds => store.set('foldedCategories', kinds.map(kindOf)),
   /** Ce qui s'ouvre au démarrage : la dernière chaîne, ou l'accueil. */
   setStartLast: on => store.set('startLast', Boolean(on)),
+  /** Chaînes à proposer au premier démarrage. */
+  async knownChannels() {
+    const { all, items } = await arranged('live')
+    return knownChannels(items, all, new Set(store.user(need().accountId).favorites.map(f => f.key)))
+  },
+  welcomed: () => store.set('welcome', false),
   /** Dernière chaîne regardée, parmi ses voisines ; rien si on n'a encore regardé aucune chaîne. */
   async lastChannel() {
     const { accountId } = need()

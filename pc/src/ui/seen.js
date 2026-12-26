@@ -39,6 +39,21 @@ function upNext({ ids, codes, off } = {}, progress) {
   return { season, number, left: ids.length - next, ratio: all.filter(p => p.watched).length / ids.length }
 }
 
+/**
+ * Dernier titre qu'on peut reprendre : un film en cours, ou une série dont il reste un épisode à voir.
+ * { item, next, position, ratio }, `next` venant de upNext pour une série ; null s'il n'y en a pas.
+ */
+function toResume(recents, episodes, progress) {
+  for (const item of recents) {
+    const series = item.kind === 'series' && episodes[item.id]
+    const next = series ? upNext(series, progress) : null
+    if (item.kind !== 'movie' && !next) continue
+    const { position, ratio } = progress(next ? `episode:${series.ids.at(-next.left)}` : item.key)
+    if (next || position > 0) return { item, next, position, ratio }
+  }
+  return null
+}
+
 /** Séries commencées et pas terminées, la dernière regardée d'abord. */
 function unfinished(items, episodes, progress, watched, recents) {
   const ranks = seenRanks(watched)
@@ -48,4 +63,4 @@ function unfinished(items, episodes, progress, watched, recents) {
     .sort((a, b) => (a.recent === b.recent ? b.seen - a.seen : b.recent - a.recent)).map(e => e.item)
 }
 
-if (typeof module !== 'undefined') module.exports = { seenFilms, seenSeries, finished, upNext, unfinished }
+if (typeof module !== 'undefined') module.exports = { seenFilms, seenSeries, finished, upNext, toResume, unfinished }

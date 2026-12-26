@@ -82,7 +82,10 @@ class Player extends EventEmitter {
     })
   }
 
-  /** @param queue entrées {type:'live'|'movie'|'series', id, ext, title, key, item} */
+  /**
+   * @param queue entrées {type:'live'|'movie'|'series', id, ext, title, key, item} ; un film peut avoir `versions`,
+   * liste de {label, quality, id, ext, key, item} où il figure aussi
+   */
   open(session, queue, index, restart = false) {
     this.savePosition()
     this.timer.stop()
@@ -193,8 +196,10 @@ class Player extends EventEmitter {
       mpv.send('set_property', 'aid', 'auto')
       mpv.send('set_property', 'sid', 'no')
     }
+    const versions = media.versions ?? []
     this.controls.set({
-      title: media.title, subtitle: '', live: this.live, programme: null, after: null, prev: this.canMove(-1), next: this.canMove(1),
+      title: media.title, subtitle: versions.find(v => v.key === media.key)?.label ?? '', live: this.live, programme: null,
+      versions: versions.map(v => ({ id: v.key, name: v.label, on: v.key === media.key })), after: null, prev: this.canMove(-1), next: this.canMove(1),
       time: start, duration: 0, cached: 0, tracks: [], failed: null, loading: true, paused: false,
     })
     this.controls.wake(4000)
@@ -391,6 +396,34 @@ class Player extends EventEmitter {
     if (choice) this.store.set('subtitles', { ...this.store.data.subtitles, [this.situation ?? 'vf']: choice })
   }
 
+  /** Même film dans une autre version, repris au même endroit. */
+  chooseVersion(key) {
+    const before = this.current
+    const version = before.versions?.find(v => v.key === key)
+    if (!version || key === before.key) return
+    const { accountId } = this.session
+    const { positions, durations } = this.store.user(accountId)
+    const at = Math.floor(this.time || positions[before.key] || 0)
+    const length = this.duration || durations?.[before.key] || 0
+    // Une seule version commencée par film : « Reprendre » doit rouvrir celle-ci.
+    this.store.forget(accountId, [before.key])
+    this.store.setPosition(accountId, key, at, length)
+    this.store.set('quality', version.quality)
+    const { id, ext, item } = version
+    this.queue = this.queue.map(e => (e === before ? { ...before, id, ext, item, key } : e))
+    this.attempts = 0
+    this.fresh()
+    this.load()
+    this.message(`Version : ${version.label}`, 3000)
+  }
+
+  /** Touche V : version suivante. */
+  cycleVersion() {
+    const { versions = [], key } = this.current
+    if (versions.length < 2) return this.message(`${this.live ? 'Cette chaîne' : 'Cette vidéo'} n'a pas d'autre version.`, 2500)
+    this.chooseVersion(versions[(versions.findIndex(v => v.key === key) + 1) % versions.length].key)
+  }
+
   /** Touches A et S : piste suivante, avec son nom. */
   cycleTrack(type) {
     const tracks = this.controls.state.tracks.filter(t => t.type === type)
@@ -427,6 +460,7 @@ class Player extends EventEmitter {
     else if (action === 'volume+' || action === 'volume-') this.turn(action === 'volume+' ? 3 : -3)
     else if (action === '5s' || action === '-5s') this.seek(parseInt(action))
     else if (action === 'audio+' || action === 'sub+') this.cycleTrack(action.slice(0, -1))
+    else if (action === 'version+') this.cycleVersion()
     else if (action === 'double') this.controls.doubleClick()
     else if (action === 'echap') {
       if (this.dial.cancel()) return
@@ -451,6 +485,7 @@ class Player extends EventEmitter {
       case 'muet': mpv.send('cycle', 'mute'); return this.controls.wake()
       case 'volume': mpv.send('set_property', 'mute', false); return mpv.send('set_property', 'volume', value)
       case 'audio': case 'sub': return this.chooseTrack(name, value)
+      case 'version': return this.chooseVersion(value)
       case 'liste': return this.openPanel()
       case 'plein': return this.fullscreen()
       case 'mini': return this.shrink()

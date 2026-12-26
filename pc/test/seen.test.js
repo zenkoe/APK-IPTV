@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { seenFilms, seenSeries, finished, upNext, unfinished } = require('../src/ui/seen')
+const { seenFilms, seenSeries, finished, upNext, toResume, unfinished } = require('../src/ui/seen')
 
 test('films déjà vus : le dernier vu en premier, même sans date', () => {
   const films = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, key: `movie:${id}` }))
@@ -37,4 +37,17 @@ test('séries à finir : la dernière regardée d\'abord, sans les terminées ni
   const watched = { 'episode:a1': 5, 'episode:b1': 9, 'episode:finie1': 7, 'episode:finie2': 8, 'episode:stop1': 9 }
   const progress = progressOf(watched, { 'episode:c1': 120 })
   assert.deepEqual(unfinished(series, episodes, progress, watched, [{ key: 'series:c' }, { key: 'movie:x' }]).map(s => s.id), ['c', 'b', 'a'])
+})
+
+test('tuile « Reprendre » : le dernier titre qu\'on peut vraiment reprendre', () => {
+  const item = (kind, id) => ({ kind, id, key: `${kind}:${id}` })
+  const episodes = { x: { ids: ['1', '2', '3'], codes: ['1-1', '1-2', '1-3'] }, finie: { ids: ['9'], codes: ['1-1'] } }
+  const recents = [item('live', 'tf1'), item('movie', 'vu'), item('series', 'finie'), item('series', 'inconnue'), item('series', 'x'), item('movie', 'a')]
+  const at = (watched, positions) => { const p = progressOf(watched, positions); return toResume(recents, episodes, key => ({ ...p(key), ratio: (positions[key] ?? 0) / 100 })) }
+  const seen = { 'movie:vu': 1, 'episode:9': 1, 'episode:1': 1 }
+  const both = at(seen, { 'movie:a': 40, 'episode:2': 25 })
+  assert.deepEqual([both.item.key, both.next.number, both.position, both.ratio], ['series:x', 2, 25, 0.25])
+  assert.deepEqual([at(seen, {}).next.number, at(seen, {}).ratio], [2, 0]) // épisode suivant, pas encore commencé
+  assert.deepEqual(at({ 'movie:vu': 1 }, { 'movie:a': 40 }), { item: recents[5], next: null, position: 40, ratio: 0.4 })
+  assert.equal(at({ 'movie:vu': 1 }, {}), null)
 })

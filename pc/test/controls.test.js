@@ -127,3 +127,23 @@ test('en direct : l\'émission en cours, ses heures et la suivante, sans rien si
   assert.ok(!text().some(l => /\d\d:\d\d|Un titre/.test(l)))
   c.reset()
 })
+
+test('versions d\'un film : dans le lecteur, et quand la lecture échoue', () => {
+  const versions = [{ id: 'movie:1', name: 'VF Full HD', on: true }, { id: 'movie:2', name: 'VF 4K' }]
+  const tracks = [{ id: 1, type: 'audio', lang: 'fre', selected: true }, { id: 2, type: 'audio', lang: 'eng' }, { id: 1, type: 'sub', lang: 'fr' }]
+  const { c, acts, click } = setup({ versions, tracks })
+  const row = c.areas().filter(a => a.y > 640).sort((a, b) => a.x - b.x)
+  row.reduce((a, b) => { assert.ok(a.x + a.w <= b.x, `${a.id} et ${b.id}`); return b })
+  click('version')
+  click('piste:movie:2')
+  assert.deepEqual(acts.at(-1), ['version', 'movie:2'])
+  c.set({ failed: 'Lecture impossible : flux interrompu.' })
+  click('version')
+  assert.match(c.render(0), /VF 4K/)
+  for (const a of c.areas()) assert.ok(a.y + a.h <= 720, a.id)
+  click('piste:movie:2')
+  assert.equal(acts.length, 2)
+  c.set({ failed: null, versions: versions.slice(0, 1) })
+  assert.ok(!c.areas().some(a => a.id === 'version'))
+  c.reset()
+})

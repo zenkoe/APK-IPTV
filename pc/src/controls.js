@@ -63,7 +63,7 @@ class Controls {
     clearInterval(this.ticking)
     this.turning = null
     Object.assign(this, { visible: false, opacity: 0, blocked: false, menu: null, drag: null, hover: null, drawnAt: 0 })
-    this.state = { title: '', time: 0, duration: 0, cached: 0, volume: 100, tracks: [], loading: true }
+    this.state = { title: '', time: 0, duration: 0, cached: 0, volume: 100, tracks: [], versions: [], loading: true }
   }
 
   /** Nouvel état du lecteur ; redessine s'il y a quelque chose à montrer. */
@@ -175,8 +175,9 @@ class Controls {
     }
     add('retour', 20, 16, 44, 44)
     if (s.failed) {
-      add('retry', w / 2 - (s.next ? 172 : 80), 392, 160, 46)
-      if (s.next) add('next', w / 2 + 12, 392, 160, 46, { failed: true })
+      const other = s.next ? 'next' : s.versions.length > 1 && 'version'
+      add('retry', w / 2 - (other ? 172 : 80), 392, 160, 46)
+      if (other) add(other, w / 2 + 12, 392, 160, 46)
       return list
     }
     if (!s.live && s.duration > 0) add('barre', 32, BAR - 12, w - 64, 24)
@@ -199,6 +200,7 @@ class Controls {
     const audio = s.tracks.filter(t => t.type === 'audio'), subs = s.tracks.filter(t => t.type === 'sub')
     if (subs.length) right('sub', 116, { label: 'Sous-titres' })
     if (audio.length > 1) right('audio', 74, { label: 'Audio' })
+    if (s.versions.length > 1) right('version', 86, { label: 'Version' })
     if (s.live) right('liste', 96, { label: 'Chaînes' })
     return list
   }
@@ -253,18 +255,21 @@ class Controls {
     if (id.startsWith('piste:')) {
       this.act(this.menu.type, id.slice(6))
       this.menu = null
-    } else if (id === 'audio' || id === 'sub') this.menu = { type: id }
+    } else if (id === 'audio' || id === 'sub' || id === 'version') this.menu = { type: id }
     else this.act(id)
   }
 
   menuBox() {
     const { type } = this.menu
+    const { failed, versions } = this.state
     const tracks = this.state.tracks.filter(t => t.type === type)
-    const rows = tracks.map((t, i) => ({ id: String(t.id), name: trackName(t, i), on: t.selected }))
+    const rows = type === 'version' ? versions : tracks.map((t, i) => ({ id: String(t.id), name: trackName(t, i), on: t.selected }))
     if (type === 'sub') rows.unshift({ id: 'no', name: 'Désactivés', on: !tracks.some(t => t.selected) })
     const shown = rows.slice(0, 12)
     const width = clamp(Math.max(...shown.map(r => r.name.length)) * 9.5 + 60, 190, 380)
     const height = shown.length * MENU_ROW + 16
+    // « Lecture impossible » : sous le bouton, au milieu de l'écran.
+    if (failed) return { rows: shown, width, height, x: this.width / 2 + 12, y: Math.min(446, H - height - 12) }
     return { rows: shown, width, height, x: this.width - width - 24, y: BAR - 24 - height }
   }
 
@@ -324,12 +329,13 @@ class Controls {
       const top = 366 - 23 * (lines.length - 1)
       out.text(w / 2, top - 31, 25, WHITE, 'Lecture impossible', { align: 5, bold: 1, from: 0 })
       lines.forEach((text, i) => out.text(w / 2, top + 23 * i, 17, MUTED, text, { align: 5, from: 0 }))
-      for (const [id, label] of [['retry', 'Réessayer'], ['next', s.live ? 'Chaîne suivante' : 'Épisode suivant']]) {
+      for (const [id, label] of [['retry', 'Réessayer'], ['next', s.live ? 'Chaîne suivante' : 'Épisode suivant'], ['version', 'Autre version']]) {
         const a = find(id)
         if (!a) continue
         out.round(a.x, a.y, a.w, a.h, 12, id === 'retry' ? ACCENT : hover === id ? HIGH : PANEL)
         out.text(a.x + a.w / 2, a.y + a.h / 2, 17, id === 'retry' ? DARK : WHITE, label, { align: 5, bold: 1, from: a.x })
       }
+      if (this.menu) this.drawMenu(out)
       return String(out)
     }
 

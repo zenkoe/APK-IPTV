@@ -172,7 +172,9 @@ async function greet(user, first) {
   await newsRead
   if (state !== user) return
   await warnExpiry(user.user)
-  if (first && state === user && user.user.startLast) openLast(user.user)
+  if (user.user.welcome && state === user) await showWelcome()
+  if (state !== user) return
+  if (first && user.user.startLast) openLast(user.user)
   else announceWorks()
   // Le temps que les listes gardées sur ce PC se remettent à jour.
   setTimeout(() => watchActors(user).then(found => found && announceWorks(), () => {}), 20_000)
@@ -201,11 +203,10 @@ async function openLast({ recents }) {
   const last = recents.find(i => i.kind === 'live')
   const free = () => token === screen && state?.tab === 'home' && !document.querySelector('dialog[open]')
   if (!last || !free()) return
-  toast(`Ouverture de ${last.name}…`)
+  const hide = opening(last.name)
   const found = await api.lastChannel().catch(() => null)
   if (found && free()) await play(found.items.map(i => entry(i, 'live')), found.index)
-  const shown = document.getElementById('toast')
-  if (shown.textContent.startsWith('Ouverture de ')) shown.hidden = true
+  hide()
 }
 
 // --- Sons du menu ---
@@ -318,7 +319,6 @@ function homePage() {
   }
   tick()
   const timer = setInterval(() => (time.isConnected ? tick() : clearInterval(timer)), 5000)
-  const tile = (id, label) => h(`button.tile.${id}`, { onclick: () => showTab(id) }, icon(TILE_ICONS[id] ?? id), h('span', {}, label))
   // Les derniers acteurs ajoutés donnent leur visage à la tuile.
   const actors = tile('actors', 'Mes acteurs')
   const faces = state.user.actors.slice(-3).reverse()
@@ -336,11 +336,59 @@ function homePage() {
         tool('switch', 'Changer de compte', switchAccount))),
     h('.tiles', {},
       tile('live', 'Direct'), tile('movie', 'Films'), tile('series', 'Séries'),
-      h('.small', {}, tile('guide', 'EPG'), tile('channels', 'Mes chaînes'), actors, tile('news', 'Nouveautés'), tile('favorites', 'Favoris'), tile('recents', 'Reprendre'), tile('search', 'Recherche'))),
+      h('.small', {}, tile('guide', 'EPG'), tile('channels', 'Mes chaînes'), actors, tile('news', 'Nouveautés'), tile('favorites', 'Favoris'), resumeTile(), tile('search', 'Recherche'))),
     h('footer', {}, h('span', {}, 'Expiration : ', h(ending(info) === null ? 'b' : 'b.soon', {}, expiration(info) + (ending(info) === null ? '' : ` (${inDays(ending(info))})`))), h('span.clip', {}, 'Compte : ', h('b', {}, name))))
 }
 
 const TILE_ICONS = { favorites: 'star', recents: 'history' }
+const tile = (id, label) => h(`button.tile.${id}`, { onclick: () => showTab(id) }, icon(TILE_ICONS[id] ?? id), h('span', {}, label))
+
+/** « Reprendre » montre le dernier film ou épisode en cours ; un clic droit le relance sans passer par la liste. */
+function resumeTile() {
+  const box = tile('recents', 'Reprendre')
+  const last = toResume(state.user.recents, state.user.episodes, progressOf)
+  if (!last) return box
+  const { item, next, ratio } = last
+  const name = `${next ? `S${next.season} É${next.number} · ` : ''}${shownName([item])}`
+  box.classList.add('living')
+  box.title = `${name}\nClic droit : relancer tout de suite`
+  box.replaceChildren(art(item.image, icon(TILE_ICONS.recents ?? 'recents')), h('span', {}, h('b', {}, 'Reprendre'), h('small', {}, name), progressBar(ratio)))
+  box.addEventListener('contextmenu', e => { e.preventDefault(); box.title = ''; relaunch(item) })
+  return box
+}
+
+/** Message pendant l'ouverture d'une vidéo ; rend de quoi l'effacer. */
+function opening(name) {
+  toast(`Ouverture de ${name}…`)
+  const shown = document.getElementById('toast')
+  return () => { if (shown.textContent.startsWith('Ouverture de ')) shown.hidden = true }
+}
+
+/** Un film là où on s'est arrêté, ou le prochain épisode d'une série. */
+let relaunching = false
+async function relaunch(item) {
+  if (relaunching) return
+  relaunching = true
+  const token = screen
+  const hide = opening(shownName([item]))
+  const series = item.kind === 'series'
+  try {
+    let details = detailsCache.get(item.key)
+    if (!details && (series || !item.ext)) {
+      details = await api.details(item.kind, item.id).catch(e => { if (series) throw e })
+      if (details) detailsCache.set(item.key, details)
+    }
+    if (token !== screen || document.querySelector('dialog[open]')) return
+    if (!series) return await play([filmEntry(item, details?.ext)], 0)
+    const next = nextEpisode(details.seasons, e => progressOf(keyOf(e)))
+    if (!next) throw new Error('Aucun épisode disponible.')
+    const queue = episodeQueue(item, details.seasons)
+    await play(queue, queue.findIndex(q => q.key === keyOf(next.episode)))
+  } catch (e) { toast(e.message) } finally {
+    relaunching = false
+    hide()
+  }
+}
 
 /** Titre à sélectionner sur la prochaine liste affichée : celui dont on quitte la fiche, sinon le premier. */
 let left = null
@@ -1462,9 +1510,8 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     const chips = [details?.date?.slice(0, 4) || (several && film.year), details?.duration && readableDuration(details.duration), rating && `★ ${rating}`]
     const actions = h('.row')
     if (!series) {
-      const media = [entry({ ...item, ext: item.ext ?? details?.ext }, 'movie')]
       const seen = allOf(item).filter(i => progressOf(i.key).watched)
-      actions.append(h('button.pill.primary', { 'data-id': 'main', onclick: () => launch(media, 0) }, '▶ Lire'),
+      actions.append(h('button.pill.primary', { 'data-id': 'main', onclick: () => launch([filmEntry(item, details?.ext)], 0) }, '▶ Lire'),
         h('button.pill', { 'data-id': 'watched', onclick: async () => {
           if (seen.length) for (const i of seen) await setWatched(i.key, false)
           else await setWatched(item.key, true)
@@ -1843,6 +1890,12 @@ async function showPerson(person, { back, focus } = {}) {
 
 const bare = ({ plain: _, ...item }) => item
 const entry = (item, type) => ({ type, id: item.id, ext: item.ext, key: item.key, title: type === 'live' ? item.name : shownName([item]), item: bare(item) })
+/** Un film, avec ses autres versions : on peut en changer sans quitter la vidéo. `ext` : le format lu sur sa fiche. */
+function filmEntry(item, ext) {
+  const film = entry({ ...item, ext: item.ext ?? ext }, 'movie')
+  const others = films() ? versions(item, films()) : []
+  return { ...film, versions: others.map(({ item: i, label, quality }) => ({ label, quality, ...(i.key === item.key ? film : entry(i, 'movie')) })) }
+}
 
 async function play(queue, index, restart = false) {
   try { await api.play(queue, index, restart) } catch (e) { toast(e.message) }
@@ -1943,7 +1996,7 @@ function quickMenu(item, cell, { clientX, clientY }) {
     if (!series) {
       if (!one.ext && !details) { wanted = true; draw(); await loaded; if (!box.open) return }
       box.close()
-      return play([entry({ ...one, ext: one.ext ?? details?.ext }, 'movie')], 0, restart)
+      return play([filmEntry(one, details?.ext)], 0, restart)
     }
     if (!await ready()) return
     const next = nextOf()
@@ -1999,6 +2052,13 @@ function viewing(item) {
   return position > 0 && h('.viewing', {}, h('p.muted', {}, ratio ? `Arrêté à ${clock(position)} sur ${clock(state.user.durations[key])}` : `Arrêté à ${clock(position)}`), progressBar(ratio))
 }
 
+/** Fiche à rouvrir après la lecture : la version du film a pu changer dans le lecteur. */
+function asPlayed(place) {
+  const film = place.item?.kind === 'movie' && films()?.of.get(place.item.key)
+  const last = state.user.recents[0]
+  return film && last && films().of.get(last.key) === film ? { ...place, item: film.items.find(i => i.key === last.key) } : place
+}
+
 api.onProblem(toast)
 api.onUpdate(state => {
   update = state
@@ -2019,9 +2079,15 @@ api.onState(async playing => {
   const user = await api.overview()
   if (!user) return
   Object.assign(state.user, user)
-  if (detailsItem) reopen(detailsItem)
+  if (detailsItem) reopen(asPlayed(detailsItem))
   else if (state.tab === 'recents') showTab('recents')
-  else redrawPosters()
+  else if (state.tab === 'home') {
+    const old = document.querySelector('.tile.recents')
+    const chosen = old === document.activeElement
+    const fresh = resumeTile()
+    old.replaceWith(fresh)
+    if (chosen) fresh.focus({ focusVisible: false })
+  } else redrawPosters()
 })
 
 // Échap revient d'un niveau : fiche, liste, accueil.
@@ -2098,7 +2164,7 @@ const PLAYER_KEYS = [
   ['Clic', 'Pause (films et séries)'], ['F ou double-clic', 'Plein écran'], ['I', 'Mini-fenêtre, qui reste visible par-dessus les autres'], ['Échap', "Quitter le plein écran ou la mini-fenêtre, puis revenir à l'app"], ['Haut / Bas', 'Changer de chaîne (volume dans un film)'],
   ['Page préc. / suiv.', 'Chaîne ou épisode précédent, suivant'], ['Gauche / Droite', 'Reculer, avancer'],
   ['Tab ou clic droit', 'Liste des chaînes'], ['0 à 9', 'Chaîne par son numéro'], ['Entrée', "Épisode suivant, quand le bouton s'affiche"],
-  ['Espace', 'Pause'], ['M', 'Couper le son'], ['A / S', 'Piste audio, sous-titres'], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
+  ['Espace', 'Pause'], ['M', 'Couper le son'], ['A / S', 'Piste audio, sous-titres'], ['V', "Autre version d'un film"], ['Z', "Remplir l'écran"], ['R', 'Relancer le flux'],
 ]
 
 /** Un réglage : son nom, ce qu'il change et ses choix ; `name` : sa place dans state.user. */
@@ -2147,7 +2213,9 @@ function settingsPage() {
           setting("À l'ouverture de l'application", "Afficher l'accueil, ou relancer tout de suite la dernière chaîne regardée.",
             'startLast', api.setStartLast, [[false, "L'accueil"], [true, 'La dernière chaîne']]),
           setting('Intro', "La courte animation jouée quand l'application s'ouvre. Une touche ou un clic la passe.",
-            'intro', api.setIntro, [['sound', 'Avec le son'], ['mute', 'Sans le son'], ['off', 'Désactivée']])),
+            'intro', api.setIntro, [['sound', 'Avec le son'], ['mute', 'Sans le son'], ['off', 'Désactivée']]),
+          h('.setting', {}, h('b', {}, 'Réglage guidé'), h('p.muted', {}, 'Trois questions pour régler les affiches, le démarrage et vos chaînes préférées.'),
+            h('.row', {}, h('button.pill', { onclick: async () => { await showWelcome(true); if (state?.tab === 'settings') showTab('settings') } }, 'Commencer')))),
         group('refresh', 'Mises à jour', updateLine(),
           h('.row', {}, h('button.pill', { onclick: async () => showNews('Quoi de neuf', await api.versions()) }, 'Quoi de neuf'))))),
     group('keys', 'Touches du lecteur', h('dl.keys', {}, PLAYER_KEYS.map(([k, v]) => h('div', {}, h('dt', {}, h('kbd', {}, k)), h('dd', {}, v))))))
