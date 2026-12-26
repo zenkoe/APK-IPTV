@@ -95,7 +95,7 @@
     return [...groups].map(([film, group]) => (first || group.length < 2 ? group[0] : best(group, film.names, quality)))
   }
 
-  /** Versions d'un film, la meilleure d'abord : [{ item, label, quality }]. Leur ordre ne dépend pas du choix en cours. */
+  /** Versions d'un film, la meilleure d'abord : [{ item, label, quality, language }]. Leur ordre ne dépend pas du choix en cours. */
   function versions(item, index) {
     const film = index.of.get(item.key)
     if (!film || film.items.length < 2) return []
@@ -105,7 +105,7 @@
       const label = [language, own, ...extras].filter(Boolean).join(' ') || 'Normale'
       const count = (used.get(label) ?? 0) + 1
       used.set(label, count)
-      return { item: i, label: count > 1 ? `${label} (${count})` : label, quality: own }
+      return { item: i, label: count > 1 ? `${label} (${count})` : label, quality: own, language }
     })
   }
 

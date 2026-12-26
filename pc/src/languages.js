@@ -42,4 +42,21 @@ function pickSubtitles(tracks, saved, foreignAudio) {
     || best(tracks, t => isFrench(t) && isPartial(t))
 }
 
-module.exports = { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles }
+/** De quoi retrouver une piste dans les autres épisodes d'une série : sa langue et son nom, ou sa place quand le fichier ne dit rien. */
+const markOf = (track, tracks) => ({
+  code: codeOf(track) ?? (isFrench(track) ? 'fr' : null), title: track.title || null, partial: isPartial(track),
+  place: tracks.filter(t => t.type === track.type).findIndex(t => t.id === track.id),
+})
+
+/** Piste qui correspond à celle choisie dans un autre épisode ; undefined s'il n'y en a pas dans cette langue. */
+function sameTrack(tracks, mark) {
+  if (!mark) return undefined
+  const marks = new Map(tracks.map(t => [t, markOf(t, tracks)]))
+  const same = tracks.filter(t => marks.get(t).code === mark.code)
+  const named = same.find(t => marks.get(t).title === mark.title && marks.get(t).partial === mark.partial)
+  // Sans langue ni nom, seule la place dit de laquelle il s'agit.
+  if (mark.code === null) return mark.title ? named : same.find(t => marks.get(t).place === mark.place && !marks.get(t).title)
+  return named ?? best(same, t => marks.get(t).partial === mark.partial)
+}
+
+module.exports = { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles, markOf, sameTrack }

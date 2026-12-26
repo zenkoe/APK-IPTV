@@ -1,7 +1,7 @@
 'use strict'
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { NO_SUBTITLES, codeOf, isFrench, pickAudio, pickSubtitles } = require('../src/languages')
+const { NO_SUBTITLES, codeOf, isFrench, pickAudio, pickSubtitles, markOf, sameTrack } = require('../src/languages')
 
 const t = (lang, title, more) => ({ lang, title, ...more })
 const at = (tracks, pick, ...args) => tracks.indexOf(pick(tracks, ...args))
@@ -37,4 +37,20 @@ test('sous-titres', () => {
   assert.equal(at(texts, pickSubtitles, 'fr', false), 3)
   assert.equal(at(texts, pickSubtitles, 'es', true), 3)
   assert.equal(at([t(undefined, 'Français')], pickSubtitles, 'fr', false), 0)
+})
+
+test('série : la même piste se retrouve dans les autres épisodes', () => {
+  const file = (...list) => list.map(([lang, title, more], i) => ({ type: 'audio', id: i + 1, lang, title, ...more }))
+  const again = (tracks, index, other) => other.indexOf(sameTrack(other, markOf(tracks[index], tracks)))
+  const two = file(['fr', 'VFF'], ['fr', 'VFQ'], ['en', 'VO'])
+  assert.equal(again(two, 1, two), 1) // la version québécoise, demandée exprès
+  assert.equal(again(two, 2, file(['eng', 'Anglais 5.1'], ['fre', 'VFF'])), 0) // même langue, autre nom
+  assert.equal(again(two, 2, file(['fr', 'VFF'])), -1)
+  const forced = file(['fr', 'Forcés', { forced: true }], ['fr', 'Complets'])
+  assert.equal(again(forced, 0, file(['fr', 'Complets'], ['fr', 'Forced'])), 1)
+  assert.equal(again(forced, 1, file(['fr', undefined, { forced: true }], ['fr'])), 1)
+  const mute = file([undefined, undefined], [undefined, undefined])
+  assert.equal(again(mute, 1, mute), 1) // rien d'écrit : c'est la deuxième
+  assert.equal(again(mute, 1, file(['fr'], ['en'])), -1)
+  assert.equal(sameTrack(two, undefined), undefined)
 })

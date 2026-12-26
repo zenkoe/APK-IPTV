@@ -31,12 +31,12 @@ function secondsOf(text) {
 /** « Ma série - S01E03 - Le retour » devient « Le retour » ; sans vrai titre, « Épisode 3 ». */
 const episodeTitle = (title, number) => title.replace(/^.*\bS\d{1,2}\s*E\d{1,4}\b[\s\-:.]*/i, '').trim() || `Épisode ${number}`
 
-/** Épisode à proposer : celui en cours, sinon celui qui suit le dernier vu, sinon le premier. `progress` donne { position, watched }. */
+/** Épisode à proposer : celui en cours, sinon celui qui suit le dernier vu, sinon le premier. `progress(épisode, saison)` donne { position, watched }. */
 function nextEpisode(seasons, progress) {
   const all = seasons.flatMap(s => s.episodes.map(episode => ({ season: s.number, episode })))
-  const last = all.findLastIndex(({ episode }) => { const p = progress(episode); return p.watched || p.position > 0 })
+  const last = all.findLastIndex(({ episode, season }) => { const p = progress(episode, season); return p.watched || p.position > 0 })
   if (last < 0) return all[0] ?? null
-  return progress(all[last].episode).position > 0 ? all[last] : all[last + 1] ?? all[last]
+  return progress(all[last].episode, all[last].season).position > 0 ? all[last] : all[last + 1] ?? all[last]
 }
 
 /** Élément à sélectionner avec une flèche, parmi des rectangles { left, top, right, bottom } ; -1 s'il n'y a rien de ce côté. */

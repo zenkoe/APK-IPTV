@@ -85,6 +85,26 @@ test('langues : français d\'office, sous-titres pour une VO, choix retenus', as
   assert.equal(live.last('sid'), 'no')
 })
 
+test('série : le son et les sous-titres choisis valent pour tous ses épisodes, et pas pour les autres', async () => {
+  const audio = (id, lang, selected) => ({ type: 'audio', id, lang, selected }), sub = (id, lang) => ({ type: 'sub', id, lang })
+  const { player, last, data } = playing([audio(1, 'eng', true), audio(2, 'fre'), sub(1, 'eng'), sub(2, 'fre')], {}, 'series')
+  const saved = {}
+  Object.assign(player.store, { languages: (_id, key) => saved[key] ?? {}, setLanguages: (_id, key, choice) => { saved[key] = { ...saved[key], ...choice } } })
+  player.session = { accountId: 'a' }
+  player.queue = ['x', 'x', 'y', 'x'].map((serie, i) => ({ type: 'series', id: String(i), title: serie, key: `e${i}`, item: { key: serie } }))
+  const watch = async index => { player.index = index; await player.chooseLanguages(); return [last('aid'), last('sid')] }
+  assert.deepEqual(await watch(0), [2, 'no'])
+  player.chooseTrack('audio', '1')
+  player.chooseTrack('sub', '1')
+  assert.deepEqual(await watch(1), ['1', 1]) // épisode suivant : VO sous-titrée en anglais
+  data.subtitles = { vo: 'off' } // choisi depuis dans un film
+  assert.deepEqual(await watch(2), [2, 'no']) // une autre série reste en français
+  player.askedAudio = null // lecteur fermé puis rouvert
+  player.chosenFor = null
+  assert.deepEqual((await watch(3))[1], 1)
+  assert.equal(last('aid'), 2 /* déjà sur la VO : rien à changer */)
+})
+
 function watching(time, duration = 1000) {
   const calls = []
   const store = { data: {}, set() {}, setPosition: (...a) => calls.push(['position', ...a.slice(1)]), setWatched: (...a) => calls.push(['vu', ...a.slice(1)]) }

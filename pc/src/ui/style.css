@@ -124,6 +124,13 @@ kbd { font: inherit; font-size: 13px; background: var(--high); border-radius: 5p
 .small .tile { gap: 12px; } .small .tile svg { width: 30px; flex: none; }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 
+/* Mode senior : quatre grands boutons, et rien de ce dont on peut se passer. */
+.quatre { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); max-width: 1100px; }
+.quatre .tile { grid-row: auto; font-size: 34px; gap: 18px; } .quatre .tile svg, .quatre .tile.live svg { width: clamp(72px, 11vw, 132px); }
+.senior .menu { grid-template-rows: auto minmax(0, 1fr); } .senior .now-time b { font-size: 34px; }
+.senior :is(.organize, .filters, .num:not(.on), .tip, .whole, .check, .catalog .faces) { display: none; }
+.senior .fiche .row .pill { font-size: 18px; padding: 13px 22px; }
+
 h2 { font-size: 19px; margin: 6px 0 0; display: flex; gap: 12px; align-items: baseline; }
 h2 small { color: var(--muted); font-size: 14px; font-weight: 400; }
 .results { display: grid; gap: 18px; }
@@ -186,6 +193,7 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .o-row .pill { padding: 7px 12px; font-size: 14px; white-space: nowrap; } .o-row [aria-pressed=true] { background: var(--accent); color: #180b33; }
 .g-bell { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .g-bell svg { width: 20px; }
 .g-show.bell { border-color: #ffd166; box-shadow: inset 4px 0 #ffd166; }
+.programme .pill[aria-pressed=true] { background: #a98bff47; color: #fff; box-shadow: inset 0 0 0 1.500px var(--accent); }
 .announce { position: fixed; z-index: 5; top: 18px; right: 18px; max-width: min(560px, 94vw); display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--accent); box-shadow: 0 10px 36px #000a; }
 .announce > svg { width: 28px; flex: none; color: #ffd166; } .announce div { flex: 1; min-width: 0; } .announce div > * { display: block; }
 
@@ -223,6 +231,9 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .episode .number { position: absolute; left: 8px; top: 8px; padding: 1px 9px; border-radius: 7px; background: #0b0a0fcc; color: var(--accent); font-size: 15px; }
 .episode .badge { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 3px 9px; border-radius: 7px; background: #0b0a0fcc; }
 .episode.watched img { opacity: .45; }
+.tip { flex: none; padding-left: 14px; } @media (max-width: 1080px) { .tip { display: none; } }
+.taste { display: inline-flex; align-items: center; gap: 8px; } .taste .icon { width: 19px; height: 19px; color: var(--accent); } .taste[aria-pressed=true], .fiche .taste.pill[aria-pressed=true] { background: #a98bff47; box-shadow: inset 0 0 0 1.500px var(--accent); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } .quick .pair .pill { padding-inline: 12px; } .quick .pill small { display: block; color: var(--muted); font-weight: 400; }
 .check { position: absolute; right: 7px; top: 7px; width: 32px; height: 32px; border-radius: 50%; background: #0b0a0fcc; text-align: center; font-size: 16px; opacity: 0; } .check:hover { background: var(--high); }
 .episode:hover .check, .episode:focus-within .check, .check[aria-pressed=true] { opacity: 1; } .check[aria-pressed=true] { background: var(--accent); color: #180b33; }
 .resume { width: min(440px, 92vw); } .resume .pill { padding: 14px 18px; text-align: center; }
@@ -326,3 +337,4 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .w-channel:hover { background: #33313a; } .w-channel[aria-pressed=true] { border-color: var(--accent); background: #a98bff33; } .w-channel[aria-pressed=true]::after { content: "★"; position: absolute; right: 8px; top: 4px; color: var(--accent); }
 @media (max-width: 760px) { .w-cards { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .w-card { transition: none; } }
+.quatre .tile.living { flex-direction: row; justify-content: flex-start; gap: 26px; padding: 22px 28px; overflow: hidden; } .quatre .living .art { max-height: 220px; } .quatre .living small { font-size: 18px; }

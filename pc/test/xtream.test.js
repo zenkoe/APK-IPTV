@@ -65,6 +65,26 @@ test('historique : tous les films et séries, les 60 dernières chaînes', () =>
   assert.deepEqual([of('movie')[0], of('live')[0], of('live')[59]], ['movie:0', 'live:299', 'live:240'])
 })
 
+test('« J\'en suis là », avis et langues d\'une série, enregistrés et réversibles', () => {
+  const s = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-')), 'd.json'), { encrypt: x => x, decrypt: x => x })
+  const user = s.user('a')
+  s.setWatched('a', 'e1', true)
+  user.watched.e1 = 5
+  s.setWatched('a', 'e4', true)
+  for (const [key, at] of [['e2', 40], ['e3', 60], ['e5', 80]]) s.setPosition('a', key, at, 100)
+  const before = JSON.stringify([user.watched, user.positions, user.durations])
+  const back = s.reach('a', { before: ['e1', 'e2'], here: ['e3'], after: ['e4', 'e5'] })
+  assert.deepEqual([Object.keys(user.watched), user.watched.e1, user.positions, user.durations], [['e1', 'e2'], 5, { e3: 60 }, { e3: 100 }])
+  s.unreach('a', back)
+  assert.equal(JSON.stringify([user.watched, user.positions, user.durations].map(o => Object.fromEntries(Object.entries(o).sort()))), before)
+  s.setTaste('a', ['f1', 'f2'], 1)
+  assert.deepEqual(s.setTaste('a', ['f2', 'f1'], -1), { f2: -1 })
+  assert.deepEqual(s.setTaste('a', ['f1', 'f2'], 0), {})
+  s.setLanguages('a', 'series:1', { audio: 'x' })
+  s.setLanguages('a', 'series:1', { vo: 'off' })
+  assert.deepEqual([s.languages('a', 'series:1'), s.languages('a', 'series:2')], [{ audio: 'x', vo: 'off' }, {}])
+})
+
 test('stockage', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-')), 'd.json')
   const crypt = { encrypt: s => [...s].reverse().join(''), decrypt: s => [...s].reverse().join('') }

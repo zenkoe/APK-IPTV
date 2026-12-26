@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.41",
+    "changes": [
+      "Mode senior, dans Paramètres : un accueil avec quatre grands boutons, tout en plus gros et beaucoup moins de choix à l'écran. Rien n'est perdu : tout revient quand vous le désactivez.",
+      "Zapper tout seul : dans l'EPG, choisissez une émission à venir et la chaîne s'ouvrira d'elle-même au début, si l'app est ouverte. Vous avez 10 secondes pour rester où vous êtes.",
+      {
+        "pc": "« J'en suis là » : un clic droit sur un épisode marque tous ceux d'avant comme vus, d'un seul coup. En cas d'erreur, « Annuler » remet tout comme avant.",
+        "android": "« J'en suis là » : un appui long sur un épisode marque tous ceux d'avant comme vus, d'un seul coup. En cas d'erreur, « Annuler » remet tout comme avant."
+      },
+      "Une seule affiche par série : la VF, la VOSTFR et la 4K sont réunies, comme pour les films. La version se choisit sur la fiche, et les épisodes vus comptent dans toutes.",
+      "« J'aime » et « J'aime pas » sur chaque film et chaque série : les titres similaires proposés en tiennent compte.",
+      "Dans une série, la langue et les sous-titres que vous choisissez sont gardés pour les épisodes suivants."
+    ]
+  },
+  {
     "version": "1.40",
     "changes": [
       {

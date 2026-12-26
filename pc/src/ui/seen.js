@@ -13,25 +13,52 @@ function seenFilms(items, watched) {
   return lastSeenFirst(items, item => ranks.get(item.key))
 }
 
-/** Séries dont on a vu au moins un épisode. `episodes` : { ids, codes, off } de chaque série commencée. */
+/** Épisodes vus dans les autres versions (VF, VOSTFR…) d'une série : leur saison et numéro → leurs clés. @param versions identifiants des versions, elle comprise */
+function seenElsewhere(id, versions, episodes, watched) {
+  const found = new Map()
+  for (const other of versions) if (other !== id) (episodes[other]?.codes ?? []).forEach((code, i) => {
+    const key = `episode:${episodes[other].ids[i]}`
+    if (watched[key]) found.has(code) ? found.get(code).push(key) : found.set(code, [key])
+  })
+  return found
+}
+
+/**
+ * Séries commencées, une seule fois chacune : dans la version regardée en dernier, où `also` retient les épisodes vus dans les autres.
+ * @param versionsOf identifiants des versions d'une série, elle comprise
+ */
+function oneVersion(episodes, versionsOf, watched, recents) {
+  const order = new Map(recents.map((r, i) => [r.key, i]))
+  const rank = id => (episodes[id].off ? 1e9 : 0) + (order.get(`series:${id}`) ?? 1e6)
+  const kept = {}
+  for (const id of Object.keys(episodes)) {
+    const mine = versionsOf(id).filter(v => episodes[v])
+    if (mine.length < 2) kept[id] = episodes[id]
+    else if (mine.reduce((a, b) => (rank(b) < rank(a) ? b : a)) === id) kept[id] = { ...episodes[id], also: seenElsewhere(id, mine, episodes, watched) }
+  }
+  return kept
+}
+
+/** Séries dont on a vu au moins un épisode. `episodes` : { ids, codes, off, also } de chaque série commencée. */
 function seenSeries(items, episodes, watched) {
   const ranks = seenRanks(watched)
   return lastSeenFirst(items, ({ id }) => {
-    const seen = (episodes[id]?.ids ?? []).map(e => ranks.get(`episode:${e}`)).filter(r => r !== undefined)
+    const { ids = [], also } = episodes[id] ?? {}
+    const seen = [...ids.map(e => `episode:${e}`), ...[...also?.values() ?? []].flat()].map(key => ranks.get(key)).filter(r => r !== undefined)
     return seen.length ? seen.reduce((a, b) => Math.max(a, b)) : undefined
   })
 }
 
 /** Vrai si tous les épisodes d'une série sont vus. */
-const finished = (episodes, watched) => Boolean(episodes?.ids.length) && episodes.ids.every(id => watched[`episode:${id}`])
+const finished = (episodes, watched) => Boolean(episodes?.ids.length) && episodes.ids.every((id, i) => watched[`episode:${id}`] || episodes.also?.has(episodes.codes?.[i]))
 
 /**
  * Où on en est d'une série : { season, number, left, ratio }, l'épisode à regarder étant celui en cours, sinon celui qui suit le dernier vu.
  * null si elle n'est pas commencée, s'il ne reste rien à voir, ou si on ne la suit plus. `progress` donne { position, watched }.
  */
-function upNext({ ids, codes, off } = {}, progress) {
+function upNext({ ids, codes, off, also } = {}, progress) {
   if (off || !codes) return null
-  const all = ids.map(id => progress(`episode:${id}`))
+  const all = ids.map((id, i) => { const p = progress(`episode:${id}`); return p.position > 0 || !also?.has(codes[i]) ? p : { ...p, watched: true } })
   const last = all.findLastIndex(p => p.watched || p.position > 0)
   const next = last >= 0 && all[last].position > 0 ? last : last + 1
   if (last < 0 || next >= ids.length) return null
@@ -63,4 +90,4 @@ function unfinished(items, episodes, progress, watched, recents) {
     .sort((a, b) => (a.recent === b.recent ? b.seen - a.seen : b.recent - a.recent)).map(e => e.item)
 }
 
-if (typeof module !== 'undefined') module.exports = { seenFilms, seenSeries, finished, upNext, toResume, unfinished }
+if (typeof module !== 'undefined') module.exports = { seenFilms, seenSeries, seenElsewhere, oneVersion, finished, upNext, toResume, unfinished }

@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { seenFilms, seenSeries, finished, upNext, toResume, unfinished } = require('../src/ui/seen')
+const { seenFilms, seenSeries, seenElsewhere, oneVersion, finished, upNext, toResume, unfinished } = require('../src/ui/seen')
 
 test('films déjà vus : le dernier vu en premier, même sans date', () => {
   const films = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, key: `movie:${id}` }))
@@ -50,4 +50,26 @@ test('tuile « Reprendre » : le dernier titre qu\'on peut vraiment reprendre', 
   assert.deepEqual([at(seen, {}).next.number, at(seen, {}).ratio], [2, 0]) // épisode suivant, pas encore commencé
   assert.deepEqual(at({ 'movie:vu': 1 }, { 'movie:a': 40 }), { item: recents[5], next: null, position: 40, ratio: 0.4 })
   assert.equal(at({ 'movie:vu': 1 }, {}), null)
+})
+
+test('série en VF et en VOSTFR : une seule fois, dans la dernière version regardée, sans oublier ce qu\'on a vu dans l\'autre', () => {
+  const codes = ['1-1', '1-2', '1-3']
+  const episodes = { vf: { ids: ['1', '2', '3'], codes }, vost: { ids: ['11', '12', '13'], codes }, autre: { ids: ['9'], codes: ['1-1'] } }
+  const versionsOf = id => (id === 'autre' ? ['autre'] : ['vf', 'vost', 'jamais ouverte'])
+  const series = ['vf', 'vost', 'autre'].map(id => ({ id, key: `series:${id}` }))
+  const watched = { 'episode:1': 5, 'episode:2': 6, 'episode:12': 7 }
+  const recents = [{ key: 'series:vost' }, { key: 'series:vf' }]
+  const mine = oneVersion(episodes, versionsOf, watched, recents)
+  assert.deepEqual(Object.keys(mine).sort(), ['autre', 'vost'])
+  const next = more => upNext(oneVersion(episodes, versionsOf, { ...watched, ...more }, recents).vost, progressOf({ ...watched, ...more }))
+  assert.deepEqual([next().number, next().left], [3, 1]) // le premier n'a été vu qu'en VF
+  assert.equal(next({ 'episode:3': 8 }), null)
+  assert.deepEqual([finished(mine.vost, watched), finished(mine.vost, { ...watched, 'episode:13': 8 })], [false, true])
+  assert.deepEqual(unfinished(series, mine, progressOf(watched), watched, recents).map(s => s.id), ['vost'])
+  assert.deepEqual(seenSeries(series, mine, watched).map(s => s.id), ['vost'])
+  // Passé en VOSTFR sans y avoir encore fini d'épisode : la série reste dans « Déjà vues ».
+  assert.deepEqual(seenSeries(series, oneVersion(episodes, versionsOf, { 'episode:1': 5 }, recents), { 'episode:1': 5 }).map(s => s.id), ['vost'])
+  assert.deepEqual([...seenElsewhere('vf', ['vf', 'vost'], episodes, watched)], [['1-2', ['episode:12']]])
+  // Celle qu'on ne suit plus laisse la place à l'autre.
+  assert.deepEqual(Object.keys(oneVersion({ ...episodes, vost: { ...episodes.vost, off: true } }, versionsOf, watched, recents)).sort(), ['autre', 'vf'])
 })

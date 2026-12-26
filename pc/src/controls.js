@@ -196,11 +196,11 @@ class Controls {
     x = w - 24
     const right = (id, width, more) => { x -= width; add(id, x, ROW - 20, width, 40, more); x -= 8 }
     right('plein', 44)
-    right('mini', 44)
+    if (!s.simple) right('mini', 44)
     const audio = s.tracks.filter(t => t.type === 'audio'), subs = s.tracks.filter(t => t.type === 'sub')
     if (subs.length) right('sub', 116, { label: 'Sous-titres' })
     if (audio.length > 1) right('audio', 74, { label: 'Audio' })
-    if (s.versions.length > 1) right('version', 86, { label: 'Version' })
+    if (s.versions.length > 1 && !s.simple) right('version', 86, { label: 'Version' })
     if (s.live) right('liste', 96, { label: 'Chaînes' })
     return list
   }

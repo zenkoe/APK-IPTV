@@ -145,6 +145,49 @@ class Store {
     this.save()
   }
 
+  /**
+   * « J'en suis là » : les épisodes d'avant sont vus ; celui-ci et ceux d'après ne le sont plus, et seul celui-ci garde sa position.
+   * Rend de quoi revenir en arrière avec unreach().
+   */
+  reach(id, { before, here, after }) {
+    const u = this.user(id)
+    u.watched ??= {}
+    u.durations ??= {}
+    const keys = [...before, ...here, ...after]
+    const kept = Object.fromEntries(['watched', 'positions', 'durations'].map(name => [name, Object.fromEntries(keys.filter(k => k in u[name]).map(k => [k, u[name][k]]))]))
+    for (const key of [...before, ...after]) { delete u.positions[key]; delete u.durations[key] }
+    for (const key of [...here, ...after]) delete u.watched[key]
+    for (const key of before) u.watched[key] ??= Date.now()
+    this.save()
+    return { keys, kept }
+  }
+
+  unreach(id, { keys, kept }) {
+    const u = this.user(id)
+    for (const name of ['watched', 'positions', 'durations']) {
+      for (const key of keys) delete u[name]?.[key]
+      Object.assign(u[name] ??= {}, kept[name])
+    }
+    this.save()
+  }
+
+  /** « J'aime » (1) ou « J'aime pas » (-1) d'un titre, 0 pour l'enlever ; `keys` : toutes ses versions, la première garde l'avis. */
+  setTaste(id, keys, taste) {
+    const tastes = (this.user(id).tastes ??= {})
+    keys.forEach(key => delete tastes[key])
+    if (taste) tastes[keys[0]] = taste
+    this.save()
+    return tastes
+  }
+
+  /** Langues choisies pendant une série : { audio, vf, vo }, les deux derniers étant les sous-titres selon le son (voir languages.js). */
+  languages(id, seriesKey) { return this.user(id).languages?.[seriesKey] ?? {} }
+
+  setLanguages(id, seriesKey, choice) {
+    (this.user(id).languages ??= {})[seriesKey] = { ...this.languages(id, seriesKey), ...choice }
+    this.save()
+  }
+
   /** Temps regardé, pour la rétro de l'année (voir ui/retro.js). */
   stats(id) { return this.user(id).stats ?? {} }
 

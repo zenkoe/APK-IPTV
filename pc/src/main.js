@@ -18,6 +18,7 @@ const { Updates } = require('./update')
 const { mpvKey } = require('./keys')
 const { canEmbed, raise } = require('./native')
 const { Mini } = require('./mini')
+const { Zap } = require('./zap')
 const { Trailer } = require('./trailer')
 const { People } = require('./people')
 const { PhoneKeyboard, localAddress, qr } = require('./phone')
@@ -103,18 +104,22 @@ async function connect(account) {
   return overview()
 }
 
+/** Mode senior : moins de choix, et tout en plus gros. */
+const senior = () => Boolean(store.data.senior)
+const zoom = () => window.webContents.setZoomFactor(senior() ? 1.2 : 1)
+
 /** Fin d'abonnement : on prévient une fois par jour. */
 const warning = () => `${session.accountId} ${new Date().toLocaleDateString('sv')}`
 
 function overview() {
   if (!session) return null
   const { name, server, username } = session.api.account
-  const { favorites, recents, positions, durations = {}, watched = {}, categories = {} } = store.user(session.accountId)
+  const { favorites, recents, positions, durations = {}, watched = {}, categories = {}, tastes = {} } = store.user(session.accountId)
   const reminders = store.reminders(session.accountId)
-  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
+  return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, tastes, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
     grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
-    startLast: Boolean(store.data.startLast), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
+    startLast: Boolean(store.data.startLast), senior: senior(), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
 }
 
 /** Épisodes de chaque série commencée ; `off` : on ne veut plus la suivre. */
@@ -153,6 +158,20 @@ async function view(kind, refresh) {
 const arranged = async kind => (await view(kind)).arranged
 const watch = item => player.open(need(), [liveEntry(item)], 0)
 
+/** Vrai si cette chaîne est déjà à l'écran. */
+const watchingNow = item => Boolean(player.mpv?.alive) && player.current.key === item.key
+/** Zap automatique : dit dans l'app comme sur la vidéo, puis la chaîne s'ouvre, l'app revenant devant s'il le faut. */
+const zap = new Zap({
+  tell: now => { notify('zap', now); player.zapping(now) },
+  open: ({ item }) => {
+    if (!session) return
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+    watch(item)
+  },
+})
+
 /** Annonce les émissions qui commencent : notification du système, bandeau dans l'app, message sur la vidéo. */
 const shown = new Set() // une notification libérée de la mémoire ne réagit plus au clic
 function checkReminders() {
@@ -163,6 +182,7 @@ function checkReminders() {
   if (left.length === all.length) return
   store.setReminders(accountId, left)
   for (const r of due) {
+    if (Zap.wanted(r, Date.now()) && !watchingNow(r.item)) { zap.start(r); continue }
     notify('reminder', r)
     player.message(`${r.item.name} : ${r.title} commence`)
     if (!Notification.isSupported()) continue
@@ -246,7 +266,7 @@ const handlers = {
     if (!account) throw new XtreamError('Ce compte n\'existe plus.')
     return connect(account)
   },
-  disconnect() { player.close(); closePhone(); session = null; store.set('last', null) },
+  disconnect() { zap.end(false); player.close(); closePhone(); session = null; store.set('last', null) },
   async deleteAccount(id) {
     store.deleteAccount(id)
     await Catalogs.forget(app.getPath('userData'), id)
@@ -264,7 +284,8 @@ const handlers = {
   /** Ce qui a changé depuis la dernière version ouverte sur ce PC. */
   news() {
     const list = unseen(versions, app.getVersion(), store.data.seen, store.accounts().length > 0)
-    if (!list.length) store.set('seen', app.getVersion())
+    if (!list.length || senior()) store.set('seen', app.getVersion())
+    if (senior()) return { list: [] } // rien à fermer avant de regarder la télé ; le résumé reste dans Paramètres
     return { list, since: store.data.seen }
   },
   newsRead() { store.set('seen', app.getVersion()) },
@@ -284,10 +305,13 @@ const handlers = {
   toggleReminder(reminder) {
     const { accountId } = need()
     const others = store.reminders(accountId).filter(r => r.key !== reminder.key)
-    const known = others.length < store.reminders(accountId).length
-    store.setReminders(accountId, known ? others : [...others, reminder])
+    const known = store.reminders(accountId).find(r => r.key === reminder.key)
+    // Le même rappel s'enlève ; avec un autre choix (prévenir ou zapper), il change.
+    store.setReminders(accountId, known && Boolean(known.auto) === Boolean(reminder.auto) ? others : [...others, reminder])
     return store.reminders(accountId)
   },
+  /** Compte à rebours du zap automatique : ouvrir tout de suite, ou rester. */
+  endZap(open) { zap.end(Boolean(open)) },
   async details(kind, id) {
     const { api, accountId, episodes } = need()
     const details = await api.details(kindOf(kind), id)
@@ -362,12 +386,23 @@ const handlers = {
     if (on && item?.kind === 'series') follow(item)
     return seriesEpisodes(need().accountId)
   },
+  /** « J'en suis là » (voir store.js) ; rend l'avancement à jour, et de quoi revenir en arrière. */
+  reach(parts, item) {
+    const previous = store.reach(need().accountId, parts)
+    follow(item)
+    return { previous, ...progress(), watched: store.user(session.accountId).watched, episodes: seriesEpisodes(session.accountId) }
+  },
+  unreach(previous) {
+    store.unreach(need().accountId, previous)
+    return { ...progress(), watched: store.user(session.accountId).watched }
+  },
   /** Toute une saison d'un coup. */
   setSeasonWatched(keys, on, item) {
     store.setAllWatched(need().accountId, keys.map(String), on)
     if (on) follow(item)
     return seriesEpisodes(need().accountId)
   },
+  setTaste: (keys, taste) => store.setTaste(need().accountId, keys.map(String), Math.sign(taste)),
   /** Son Dolby et DTS envoyé tel quel à l'ampli ; compte à partir de la prochaine ouverture du lecteur. */
   setOriginalSound: on => store.set('originalSound', Boolean(on)),
   /** Sons des icônes du menu et de l'accueil. */
@@ -423,6 +458,7 @@ const handlers = {
   /** Plus d'avance avant de montrer une chaîne, pour les connexions faibles. */
   setStable: on => store.set('stable', Boolean(on)),
   /** Panneau d'infos sur la chaîne, dans le lecteur. */
+  setSenior(on) { store.set('senior', Boolean(on)); zoom() },
   setInfos: on => store.set('infos', Boolean(on)),
   setSeparate: on => store.set('separate', Boolean(on)),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
@@ -450,6 +486,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false },
   })
   window.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' } })
+  window.webContents.on('did-finish-load', zoom)
   window.webContents.on('will-navigate', e => e.preventDefault())
   // Pendant la lecture dans l'app, le clavier commande la vidéo.
   window.webContents.on('before-input-event', (e, input) => {
@@ -538,6 +575,7 @@ app.whenReady().then(() => {
     player.controls.set({ mini: mini.on })
     if (player.mpv) bringForward(10)
   })
+  player.on('zap', open => zap.end(open))
   player.on('update', now => (now ? handlers.installUpdate() : handlers.postponeUpdate()))
   player.on('problem', m => notify('player-problem', m))
   createWindow()

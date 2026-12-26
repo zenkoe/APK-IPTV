@@ -59,3 +59,25 @@ test('sans genre au catalogue : la catégorie, puis ce que disent les fiches', (
   const known = new Map([['movie:Vu', { genre: 'Thriller', people: null }], ['movie:Ailleurs', { genre: 'Thriller', people: null }]])
   assert.deepEqual(similar(pool, seen, { known }).map(f => [f.item.id, f.sure]), [['Ailleurs', true], ['Même catégorie', false]]) // rien de mieux à proposer
 })
+
+test('« J\'aime » et « J\'aime pas » : les genres et les acteurs qui plaisent passent devant, les autres reculent', () => {
+  const seen = [title('Vu', 'Action, Comédie, Horreur')]
+  const pool = [title('Drôle', 'Action, Comédie'), title('Effrayant', 'Action, Horreur'), title('Avec elle', 'Action, Comédie, Horreur', { people: 'Marion Dupont' }), title('Sans elle', 'Action, Comédie, Horreur', { people: 'Paul Martin' })]
+  const order = options => similar(pool, seen, { random: () => 0, ...options }).map(f => f.item.id)
+  const funny = title('Rire', 'Comédie', { people: 'Marion Dupont' }), scary = title('Peur', 'Horreur')
+  const first = order({ liked: [funny], disliked: [scary], start: [] })
+  assert.ok(first.indexOf('Drôle') < first.indexOf('Effrayant'))
+  assert.equal(first[0], 'Avec elle')
+  const other = order({ liked: [scary], disliked: [funny], start: [] })
+  assert.ok(other.indexOf('Effrayant') < other.indexOf('Drôle'))
+  assert.ok(other.indexOf('Sans elle') < other.indexOf('Avec elle'))
+})
+
+test('« J\'aime » : on en part même sans l\'avoir vu ici ; un titre refusé disparaît, avec sa saga', () => {
+  const liked = title('Alien', 'Horreur, Science-Fiction'), refused = title('Rapide 9', 'Action')
+  const pool = [title('The Thing', 'Horreur, Science-Fiction'), title('Rapide 10', 'Action'), title('Speed', 'Action')]
+  const sagaOf = i => (i === refused ? [pool[1]] : [])
+  assert.deepEqual(similar(pool, [], { liked: [liked], sagaOf }).map(f => [f.item.id, f.because, f.loved]), [['The Thing', 'Alien', true]])
+  assert.deepEqual(ids(similar(pool, [refused, title('Taxi', 'Action')], { disliked: [refused], sagaOf })), ['Speed'])
+  assert.deepEqual(similar(pool, [refused], { disliked: [refused] }), []) // rien à partir d'un titre qu'on n'aime pas
+})

@@ -8,13 +8,13 @@ const { DialBadge } = require('./dial')
 const { Dial } = require('./ui/numbers')
 const { Controls, trackName } = require('./controls')
 const { NextButton, nearEnd } = require('./next')
-const { UpdateNotice } = require('./notice')
+const { Notice, updateNotice, zapNotice } = require('./notice')
 const { channelLists } = require('./library')
 const { WatchTimer } = require('./ui/retro')
 const { LiveWatch, Cushion } = require('./direct')
 const { Health } = require('./health')
 const { InfoPanel } = require('./infos')
-const { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles } = require('./languages')
+const { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles, markOf, sameTrack } = require('./languages')
 
 const RETRY_LIVE = 5
 /** Chaîne qui marchait : une demi-minute d'essais. */
@@ -60,7 +60,8 @@ class Player extends EventEmitter {
     this.mpv = null
     const send = (...command) => this.mpv?.send(...command)
     this.next = new NextButton({ send })
-    this.notice = new UpdateNotice({ send })
+    this.notice = new Notice({ send })
+    Object.assign(this, { update: null, zap: null })
     this.controls = new Controls({ send, act: (name, value) => this.act(name, value) })
     this.panel = new ChannelPanel({
       send,
@@ -106,11 +107,21 @@ class Player extends EventEmitter {
 
   /** Nouvelle version prête à annoncer, ou null : dite pendant une chaîne, jamais pendant un film ou un épisode. */
   announce(version) {
-    this.notice.show(version)
+    this.update = version
     this.placeNotice()
   }
 
-  placeNotice() { this.notice.hide(!this.mpv || !this.live || this.panel.opened || Boolean(this.controls.state.mini)) }
+  /** Zap automatique : { reminder, left } pendant le compte à rebours, puis null. Dit pendant toutes les vidéos. */
+  zapping(zap) {
+    if (zap && !this.zap && this.controls.state.mini) this.message(`${zap.reminder.item.name} s'ouvre dans ${zap.left} s`, 6000)
+    this.zap = zap
+    this.placeNotice()
+  }
+
+  placeNotice() {
+    this.notice.hide(!this.mpv || this.panel.opened || Boolean(this.controls.state.mini))
+    this.notice.show(this.zap ? zapNotice(this.zap) : this.update !== null && this.mpv && this.live ? updateNotice(this.update) : null)
+  }
 
   numbers() { return this.store.numbers(this.session.accountId) }
   get current() { return this.queue[this.index] }
@@ -198,7 +209,7 @@ class Player extends EventEmitter {
     }
     const versions = media.versions ?? []
     this.controls.set({
-      title: media.title, subtitle: versions.find(v => v.key === media.key)?.label ?? '', live: this.live, programme: null,
+      title: media.title, subtitle: versions.find(v => v.key === media.key)?.label ?? '', live: this.live, programme: null, simple: Boolean(this.store.data.senior),
       versions: versions.map(v => ({ id: v.key, name: v.label, on: v.key === media.key })), after: null, prev: this.canMove(-1), next: this.canMove(1),
       time: start, duration: 0, cached: 0, tracks: [], failed: null, loading: true, paused: false,
     })
@@ -361,7 +372,14 @@ class Player extends EventEmitter {
     }
   }
 
-  /** Français si possible, sous-titres selon la langue et le dernier choix. Une relance du même film garde ses pistes. */
+  /** Clé de la série qu'on regarde ; null pour un film ou une chaîne. */
+  get series() { return this.current.type === 'series' ? this.current.item.key : null }
+  /** Langues choisies dans un autre épisode de cette série. */
+  get kept() { return this.series ? this.store.languages(this.session.accountId, this.series) : {} }
+  /** Le choix vaut pour tous les épisodes de la série. */
+  keep(choice) { if (this.series) this.store.setLanguages(this.session.accountId, this.series, choice) }
+
+  /** Celles de la série, sinon français si possible, et sous-titres selon la langue et le dernier choix. Une relance du même film garde ses pistes. */
   async chooseLanguages() {
     const { mpv, current } = this
     if (!this.live && this.chosenFor === current.key) return
@@ -370,7 +388,7 @@ class Player extends EventEmitter {
     if (this.mpv !== mpv || this.current !== current) return
     this.chosenFor = current.key
     const audio = tracks.filter(t => t.type === 'audio')
-    const track = pickAudio(audio, this.askedAudio)
+    const track = sameTrack(audio, this.kept.audio) ?? pickAudio(audio, this.series ? null : this.askedAudio)
     if (track && !track.selected) mpv.send('set_property', 'aid', track.id)
     this.chooseSubtitles(tracks, track ?? audio.find(t => t.selected))
   }
@@ -378,7 +396,9 @@ class Player extends EventEmitter {
   chooseSubtitles(tracks, audio) {
     const foreign = !this.live && Boolean(audio) && isForeign(audio)
     this.situation = this.live ? 'direct' : foreign ? 'vo' : 'vf'
-    const track = pickSubtitles(tracks.filter(t => t.type === 'sub'), this.store.data.subtitles?.[this.situation], foreign)
+    const texts = tracks.filter(t => t.type === 'sub')
+    const kept = this.kept[this.situation]
+    const track = kept === NO_SUBTITLES ? undefined : sameTrack(texts, kept) ?? pickSubtitles(texts, this.store.data.subtitles?.[this.situation], foreign)
     this.mpv.send('set_property', 'sid', track?.id ?? 'no')
   }
 
@@ -390,8 +410,10 @@ class Player extends EventEmitter {
     if (type === 'audio') {
       if (!track) return
       this.askedAudio = codeOf(track)
+      this.keep({ audio: markOf(track, tracks) })
       return this.chooseSubtitles(tracks, track)
     }
+    this.keep({ [this.situation ?? 'vf']: track ? markOf(track, tracks) : NO_SUBTITLES })
     const choice = track ? codeOf(track) ?? (isFrench(track) ? 'fr' : null) : NO_SUBTITLES
     if (choice) this.store.set('subtitles', { ...this.store.data.subtitles, [this.situation ?? 'vf']: choice })
   }
@@ -432,7 +454,7 @@ class Player extends EventEmitter {
     const now = tracks.findIndex(t => t.selected)
     const [id, name] = choices[(now < 0 ? choices.length : now + 1) % choices.length]
     this.chooseTrack(type, id)
-    this.message(`${type === 'audio' ? 'Audio' : 'Sous-titres'} : ${name}`, 2500)
+    this.message(`${type === 'audio' ? 'Audio' : 'Sous-titres'} : ${name}${this.series ? '\nGardé pour toute la série' : ''}`, 2500)
   }
 
   progress(time) {
@@ -455,7 +477,9 @@ class Player extends EventEmitter {
     else if (/^chiffre\d$/.test(action)) { if (this.live) this.dial.type(action.at(-1)) }
     else if (action === 'maj') this.emit('update', true)
     else if (action === 'plus-tard') this.emit('update', false)
-    else if (action === 'suivant') { if (!this.dial.confirm()) this.notice.shown ? this.emit('update', true) : this.nextEpisode() }
+    else if (action === 'zap') this.emit('zap', true)
+    else if (action === 'rester') this.emit('zap', false)
+    else if (action === 'suivant') { if (!this.dial.confirm()) this.notice.shown ? this.key(this.notice.answer(0)) : this.nextEpisode() }
     else if (action === 'liste') this.openPanel()
     else if (action === 'volume+' || action === 'volume-') this.turn(action === 'volume+' ? 3 : -3)
     else if (action === '5s' || action === '-5s') this.seek(parseInt(action))
@@ -464,7 +488,7 @@ class Player extends EventEmitter {
     else if (action === 'double') this.controls.doubleClick()
     else if (action === 'echap') {
       if (this.dial.cancel()) return
-      if (this.notice.shown) this.emit('update', false)
+      if (this.notice.shown) this.key(this.notice.answer(1))
       else if (this.controls.state.mini) this.shrink(false)
       else if (this.controls.state.fullscreen) this.fullscreen(false)
       else if (this.embedded) this.close()
@@ -484,7 +508,7 @@ class Player extends EventEmitter {
       case 'aller': return mpv.send('seek', value, 'absolute')
       case 'muet': mpv.send('cycle', 'mute'); return this.controls.wake()
       case 'volume': mpv.send('set_property', 'mute', false); return mpv.send('set_property', 'volume', value)
-      case 'audio': case 'sub': return this.chooseTrack(name, value)
+      case 'audio': case 'sub': this.chooseTrack(name, value); return this.series && this.message('Gardé pour toute la série', 2500)
       case 'version': return this.chooseVersion(value)
       case 'liste': return this.openPanel()
       case 'plein': return this.fullscreen()

@@ -22,9 +22,9 @@ function showWelcome(again) {
   const poster = (...tags) => h('.w-poster', {}, tags.map(t => h('i', {}, t)))
 
   function askPosters() {
-    return ['Comment voulez-vous voir les films ?', "Le même film existe souvent en 4K, en HD, en VOSTFR…",
+    return ['Comment voulez-vous voir les films et les séries ?', "Le même titre existe souvent en 4K, en VF, en VOSTFR…",
       cards('grouped', api.setGrouped, [
-        [true, h('.w-art', { 'aria-hidden': 'true' }, poster('4K', 'HD', 'VOSTFR')), 'Une affiche par film', 'Plus clair : la version se choisit sur la fiche du film.'],
+        [true, h('.w-art', { 'aria-hidden': 'true' }, poster('4K', 'HD', 'VOSTFR')), 'Une affiche par titre', 'Plus clair : la version se choisit sur sa fiche.'],
         [false, h('.w-art', { 'aria-hidden': 'true' }, poster('4K'), poster('HD'), poster('VOSTFR')), 'Une affiche par version', 'Chaque version a son affiche dans la liste.'],
       ])]
   }

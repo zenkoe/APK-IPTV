@@ -2,12 +2,12 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'deleteAccount', 'overview', 'catalog',
-  'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setNumber', 'setWatched', 'setSeasonWatched', 'setFormat', 'setStable', 'setInfos', 'setSeparate', 'setOriginalSound', 'setMenuSounds', 'setFolded', 'quit', 'play',
-  'latest', 'setCategories', 'toggleReminder',
+  'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setNumber', 'setWatched', 'setSeasonWatched', 'reach', 'unreach', 'setFormat', 'setStable', 'setInfos', 'setSeparate', 'setOriginalSound', 'setMenuSounds', 'setFolded', 'quit', 'play',
+  'latest', 'setCategories', 'toggleReminder', 'endZap',
   'newEpisodes', 'announced', 'unfollow', 'refollow', 'forget', 'restore',
   'version', 'checkUpdate', 'installUpdate', 'postponeUpdate', 'versions', 'news', 'newsRead',
-  'setStartLast', 'knownChannels', 'welcomed', 'lastChannel', 'expiryRead', 'trailer',
-  'cast', 'people', 'works', 'toggleActor', 'renewActor', 'actorNews', 'updated', 'setActorNews', 'setGrouped', 'setQuality', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']
+  'setStartLast', 'setSenior', 'knownChannels', 'welcomed', 'lastChannel', 'expiryRead', 'trailer',
+  'cast', 'people', 'works', 'toggleActor', 'renewActor', 'actorNews', 'updated', 'setActorNews', 'setGrouped', 'setQuality', 'setTaste', 'setRest', 'setIntro', 'canRest', 'openPhone', 'closePhone']
 
 contextBridge.exposeInMainWorld('iptv', {
   ...Object.fromEntries(names.map(name => [name, async (...args) => {
@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('iptv', {
   onCatalog: f => ipcRenderer.on('catalog', (_e, kind) => f(kind)),
   onState: f => ipcRenderer.on('player-state', (_e, s) => f(s)),
   onReminder: f => ipcRenderer.on('reminder', (_e, r) => f(r)),
+  onZap: f => ipcRenderer.on('zap', (_e, z) => f(z)),
   onUpdate: f => ipcRenderer.on('update', (_e, s) => f(s)),
   onPhone: f => ipcRenderer.on('phone', (_e, m) => f(m)),
   onProblem: f => ipcRenderer.on('player-problem', (_e, m) => f(m)),
