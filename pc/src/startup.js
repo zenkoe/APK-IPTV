@@ -19,7 +19,7 @@ class Startup {
 }
 
 /** À l'allumage, le Wi-Fi arrive souvent après l'app : on réessaie pendant une minute, tant que le serveur ne répond pas du tout. */
-async function patiently(attempt, { now = Date.now, wait = ms => new Promise(done => setTimeout(done, ms)) } = {}) {
+async function patiently(attempt, { now = () => performance.now(), wait = ms => new Promise(done => setTimeout(done, ms)) } = {}) {
   const end = now() + PATIENCE
   for (;;) {
     try { return await attempt() } catch (e) {
