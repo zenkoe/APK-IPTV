@@ -4,6 +4,8 @@ const { parseEpg, readXmltv, serverOffset } = require('./epg')
 // d'objet, entrées incomplètes) : rien ici ne suppose un type précis.
 
 class XtreamError extends Error {}
+/** Pas de réponse : le réseau n'est peut-être pas encore là. */
+const unreachable = message => Object.assign(new XtreamError(message), { unreachable: true })
 
 const USER_AGENT = 'IPTVPlayer/1.0 (Windows)'
 const text = v => (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '' ? String(v).trim() : null
@@ -158,10 +160,10 @@ class XtreamApi {
       if (response.ok) return await read(response)
     } catch (e) {
       const reason = `${e.name} ${e.message} ${e.cause?.code ?? ''}`
-      if (/Timeout|TIMED_OUT/i.test(reason)) throw new XtreamError('Le serveur met trop de temps à répondre.')
-      if (/NOT_RESOLVED|ENOTFOUND/.test(reason)) throw new XtreamError("Serveur introuvable. Vérifiez l'adresse et votre connexion.")
+      if (/Timeout|TIMED_OUT/i.test(reason)) throw unreachable('Le serveur met trop de temps à répondre.')
+      if (/NOT_RESOLVED|ENOTFOUND/.test(reason)) throw unreachable("Serveur introuvable. Vérifiez l'adresse et votre connexion.")
       if (/CERT|SSL/.test(reason)) throw new XtreamError("Connexion HTTPS impossible. Essayez l'adresse en http://.")
-      throw new XtreamError("Connexion au serveur impossible. Vérifiez l'adresse, le port et votre réseau.")
+      throw unreachable("Connexion au serveur impossible. Vérifiez l'adresse, le port et votre réseau.")
     }
     if (response.status === 401 || response.status === 403) {
       throw new XtreamError(`Accès refusé par le serveur (${response.status}). Vérifiez vos identifiants.`)

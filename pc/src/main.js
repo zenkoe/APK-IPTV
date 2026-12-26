@@ -21,6 +21,8 @@ const { Mini } = require('./mini')
 const { Zap } = require('./zap')
 const { Trailer } = require('./trailer')
 const { People } = require('./people')
+const { airing } = require('./airing')
+const { MARK, Startup, patiently } = require('./startup')
 const { PhoneKeyboard, localAddress, qr } = require('./phone')
 
 // Dossier de l'ancien nom de l'app : le changer ferait perdre les comptes et favoris déjà enregistrés.
@@ -28,9 +30,11 @@ app.setPath('userData', process.env.IPTV_DATA ?? path.join(app.getPath('appData'
 if (!app.requestSingleInstanceLock()) app.exit()
 app.setAppUserModelId('com.iptvplayer.pc') // sans lui, Windows n'affiche pas les notifications
 
-let window, store, player, session, updates, mini, trailer, phone
+let window, store, player, session, updates, mini, trailer, phone, startup
+let early = process.argv.includes(MARK) // ouverte par Windows, à l'allumage du PC
 let quitting = false
 const people = new People((url, options) => net.fetch(url, options))
+const today = () => new Date().toLocaleDateString('sv') // « 2026-12-26 »
 const versions = forSide(require('./nouveautes.json'), 'pc')
 const KINDS = ['live', 'movie', 'series']
 
@@ -109,7 +113,7 @@ const senior = () => Boolean(store.data.senior)
 const zoom = () => window.webContents.setZoomFactor(senior() ? 1.2 : 1)
 
 /** Fin d'abonnement : on prévient une fois par jour. */
-const warning = () => `${session.accountId} ${new Date().toLocaleDateString('sv')}`
+const warning = () => `${session.accountId} ${today()}`
 
 function overview() {
   if (!session) return null
@@ -119,7 +123,7 @@ function overview() {
   return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), newWorks: store.actorNews(session.accountId).unopened, numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, tastes, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
     grouped: store.data.grouped !== false, quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
-    startLast: Boolean(store.data.startLast), senior: senior(), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
+    startLast: Boolean(store.data.startLast), atLogin: startup.on, senior: senior(), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
 }
 
 /** Épisodes de chaque série commencée ; `off` : on ne veut plus la suivre. */
@@ -253,7 +257,7 @@ function closePhone() { phone?.close(); phone = null }
 const kindOf = k => { if (!KINDS.includes(k)) throw new Error('type inconnu'); return k }
 
 const handlers = {
-  start: () => ({ accounts: store.accounts(), last: store.data.last }),
+  start: () => ({ accounts: store.accounts(), last: store.data.last, early }),
   parseServer: raw => parseServer(raw),
   login({ name, server, username, password }) {
     const parsed = parseServer(server)
@@ -266,7 +270,9 @@ const handlers = {
   connect(id) {
     const account = store.account(id)
     if (!account) throw new XtreamError('Ce compte n\'existe plus.')
-    return connect(account)
+    if (!early) return connect(account)
+    early = false
+    return patiently(() => connect(account))
   },
   disconnect() { zap.end(false); player.close(); closePhone(); session = null; store.set('last', null) },
   async deleteAccount(id) {
@@ -371,6 +377,8 @@ const handlers = {
   /** Acteurs dont le nom commence comme la recherche. */
   people: text => people.search(text),
   works: id => people.works(id),
+  /** « Terminée en 2013 », « Saison 3 annoncée »… ou null : { title, year, tmdb, owned }. */
+  airing: title => airing(question => people.ask(question), title, today()),
   epg: id => need().epg(id),
   guide: id => need().epg(id, 60),
   /** Où en est la recherche du programme TV ; [wait] : attendre sa fin. */
@@ -451,6 +459,8 @@ const handlers = {
   setFolded: kinds => store.set('foldedCategories', kinds.map(kindOf)),
   /** Ce qui s'ouvre au démarrage : la dernière chaîne, ou l'accueil. */
   setStartLast: on => store.set('startLast', Boolean(on)),
+  /** Ouvrir l'app toute seule à l'allumage du PC. */
+  setAtLogin: on => startup.set(on),
   /** Chaînes à proposer au premier démarrage. */
   async knownChannels() {
     const { all, items } = await arranged('live')
@@ -575,6 +585,7 @@ app.on('before-quit', () => { quitting = true; player?.savePosition(); player?.c
 app.whenReady().then(() => {
   if (app.isPackaged) Menu.setApplicationMenu(null)
   store = new Store(path.join(app.getPath('userData'), 'donnees.json'), crypt)
+  startup = new Startup(app, store)
   player = new Player({
     store, online,
     channels: async () => {

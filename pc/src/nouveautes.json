@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.43",
+    "changes": [
+      "Séries : la fiche dit si la série est terminée (« Terminée en 2013 ») ou si une suite arrive (« Saison 3 annoncée »). Rien ne s'affiche quand ce n'est pas sûr.",
+      {
+        "pc": "Ouverture automatique : l'application peut s'ouvrir toute seule quand vous allumez le PC. À activer dans Paramètres, rubrique Démarrage.",
+        "android": "Ouverture automatique : sur télé et sur box, l'application peut s'ouvrir toute seule quand vous allumez l'appareil. À activer dans Paramètres, rubrique Démarrage."
+      }
+    ]
+  },
+  {
     "version": "1.42",
     "changes": [
       "Une belle affiche quand il en manque une : le titre et l'année sur un fond de couleur, à la place d'une case grise. Si une autre version du film a une vraie affiche, c'est elle qui s'affiche.",

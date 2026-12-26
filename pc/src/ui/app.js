@@ -116,15 +116,15 @@ function toast(message, label, action) {
 // --- Connexion ---
 
 async function start() {
-  const { accounts, last } = await api.start()
-  if (last && accounts.some(a => a.id === last)) open(accounts, () => api.connect(last), accounts.find(a => a.id === last).name, true)
+  const { accounts, last, early } = await api.start()
+  if (last && accounts.some(a => a.id === last)) open(accounts, () => api.connect(last), accounts.find(a => a.id === last).name, true, early)
   else if (accounts.length) showAccounts(accounts)
   else showForm(accounts)
 }
 
-/** @param first l'application vient de démarrer */
-async function open(accounts, connect, name, first) {
-  root.replaceChildren(spinner(`Connexion à ${name}…`))
+/** @param first l'application vient de démarrer ; @param early avec le PC, et Internet n'est peut-être pas encore là */
+async function open(accounts, connect, name, first, early) {
+  root.replaceChildren(spinner(early ? `En attente de la connexion à ${name}…` : `Connexion à ${name}…`))
   try { home(await connect(), first) } catch (e) { showAccounts(accounts, e.message) }
 }
 
@@ -1711,6 +1711,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     const film = indexOf(item.kind)?.of.get(item.key)
     const several = film?.items.length > 1
     const chips = [details?.date?.slice(0, 4) || (several && film.year), details?.duration && readableDuration(details.duration), rating && `★ ${rating}`]
+      .filter(Boolean).map(t => h('b.chip', {}, t))
     const actions = h('.row')
     if (!series) {
       const seen = allOf(item).filter(i => progressOf(i.key).watched)
@@ -1742,7 +1743,7 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
     } }, icon('dice'), 'Un autre film'))
     const about = [
       h('h1', {}, several ? film.title : name.title),
-      h('.chips', {}, !several && name.tags.map(t => h('b.chip.strong', {}, t)), chips.filter(Boolean).map(t => h('b.chip', {}, t)), details?.genre && h('span', {}, details.genre)),
+      h('.chips', {}, !several && name.tags.map(t => h('b.chip.strong', {}, t)), chips, series && airingChip(details), details?.genre && h('span', {}, details.genre)),
       why && h('p.because', {}, why),
       !series && viewing(item), !series && endsAt(details), !senior() && versionBar(details), !series && actions,
       details?.plot && plot(details.plot),
@@ -1760,6 +1761,21 @@ async function showDetails(item, { season, drawn, from, back, focus, like } = {}
       h('.corps', {}, h('.presentation', {}, poster([picture, ...imagesOf(item)], shownName(allOf(item)), item.kind), h('.about', {}, about)), series ? details?.seasons && episodes(details, picture) : null, cast, others, near))
     lookAlike(details)
     ;(page.querySelector(`[data-id="${focused}"]`) ?? page.querySelector('[data-id=main]')).focus()
+  }
+
+  /** « Terminée en 2013 », « Saison 3 annoncée »… ; rien tant qu'on n'est pas sûr. */
+  function airingChip(details) {
+    if (!details?.seasons) return null
+    const chip = h('b.chip.airing', { hidden: true })
+    const show = text => { chip.textContent = text ?? ''; chip.hidden = !text }
+    if (airingCache.has(item.key)) show(airingCache.get(item.key))
+    else {
+      const { title, year } = readFilm(item.name, item.year || 0)
+      const owned = Math.max(0, ...details.seasons.map(s => s.number))
+      api.airing({ title, year: Number(details.date?.slice(0, 4)) || year, tmdb: details.tmdb ?? item.tmdb, owned })
+        .then(text => { airingCache.set(item.key, text); show(text) }, () => {}) // sans réponse, la fiche se passe de cette étiquette
+    }
+    return chip
   }
 
   /** Les versions de ce titre ; celle qu'on choisit donne la qualité à proposer d'abord pour les autres. */
@@ -1960,6 +1976,7 @@ function loadPhoto(img, url) {
 const face = (person, onclick) => h('button.face', { 'data-id': `person:${person.name}`, onclick }, portrait(person), h('b', {}, person.name))
 
 const castCache = new Map()
+const airingCache = new Map()
 /** Les acteurs, sous la fiche d'un titre : leurs noms tout de suite, leurs photos ensuite. */
 function castRow(details, item) {
   if (!details) return null
@@ -2515,6 +2532,8 @@ function settingsPage() {
           setting('Lecteur vidéo', 'Le changement compte à partir de la prochaine vidéo.',
             'separate', api.setSeparate, [[false, "Dans l'app"], [true, 'Fenêtre à part']])),
         group('power', 'Démarrage',
+          setting("À l'allumage du PC", "L'application peut s'ouvrir toute seule, dès que Windows a démarré.",
+            'atLogin', api.setAtLogin, [[false, 'Ne rien faire'], [true, "Ouvrir l'application"]]),
           setting("À l'ouverture de l'application", "Afficher l'accueil, ou relancer tout de suite la dernière chaîne regardée.",
             'startLast', api.setStartLast, [[false, "L'accueil"], [true, 'La dernière chaîne']]),
           setting('Intro', "La courte animation jouée quand l'application s'ouvre. Une touche ou un clic la passe.",

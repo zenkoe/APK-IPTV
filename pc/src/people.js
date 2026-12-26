@@ -167,4 +167,4 @@ class People {
   async works(id) { return isId(id) ? parseWorks(await this.ask(worksOf(id))) : [] }
 }
 
-module.exports = { People, photoOf, parseNames, parseCast, parseSearch, parseWorks }
+module.exports = { SHOWS, quote, value, idOf, People, photoOf, parseNames, parseCast, parseSearch, parseWorks }
