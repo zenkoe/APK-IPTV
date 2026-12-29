@@ -2539,6 +2539,55 @@ function setting(title, help, name, save, options) {
   return h('.setting', {}, h('b', {}, title), h('p.muted', {}, help), row)
 }
 
+/** Touche qui ramène à la chaîne d'avant : celle proposée, une autre à appuyer, ou aucune. */
+function recallSetting() {
+  const row = h('.row.recall', { role: 'group', 'aria-label': "Touche de la chaîne d'avant" })
+  const save = async pressed => {
+    state.user.recall = await api.setRecall(pressed)
+    draw()
+    row.querySelector('.primary').focus()
+  }
+  const draw = () => {
+    const { key, label } = state.user.recall
+    const other = key && key !== 'BS'
+    row.replaceChildren(...[
+      [key === 'BS', 'Retour arrière', () => save({ key: 'Backspace' })],
+      [other, other ? `Autre touche : ${label}` : 'Une autre touche…', () => askKey(save)],
+      [!key, 'Désactivée', () => save(null)],
+    ].map(([on, text, pick]) => h(on ? 'button.pill.primary' : 'button.pill', { 'aria-pressed': String(Boolean(on)), onclick: () => Promise.resolve(pick()).catch(e => toast(e.message)) }, text)))
+    const line = document.querySelector('.recall-key')
+    if (line) line.replaceWith(recallLine())
+  }
+  draw()
+  return h('.setting', {}, h('b', {}, 'Touche pour y revenir'),
+    h('p.muted', {}, "Pendant une chaîne, elle ramène à celle que vous regardiez juste avant. Appuyez encore pour revenir. Échap quitte toujours la chaîne."), row)
+}
+
+/** Dans la liste des touches ; cachée quand il n'y en a pas. */
+const recallLine = () => h('div.recall-key', { hidden: !state.user.recall.key }, h('dt', {}, h('kbd', {}, state.user.recall.label)), h('dd', {}, "Revenir à la chaîne d'avant"))
+
+/** Attend qu'on appuie sur la touche voulue ; `save` refuse celles qui servent déjà. */
+function askKey(save) {
+  const note = h('p.muted', { role: 'status' }, "Échap pour annuler.")
+  const box = h('dialog.programme.press', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
+    h('div', {}, h('h1', {}, 'Appuyez sur la touche de votre choix'), note, h('.row', {}, h('button.pill', { onclick: () => box.close() }, 'Annuler'))))
+  box.addEventListener('keydown', async e => {
+    if (e.key === 'Escape' || ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'].includes(e.key)) return
+    // Entrée et Tab gardent leur rôle : le bouton Annuler doit rester accessible au clavier.
+    if (e.key === 'Enter' || e.key === 'Tab') return
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.repeat) return
+    try {
+      await save({ key: e.key, code: e.code, control: e.ctrlKey, alt: e.altKey, meta: e.metaKey })
+      box.close()
+      document.querySelector('.recall .primary')?.focus()
+    } catch (error) { note.textContent = error.message }
+  })
+  document.body.append(box)
+  box.showModal()
+}
+
 function settingsPage() {
   const group = (id, title, ...content) => h('section.group', {}, h('h2', {}, icon(id), title), ...content)
   const simple = group('senior', 'Mode senior', setting('Une app plus simple', "Un accueil avec quatre grands boutons, tout en plus gros et beaucoup moins de choix à l'écran. Rien n'est perdu : tout revient quand vous le désactivez.",
@@ -2570,7 +2619,8 @@ function settingsPage() {
           setting('Son Dolby et DTS', "« Décodé par l'app » marche partout. « D'origine » l'envoie tel quel à un ampli ou à une barre de son, pour garder le surround ; le volume se règle alors sur l'ampli. Si un film devient muet, revenez sur « Décodé par l'app ».",
             'original', api.setOriginalSound, [[false, "Décodé par l'app"], [true, "D'origine"]]),
           setting('Sons du menu', "Un petit son quand on choisit une icône du menu ou de l'accueil.",
-            'sounds', api.setMenuSounds, [[true, 'Activés'], [false, 'Coupés']]))),
+            'sounds', api.setMenuSounds, [[true, 'Activés'], [false, 'Coupés']])),
+        group('switch', "Chaîne d'avant", recallSetting())),
       h('div', {},
         group('posters', 'Affichage',
           setting('Affiches des films et des séries', 'Un titre proposé en 4K, en VF et en VOSTFR peut prendre une seule affiche : la version se choisit alors sur sa fiche.',
@@ -2589,7 +2639,7 @@ function settingsPage() {
           h('.setting', {}, h('b', {}, 'Réglage guidé'), h('p.muted', {}, 'Trois questions pour régler les affiches, le démarrage et vos chaînes préférées.'),
             h('.row', {}, h('button.pill', { onclick: async () => { await showWelcome(true); if (state?.tab === 'settings') showTab('settings') } }, 'Commencer')))),
         updates())),
-    group('keys', 'Touches du lecteur', h('dl.keys', {}, PLAYER_KEYS.map(([k, v]) => h('div', {}, h('dt', {}, h('kbd', {}, k)), h('dd', {}, v))))))
+    group('keys', 'Touches du lecteur', h('dl.keys', {}, recallLine(), PLAYER_KEYS.map(([k, v]) => h('div', {}, h('dt', {}, h('kbd', {}, k)), h('dd', {}, v))))))
 }
 
 async function refreshCatalogs(button) {

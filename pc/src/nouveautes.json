@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.45",
+    "changes": [
+      {
+        "pc": "Revenir à la chaîne d'avant : vous regardez TF1 après M6 ? Appuyez sur la touche Retour arrière, et M6 revient. Encore une fois, et c'est TF1. La touche Échap quitte toujours la chaîne.",
+        "android": "Revenir à la chaîne d'avant : vous regardez TF1 après M6 ? Sur télé et sur box, appuyez sur Retour et M6 revient. Encore une fois, et c'est TF1."
+      },
+      {
+        "pc": "Les chaînes à peine vues en zappant ne comptent pas. Un bouton « Avant : M6 HD » fait la même chose avec la souris.",
+        "android": "Pour quitter une chaîne, restez appuyé sur Retour. Les chaînes à peine vues en zappant ne comptent pas, et un bouton « Avant : M6 HD » fait la même chose dans le lecteur."
+      },
+      {
+        "pc": "La touche est à votre choix dans Paramètres, rubrique « Chaîne d'avant » : Retour arrière, une autre touche, ou aucune.",
+        "android": "Le bouton est à votre choix dans Paramètres, rubrique « Chaîne d'avant » : Retour, un autre bouton de la télécommande, ou aucun. Sur téléphone et en mode senior, c'est à activer ici."
+      }
+    ]
+  },
+  {
     "version": "1.44",
     "changes": [
       "Sagas dans l'ordre de l'histoire : sur la fiche d'un film, la rangée « Dans la même saga » peut suivre le récit au lieu des dates de sortie. Star Wars, Marvel, Harry Potter, Fast and Furious… 37 sagas en tout.",

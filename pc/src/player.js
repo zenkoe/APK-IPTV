@@ -14,8 +14,11 @@ const { WatchTimer } = require('./ui/retro')
 const { LiveWatch, Cushion } = require('./direct')
 const { Health } = require('./health')
 const { InfoPanel } = require('./infos')
+const { Recall } = require('./recall')
+const { cases } = require('./keys')
 const { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles, markOf, sameTrack } = require('./languages')
 
+const RECALL = 'iptv-avant'
 const RETRY_LIVE = 5
 /** Chaîne qui marchait : une demi-minute d'essais. */
 const RETRY_PLAYED = 10
@@ -75,6 +78,7 @@ class Player extends EventEmitter {
     this.health = new Health()
     this.watch = new LiveWatch()
     this.cushion = new Cushion()
+    this.recall = new Recall()
     this.timer = new WatchTimer(moment => this.store.addWatch(this.session.accountId, moment))
     this.dial = new Dial({
       numbers: () => this.numbers(),
@@ -90,6 +94,7 @@ class Player extends EventEmitter {
   open(session, queue, index, restart = false) {
     this.savePosition()
     this.timer.stop()
+    if (session !== this.session) this.recall.clear()
     Object.assign(this, { session, queue, index, attempts: 0, chosenFor: null })
     this.fresh()
     if (restart) this.store.setPosition(session.accountId, this.current.key, 0)
@@ -161,6 +166,7 @@ class Player extends EventEmitter {
       if (error) this.emit('problem', 'Le lecteur vidéo ne démarre pas. Réinstallez l\'application ou vérifiez votre antivirus.')
     })
     mpv.ready.catch(e => this.emit('problem', e.message))
+    this.bindRecall()
     mpv.send('request_log_messages', 'warn')
     mpv.send('observe_property', 1, 'time-pos')
     mpv.send('observe_property', 2, 'duration')
@@ -168,6 +174,16 @@ class Player extends EventEmitter {
     mpv.send('observe_property', 4, 'osd-dimensions')
     this.watchTimer = setInterval(() => { this.look(); this.inform(); this.placeNotice() }, 500)
     for (const [i, name] of ['mouse-pos', 'pause', 'mute', 'track-list', 'demuxer-cache-time', 'paused-for-cache', 'fullscreen'].entries()) mpv.send('observe_property', 5 + i, name)
+  }
+
+  /** Donne à mpv la touche qui ramène à la chaîne d'avant ; celles de la liste des chaînes passent devant. */
+  bindRecall() {
+    const key = this.store.data.recall ?? 'BS'
+    if (!this.mpv) return
+    this.mpv.send('disable-section', RECALL)
+    if (!key) return
+    this.mpv.send('define-section', RECALL, cases(key).map(k => `${k} script-message iptv avant`).join('\n'), 'force')
+    this.mpv.send('enable-section', RECALL)
   }
 
   urls() {
@@ -194,6 +210,7 @@ class Player extends EventEmitter {
     const url = urls[(Math.max(0, this.attempts - (this.played ? 1 : 0)) + (this.soft ? 1 : 0)) % urls.length]
     this.url = url
     this.store.addRecent(this.session.accountId, media.item)
+    if (this.live) this.recall.open(media, this.queue)
     this.emit('state', { title: media.title })
     this.panel.playing(media.key)
     this.next.show(null)
@@ -211,6 +228,7 @@ class Player extends EventEmitter {
     this.controls.set({
       title: media.title, subtitle: versions.find(v => v.key === media.key)?.label ?? '', live: this.live, programme: null, simple: Boolean(this.store.data.senior),
       versions: versions.map(v => ({ id: v.key, name: v.label, on: v.key === media.key })), after: null, prev: this.canMove(-1), next: this.canMove(1),
+      before: this.live ? this.recall.before?.entry.title ?? null : null,
       time: start, duration: 0, cached: 0, tracks: [], failed: null, loading: true, paused: false,
     })
     this.controls.wake(4000)
@@ -316,6 +334,15 @@ class Player extends EventEmitter {
     this.fresh()
     this.load()
     return true
+  }
+
+  /** Retour à la chaîne d'avant, dans la liste où on la regardait ; un second appui ramène ici. */
+  goBack() {
+    if (!this.live || this.panel.opened) return
+    const place = this.recall.before
+    if (!place) return this.message("Pas encore de chaîne d'avant.", 2500)
+    this.dial.cancel()
+    this.open(this.session, place.queue, place.queue.indexOf(place.entry))
   }
 
   /** Bouton « Épisode suivant » : celui qu'on quitte pendant le générique est vu. */
@@ -511,6 +538,7 @@ class Player extends EventEmitter {
       case 'audio': case 'sub': this.chooseTrack(name, value); return this.series && this.message('Gardé pour toute la série', 2500)
       case 'version': return this.chooseVersion(value)
       case 'liste': return this.openPanel()
+      case 'avant': return this.goBack()
       case 'plein': return this.fullscreen()
       case 'mini': return this.shrink()
       case 'retry': this.savePosition(); this.attempts = 0; return this.load()

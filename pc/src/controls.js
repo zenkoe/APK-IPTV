@@ -202,6 +202,12 @@ class Controls {
     if (audio.length > 1) right('audio', 74, { label: 'Audio' })
     if (s.versions.length > 1 && !s.simple) right('version', 86, { label: 'Version' })
     if (s.live) right('liste', 96, { label: 'Chaînes' })
+    // Seulement s'il reste de la place après « En direct ».
+    if (s.live && s.before && !s.simple) {
+      const label = `Avant : ${short(s.before, 14)}`
+      const width = Math.round(label.length * 8 + 30)
+      if (x - width > this.timeX + 100) right('avant', width, { label })
+    }
     return list
   }
 

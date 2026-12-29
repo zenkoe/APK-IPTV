@@ -15,7 +15,7 @@ const { watchedSeries } = require('./ui/retro')
 const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
 const { knownChannels } = require('./welcome')
 const { Updates } = require('./update')
-const { mpvKey } = require('./keys')
+const { mpvKey, keyLabel, isTaken } = require('./keys')
 const { canEmbed, raise } = require('./native')
 const { Mini } = require('./mini')
 const { Zap } = require('./zap')
@@ -112,6 +112,9 @@ async function connect(account) {
 const senior = () => Boolean(store.data.senior)
 const zoom = () => window.webContents.setZoomFactor(senior() ? 1.2 : 1)
 
+/** Touche qui ramène à la chaîne d'avant, et son nom ; `key` vide : aucune. */
+const recallKey = (key = store.data.recall ?? 'BS') => ({ key, label: key && keyLabel(key) })
+
 /** Fin d'abonnement : on prévient une fois par jour. */
 const warning = () => `${session.accountId} ${today()}`
 
@@ -122,7 +125,7 @@ function overview() {
   const reminders = store.reminders(session.accountId)
   return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), newWorks: store.actorNews(session.accountId).unopened, numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, tastes, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
-    grouped: store.data.grouped !== false, storyOrder: Boolean(store.data.storyOrder), quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
+    recall: recallKey(), grouped: store.data.grouped !== false, storyOrder: Boolean(store.data.storyOrder), quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
     startLast: Boolean(store.data.startLast), atLogin: startup.on, senior: senior(), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
 }
 
@@ -494,6 +497,15 @@ const handlers = {
   /** Panneau d'infos sur la chaîne, dans le lecteur. */
   setSenior(on) { store.set('senior', Boolean(on)); zoom() },
   setInfos: on => store.set('infos', Boolean(on)),
+  /** Touche qui ramène à la chaîne d'avant. @param pressed la touche appuyée ; null pour n'en avoir aucune */
+  setRecall(pressed) {
+    const key = pressed ? mpvKey({ ...pressed, type: 'keyDown' }) : ''
+    if (key === null) throw new XtreamError("Cette touche ne peut pas servir ici. Essayez-en une autre.")
+    if (key && isTaken(key)) throw new XtreamError(`La touche ${keyLabel(key)} sert déjà dans le lecteur. Essayez-en une autre.`)
+    store.set('recall', key)
+    player.bindRecall()
+    return recallKey()
+  },
   setSeparate: on => store.set('separate', Boolean(on)),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
   play(queue, index, restart) {
