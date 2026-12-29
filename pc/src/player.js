@@ -15,10 +15,10 @@ const { LiveWatch, Cushion } = require('./direct')
 const { Health } = require('./health')
 const { InfoPanel } = require('./infos')
 const { Recall } = require('./recall')
-const { cases } = require('./keys')
+const { cases, chosenKeys } = require('./keys')
 const { NO_SUBTITLES, codeOf, isFrench, isForeign, pickAudio, pickSubtitles, markOf, sameTrack } = require('./languages')
 
-const RECALL = 'iptv-avant'
+const CHOSEN = 'iptv-choisies'
 const RETRY_LIVE = 5
 /** Chaîne qui marchait : une demi-minute d'essais. */
 const RETRY_PLAYED = 10
@@ -166,7 +166,7 @@ class Player extends EventEmitter {
       if (error) this.emit('problem', 'Le lecteur vidéo ne démarre pas. Réinstallez l\'application ou vérifiez votre antivirus.')
     })
     mpv.ready.catch(e => this.emit('problem', e.message))
-    this.bindRecall()
+    this.bindKeys()
     mpv.send('request_log_messages', 'warn')
     mpv.send('observe_property', 1, 'time-pos')
     mpv.send('observe_property', 2, 'duration')
@@ -176,14 +176,15 @@ class Player extends EventEmitter {
     for (const [i, name] of ['mouse-pos', 'pause', 'mute', 'track-list', 'demuxer-cache-time', 'paused-for-cache', 'fullscreen'].entries()) mpv.send('observe_property', 5 + i, name)
   }
 
-  /** Donne à mpv la touche qui ramène à la chaîne d'avant ; celles de la liste des chaînes passent devant. */
-  bindRecall() {
-    const key = this.store.data.recall ?? 'BS'
+  /** Donne à mpv les touches choisies dans les paramètres ; celles de la liste des chaînes passent devant. */
+  bindKeys() {
     if (!this.mpv) return
-    this.mpv.send('disable-section', RECALL)
-    if (!key) return
-    this.mpv.send('define-section', RECALL, cases(key).map(k => `${k} script-message iptv avant`).join('\n'), 'force')
-    this.mpv.send('enable-section', RECALL)
+    const { recall, home } = chosenKeys(this.store.data)
+    const lines = [[recall, 'avant'], [home, 'accueil']].flatMap(([key, action]) => (key ? cases(key).map(k => `${k} script-message iptv ${action}`) : []))
+    this.mpv.send('disable-section', CHOSEN)
+    if (!lines.length) return
+    this.mpv.send('define-section', CHOSEN, lines.join('\n'), 'force')
+    this.mpv.send('enable-section', CHOSEN)
   }
 
   urls() {
@@ -343,6 +344,14 @@ class Player extends EventEmitter {
     if (!place) return this.message("Pas encore de chaîne d'avant.", 2500)
     this.dial.cancel()
     this.open(this.session, place.queue, place.queue.indexOf(place.entry))
+  }
+
+  /** Quitte la vidéo et montre l'accueil de l'app. */
+  goHome() {
+    if (this.panel.opened) return
+    if (this.controls.state.mini) this.shrink(false) // fermée en mini-fenêtre, la vidéo laisserait l'app réduite
+    this.emit('home')
+    this.close()
   }
 
   /** Bouton « Épisode suivant » : celui qu'on quitte pendant le générique est vu. */
@@ -539,6 +548,7 @@ class Player extends EventEmitter {
       case 'version': return this.chooseVersion(value)
       case 'liste': return this.openPanel()
       case 'avant': return this.goBack()
+      case 'accueil': return this.goHome()
       case 'plein': return this.fullscreen()
       case 'mini': return this.shrink()
       case 'retry': this.savePosition(); this.attempts = 0; return this.load()

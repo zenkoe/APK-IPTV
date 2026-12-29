@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { Recall } = require('../src/recall')
-const { keyLabel, isTaken, cases } = require('../src/keys')
+const { keyLabel, pageKey, chosenKeys, isTaken, cases } = require('../src/keys')
 const { Player, liveEntry } = require('../src/player')
 
 /** Chaînes ouvertes à la suite : « M6 600 » reste dix minutes sur M6. Renvoie la chaîne d'avant à la fin. */
@@ -78,8 +78,36 @@ test("lecteur : la touche ramène à la chaîne d'avant, dans la liste où elle 
 })
 
 test('lecteur : la touche choisie est donnée à mpv, ou retirée', () => {
-  const bound = data => { const { player, sent } = playing(data); player.bindRecall(); return sent.find(s => s[0] === 'define-section')?.[2] }
-  assert.equal(bound(), 'BS script-message iptv avant')
-  assert.equal(bound({ recall: 'b' }), 'b script-message iptv avant\nB script-message iptv avant')
-  assert.equal(bound({ recall: '' }), undefined)
+  const bound = data => { const { player, sent } = playing(data); player.bindKeys(); return sent.find(s => s[0] === 'define-section')?.[2] }
+  assert.equal(bound(), 'BS script-message iptv avant\nHOME script-message iptv accueil')
+  assert.equal(bound({ recall: 'b', home: '' }), 'b script-message iptv avant\nB script-message iptv avant')
+  assert.equal(bound({ recall: '', home: 'F9' }), 'F9 script-message iptv accueil')
+  assert.equal(bound({ recall: '', home: '' }), undefined)
+})
+
+test("touche de l'accueil : Début, sauf si elle servait déjà à la chaîne d'avant", () => {
+  assert.deepEqual(chosenKeys({}), { recall: 'BS', home: 'HOME' })
+  assert.deepEqual(chosenKeys({ recall: 'HOME' }), { recall: 'HOME', home: '' })
+  assert.deepEqual(chosenKeys({ recall: '', home: 'h' }), { recall: '', home: 'h' })
+  assert.deepEqual(['HOME', 'BS', 'SHARP', 'h', 'F9'].map(pageKey), ['Home', 'Backspace', '#', 'h', 'F9'])
+})
+
+test("lecteur : la touche de l'accueil quitte une chaîne ou un film, même en mini-fenêtre", async () => {
+  const { player, sent, session, list, done } = playing()
+  const said = []
+  for (const name of ['home', 'mini']) player.on(name, on => said.push([name, on]))
+  const quits = () => sent.filter(s => s[0] === 'quit').length
+  player.open(session, list('TF1'), 0)
+  player.panel.opened = true // Début remonte alors en haut de la liste des chaînes
+  player.key('accueil')
+  assert.deepEqual([said, quits()], [[], 0])
+  player.panel.opened = false
+  player.key('accueil')
+  assert.deepEqual([said, quits()], [[['home', undefined]], 1])
+  player.open(session, [{ type: 'movie', id: '9', title: 'Un film', key: 'film', item: {} }], 0)
+  Object.assign(player, { embedded: true })
+  player.controls.set({ mini: true })
+  player.key('accueil')
+  assert.deepEqual([said.slice(1), quits()], [[['mini', false], ['home', undefined]], 2])
+  await done()
 })

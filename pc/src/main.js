@@ -15,7 +15,7 @@ const { watchedSeries } = require('./ui/retro')
 const { Guide, FREE_GUIDE, readXmltv } = require('./epg')
 const { knownChannels } = require('./welcome')
 const { Updates } = require('./update')
-const { mpvKey, keyLabel, isTaken } = require('./keys')
+const { mpvKey, keyLabel, pageKey, chosenKeys, isTaken } = require('./keys')
 const { canEmbed, raise } = require('./native')
 const { Mini } = require('./mini')
 const { Zap } = require('./zap')
@@ -112,8 +112,9 @@ async function connect(account) {
 const senior = () => Boolean(store.data.senior)
 const zoom = () => window.webContents.setZoomFactor(senior() ? 1.2 : 1)
 
-/** Touche qui ramène à la chaîne d'avant, et son nom ; `key` vide : aucune. */
-const recallKey = (key = store.data.recall ?? 'BS') => ({ key, label: key && keyLabel(key) })
+/** Touches au choix : la chaîne d'avant (`recall`) et l'accueil (`home`), avec leur nom ; `key` vide : aucune. */
+const keysNow = () => Object.fromEntries(Object.entries(chosenKeys(store.data)).map(([name, key]) => [name, { key, label: key && keyLabel(key), page: key && pageKey(key) }]))
+const KEY_USES = { recall: "revenir à la chaîne d'avant", home: "revenir à l'accueil" }
 
 /** Fin d'abonnement : on prévient une fois par jour. */
 const warning = () => `${session.accountId} ${today()}`
@@ -125,7 +126,7 @@ function overview() {
   const reminders = store.reminders(session.accountId)
   return { name, server, username, info: session.info, favorites, actors: store.actors(session.accountId), newWorks: store.actorNews(session.accountId).unopened, numbers: store.numbers(session.accountId), recents, positions, durations, watched, episodes: seriesEpisodes(session.accountId), categories, tastes, reminders, format: store.data.format, stable: Boolean(store.data.stable), infos: Boolean(store.data.infos), separate: Boolean(store.data.separate),
     original: Boolean(store.data.originalSound), sounds: store.data.menuSounds !== false, folded: store.data.foldedCategories ?? [],
-    recall: recallKey(), grouped: store.data.grouped !== false, storyOrder: Boolean(store.data.storyOrder), quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
+    keys: keysNow(), grouped: store.data.grouped !== false, storyOrder: Boolean(store.data.storyOrder), quality: store.data.quality ?? null, rest: store.data.rest ?? 3, intro: store.data.intro ?? 'sound', stats: store.stats(session.accountId),
     startLast: Boolean(store.data.startLast), atLogin: startup.on, senior: senior(), welcome: store.data.welcome === true, warned: store.data.warned === warning() }
 }
 
@@ -497,14 +498,17 @@ const handlers = {
   /** Panneau d'infos sur la chaîne, dans le lecteur. */
   setSenior(on) { store.set('senior', Boolean(on)); zoom() },
   setInfos: on => store.set('infos', Boolean(on)),
-  /** Touche qui ramène à la chaîne d'avant. @param pressed la touche appuyée ; null pour n'en avoir aucune */
-  setRecall(pressed) {
+  /** Choisit une touche. @param name son rôle dans KEY_USES ; @param pressed la touche appuyée ; null pour n'en avoir aucune */
+  setKey(name, pressed) {
+    if (!Object.hasOwn(KEY_USES, name)) return keysNow()
     const key = pressed ? mpvKey({ ...pressed, type: 'keyDown' }) : ''
     if (key === null) throw new XtreamError("Cette touche ne peut pas servir ici. Essayez-en une autre.")
     if (key && isTaken(key)) throw new XtreamError(`La touche ${keyLabel(key)} sert déjà dans le lecteur. Essayez-en une autre.`)
-    store.set('recall', key)
-    player.bindRecall()
-    return recallKey()
+    const other = Object.keys(KEY_USES).find(n => n !== name && key && keyLabel(chosenKeys(store.data)[n]) === keyLabel(key))
+    if (other) throw new XtreamError(`La touche ${keyLabel(key)} sert déjà à ${KEY_USES[other]}. Essayez-en une autre.`)
+    store.set(name, key)
+    player.bindKeys()
+    return keysNow()
   },
   setSeparate: on => store.set('separate', Boolean(on)),
   setFormat: f => store.set('format', f === 'm3u8' ? 'm3u8' : 'ts'),
@@ -621,6 +625,13 @@ app.whenReady().then(() => {
     else mini.leave()
     player.controls.set({ mini: mini.on })
     if (player.mpv) bringForward(10)
+  })
+  player.on('home', () => {
+    notify('home')
+    if (player.embedded || window.isDestroyed()) return
+    // Fenêtre à part : l'app est peut-être réduite ou cachée derrière.
+    if (window.isMinimized()) window.restore()
+    window.focus()
   })
   player.on('zap', open => zap.end(open))
   player.on('update', now => (now ? handlers.installUpdate() : handlers.postponeUpdate()))

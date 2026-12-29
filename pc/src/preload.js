@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
 const names = ['start', 'parseServer', 'login', 'connect', 'disconnect', 'deleteAccount', 'overview', 'catalog',
-  'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setNumber', 'setWatched', 'setSeasonWatched', 'reach', 'unreach', 'setFormat', 'setStable', 'setInfos', 'setRecall', 'setSeparate', 'setOriginalSound', 'setMenuSounds', 'setFolded', 'quit', 'play',
+  'details', 'epg', 'guide', 'guideStatus', 'toggleFavorite', 'setNumber', 'setWatched', 'setSeasonWatched', 'reach', 'unreach', 'setFormat', 'setStable', 'setInfos', 'setKey', 'setSeparate', 'setOriginalSound', 'setMenuSounds', 'setFolded', 'quit', 'play',
   'latest', 'setCategories', 'toggleReminder', 'endZap',
   'newEpisodes', 'announced', 'opened', 'unfollow', 'refollow', 'forget', 'restore',
   'version', 'checkUpdate', 'installUpdate', 'postponeUpdate', 'versions', 'news', 'newsRead',
@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('iptv', {
   }])),
   onCatalog: f => ipcRenderer.on('catalog', (_e, kind) => f(kind)),
   onState: f => ipcRenderer.on('player-state', (_e, s) => f(s)),
+  onHome: f => ipcRenderer.on('home', () => f()),
   onReminder: f => ipcRenderer.on('reminder', (_e, r) => f(r)),
   onZap: f => ipcRenderer.on('zap', (_e, z) => f(z)),
   onUpdate: f => ipcRenderer.on('update', (_e, s) => f(s)),

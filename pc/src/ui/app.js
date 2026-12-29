@@ -2455,6 +2455,23 @@ addEventListener('keydown', e => {
   else askQuit()
 })
 
+/** Revient à l'accueil d'où qu'on soit. */
+function goHome() {
+  if (state && !document.querySelector('dialog[open]') && (detailsItem || state.tab !== 'home')) showTab('home')
+}
+api.onHome(goHome)
+// La touche de l'accueil, au choix dans les paramètres ; pendant une vidéo, c'est le lecteur qui la reçoit.
+addEventListener('keydown', e => {
+  const key = state?.user.keys.home.page
+  if (!key || e.ctrlKey || e.altKey || e.metaKey || e.repeat || document.querySelector('dialog[open]')) return
+  const letter = key.length === 1
+  if (letter ? e.key.toLowerCase() !== key.toLowerCase() : e.key !== key) return
+  // Quand on écrit, une lettre s'écrit et Début va au début du texte.
+  if (e.target.matches?.('select:open') || (e.target.matches?.('input') && (letter || e.target.value))) return
+  e.preventDefault()
+  goHome()
+})
+
 /** Un appui de trop sur Échap ne ferme pas l'app : elle demande d'abord. */
 function askQuit() {
   const box = h('dialog.programme.resume', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
@@ -2539,35 +2556,41 @@ function setting(title, help, name, save, options) {
   return h('.setting', {}, h('b', {}, title), h('p.muted', {}, help), row)
 }
 
-/** Touche qui ramène à la chaîne d'avant : celle proposée, une autre à appuyer, ou aucune. */
-function recallSetting() {
-  const row = h('.row.recall', { role: 'group', 'aria-label': "Touche de la chaîne d'avant" })
+/**
+ * Une touche au choix : celle proposée, une autre à appuyer, ou aucune.
+ * @param name son rôle dans state.user.keys ; @param usual la touche proposée : nom mpv, nom dans la page et texte du bouton
+ */
+function keySetting(name, title, help, usual) {
+  const row = h('.row.key-choice', { role: 'group', 'aria-label': title })
   const save = async pressed => {
-    state.user.recall = await api.setRecall(pressed)
-    draw()
+    state.user.keys = await api.setKey(name, pressed)
+    for (const each of document.querySelectorAll('.key-choice')) each.draw() // une touche libérée ici peut revenir à l'autre réglage
     row.querySelector('.primary').focus()
   }
   const draw = () => {
-    const { key, label } = state.user.recall
-    const other = key && key !== 'BS'
+    const { key, label } = state.user.keys[name]
+    const other = key && key !== usual.key
     row.replaceChildren(...[
-      [key === 'BS', 'Retour arrière', () => save({ key: 'Backspace' })],
-      [other, other ? `Autre touche : ${label}` : 'Une autre touche…', () => askKey(save)],
+      [key === usual.key, usual.text, () => save({ key: usual.page })],
+      [other, other ? `Autre touche : ${label}` : 'Une autre touche…', () => askKey(save, () => row.querySelector('.primary').focus())],
       [!key, 'Désactivée', () => save(null)],
     ].map(([on, text, pick]) => h(on ? 'button.pill.primary' : 'button.pill', { 'aria-pressed': String(Boolean(on)), onclick: () => Promise.resolve(pick()).catch(e => toast(e.message)) }, text)))
-    const line = document.querySelector('.recall-key')
-    if (line) line.replaceWith(recallLine())
+    document.querySelector(`.chosen-key.${name}`)?.replaceWith(keyLine(name))
   }
+  row.draw = draw
   draw()
-  return h('.setting', {}, h('b', {}, 'Touche pour y revenir'),
-    h('p.muted', {}, "Pendant une chaîne, elle ramène à celle que vous regardiez juste avant. Appuyez encore pour revenir. Échap quitte toujours la chaîne."), row)
+  return h('.setting', {}, h('b', {}, title), h('p.muted', {}, help), row)
 }
 
-/** Dans la liste des touches ; cachée quand il n'y en a pas. */
-const recallLine = () => h('div.recall-key', { hidden: !state.user.recall.key }, h('dt', {}, h('kbd', {}, state.user.recall.label)), h('dd', {}, "Revenir à la chaîne d'avant"))
+const KEY_USES = { recall: "Revenir à la chaîne d'avant", home: "Revenir à l'accueil de l'app" }
+/** Une touche au choix dans la liste des touches ; cachée quand il n'y en a pas. */
+function keyLine(name) {
+  const { key, label } = state.user.keys[name]
+  return h(`div.chosen-key.${name}`, { hidden: !key }, h('dt', {}, h('kbd', {}, label)), h('dd', {}, KEY_USES[name]))
+}
 
 /** Attend qu'on appuie sur la touche voulue ; `save` refuse celles qui servent déjà. */
-function askKey(save) {
+function askKey(save, done) {
   const note = h('p.muted', { role: 'status' }, "Échap pour annuler.")
   const box = h('dialog.programme.press', { onclose: () => box.remove(), onclick: e => { if (e.target === box) box.close() } },
     h('div', {}, h('h1', {}, 'Appuyez sur la touche de votre choix'), note, h('.row', {}, h('button.pill', { onclick: () => box.close() }, 'Annuler'))))
@@ -2581,7 +2604,7 @@ function askKey(save) {
     try {
       await save({ key: e.key, code: e.code, control: e.ctrlKey, alt: e.altKey, meta: e.metaKey })
       box.close()
-      document.querySelector('.recall .primary')?.focus()
+      done()
     } catch (error) { note.textContent = error.message }
   })
   document.body.append(box)
@@ -2620,7 +2643,12 @@ function settingsPage() {
             'original', api.setOriginalSound, [[false, "Décodé par l'app"], [true, "D'origine"]]),
           setting('Sons du menu', "Un petit son quand on choisit une icône du menu ou de l'accueil.",
             'sounds', api.setMenuSounds, [[true, 'Activés'], [false, 'Coupés']])),
-        group('switch', "Chaîne d'avant", recallSetting())),
+        group('switch', "Chaîne d'avant", keySetting('recall', 'Touche pour y revenir',
+          "Pendant une chaîne, elle ramène à celle que vous regardiez juste avant. Appuyez encore pour revenir. Échap quitte toujours la chaîne.",
+          { key: 'BS', page: 'Backspace', text: 'Retour arrière' })),
+        group('home', "Retour à l'accueil", keySetting('home', "Touche de l'accueil",
+          "Elle ramène à l'accueil de l'app d'où que vous soyez, même pendant une chaîne ou un film. La touche Début porte souvent une flèche ↖ ou le mot « Home ».",
+          { key: 'HOME', page: 'Home', text: 'Début' }))),
       h('div', {},
         group('posters', 'Affichage',
           setting('Affiches des films et des séries', 'Un titre proposé en 4K, en VF et en VOSTFR peut prendre une seule affiche : la version se choisit alors sur sa fiche.',
@@ -2639,7 +2667,7 @@ function settingsPage() {
           h('.setting', {}, h('b', {}, 'Réglage guidé'), h('p.muted', {}, 'Trois questions pour régler les affiches, le démarrage et vos chaînes préférées.'),
             h('.row', {}, h('button.pill', { onclick: async () => { await showWelcome(true); if (state?.tab === 'settings') showTab('settings') } }, 'Commencer')))),
         updates())),
-    group('keys', 'Touches du lecteur', h('dl.keys', {}, recallLine(), PLAYER_KEYS.map(([k, v]) => h('div', {}, h('dt', {}, h('kbd', {}, k)), h('dd', {}, v))))))
+    group('keys', 'Touches du lecteur', h('dl.keys', {}, keyLine('recall'), keyLine('home'), PLAYER_KEYS.map(([k, v]) => h('div', {}, h('dt', {}, h('kbd', {}, k)), h('dd', {}, v))))))
 }
 
 async function refreshCatalogs(button) {

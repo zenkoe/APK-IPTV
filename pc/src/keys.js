@@ -23,6 +23,12 @@ function mpvKey({ type, key, code, control, alt, meta }) {
 /** Nom d'une touche tel qu'on le lit sur un clavier français. */
 const keyLabel = name => LABELS[name] ?? name.toUpperCase()
 
+/** Nom de la même touche dans une page (`KeyboardEvent.key`). */
+const pageKey = name => Object.keys(NAMES).find(k => NAMES[k] === name) ?? name
+
+/** Touches choisies dans les paramètres ; vide : aucune. Qui avait déjà pris Début pour la chaîne d'avant la garde. */
+const chosenKeys = ({ recall = 'BS', home = recall === 'HOME' ? '' : 'HOME' }) => ({ recall, home })
+
 /** Majuscule et minuscule : une lettre marche aussi avec Verr. Maj. */
 const cases = name => ([...name].length === 1 ? [...new Set([name.toLowerCase(), name.toUpperCase()])] : [name])
 
@@ -33,4 +39,4 @@ function isTaken(name) {
   return cases(name).some(n => used.has(n))
 }
 
-module.exports = { mpvKey, keyLabel, cases, isTaken }
+module.exports = { mpvKey, keyLabel, pageKey, chosenKeys, cases, isTaken }

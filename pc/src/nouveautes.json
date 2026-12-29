@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.46",
+    "changes": [
+      {
+        "pc": "Revenir à l'accueil d'un coup : appuyez sur la touche Début (↖ ou « Home ») d'où que vous soyez, même pendant une chaîne ou un film.",
+        "android": "Revenir à l'accueil d'un coup : dans les menus, restez appuyé sur Retour. Plus besoin de reculer page par page."
+      },
+      {
+        "pc": "La touche est à votre choix dans Paramètres, rubrique « Retour à l'accueil » : Début, une autre touche, ou aucune.",
+        "android": "Sur télé et sur box, vous pouvez aussi choisir un bouton de la télécommande qui ramène à l'accueil de partout, même pendant une chaîne ou un film. C'est dans Paramètres, rubrique « Retour à l'accueil »."
+      }
+    ]
+  },
+  {
     "version": "1.45",
     "changes": [
       {
